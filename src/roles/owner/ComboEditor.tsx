@@ -316,9 +316,11 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                   />
                   {draft.type === "CHOICE" && (
                     <>
-                      <span style={{ width: 120 }}>
+                      <span style={{ width: 190 }}>
                         <MoneyInput
                           size="small"
+                          prefix={<span style={{ fontSize: 12, color: palette.textMuted }}>Phụ thu</span>}
+                          suffix="đ"
                           value={choice.surcharge}
                           onChange={(v) => patchDraft(draft.key, { choices: draft.choices.map((c, i) => (i === ci ? { ...c, surcharge: v ?? 0 } : c)) })}
                           aria-label={`Phụ thu món ${ci + 1} của thành phần ${index + 1}`}
