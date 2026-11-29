@@ -29,7 +29,8 @@
       "VITE_API_ADMIN": "real",
       "VITE_API_PAYOS": "real",
       "VITE_API_POSTERS": "real",
-      "VITE_API_LEDGER": "real"
+      "VITE_API_LEDGER": "real",
+      "VITE_API_RECEIPT_SETTINGS": "real"
     }
   }
 }
