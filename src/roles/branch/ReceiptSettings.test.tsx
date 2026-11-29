@@ -59,6 +59,15 @@ describe("ReceiptSettings (BM-08)", () => {
     expect(screen.getByTestId("receipt-review-open").getAttribute("href")).toBeNull();
   });
 
+  it("cuối bill luôn có dòng Powered by Smart F&B Platform, sau lời nhắn của quán", async () => {
+    vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS, footerNote: "Hẹn gặp lại!" });
+    mount();
+    const preview = await screen.findByTestId("receipt-preview");
+    expect(screen.getByTestId("preview-powered-by").textContent).toBe("Powered by Smart F&B Platform");
+    expect(preview.lastElementChild?.getAttribute("data-testid")).toBe("preview-powered-by");
+    expect(preview.textContent).toMatch(/Hẹn gặp lại!Powered by/);
+  });
+
   it("nút Mở thử ở cuối ô link mở đúng link hợp lệ trong tab mới", async () => {
     vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
     mount();
@@ -87,5 +96,18 @@ describe("ReceiptSettings (BM-08)", () => {
     mount();
     const logo = await screen.findByTestId("preview-logo");
     expect(logo.getAttribute("src")).toBe(PLATFORM_LOGO.wordmark.dark);
+  });
+
+  it("danh sách món là bảng 2 cột: tên món + số lượng bên trái, thành tiền bên phải", async () => {
+    vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
+    mount();
+    const table = await screen.findByTestId("preview-items");
+    const headers = [...table.querySelectorAll("th")].map((th) => th.textContent);
+    expect(headers).toEqual(["Món", "Thành tiền (₫)"]);
+    const [, second] = [...table.querySelectorAll("tbody tr")];
+    const [left, right] = [...second.querySelectorAll("td")];
+    expect(left.textContent).toContain("Trà đào cam sả");
+    expect(left.textContent).toContain("SL: 2 × 45.000");
+    expect(right.textContent).toBe("90.000");
   });
 });
