@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App as AntApp } from "antd";
 import { branchApi, receiptSettingsApi, EMPTY_RECEIPT_SETTINGS } from "../../api";
 import { BrandContext, PLATFORM_BRAND_TOKENS } from "../../theme";
+import { PLATFORM_LOGO } from "../../components/brand/PlatformLogo";
 import ReceiptSettings from "./ReceiptSettings";
 
 vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }));
@@ -81,10 +82,10 @@ describe("ReceiptSettings (BM-08)", () => {
     expect(screen.getByTestId("receipt-preview").textContent).toContain("Cà phê Mẫu");
   });
 
-  it("chuỗi chưa có logo thì xem trước không có logo", async () => {
+  it("chuỗi chưa có logo thì xem trước dùng logo mặc định của nền tảng, giống bill PDF", async () => {
     vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
     mount();
-    await screen.findByTestId("receipt-preview");
-    expect(screen.queryByTestId("preview-logo")).toBeNull();
+    const logo = await screen.findByTestId("preview-logo");
+    expect(logo.getAttribute("src")).toBe(PLATFORM_LOGO.wordmark.dark);
   });
 });
