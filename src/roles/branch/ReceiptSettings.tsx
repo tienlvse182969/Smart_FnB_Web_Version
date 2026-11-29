@@ -243,6 +243,55 @@ export default function ReceiptSettings() {
   );
 }
 
+/** Món mẫu của bản xem trước: tên, số lượng, đơn giá, dòng phụ (tuỳ chọn/ghi chú). */
+const SAMPLE_ITEMS = [
+  { name: "Cà phê sữa đá", quantity: 1, unitPrice: 29_000, extras: ["Size L, Ít đá"] },
+  { name: "Trà đào cam sả", quantity: 2, unitPrice: 45_000, extras: ["+1 Trân châu", "Ghi chú: Ít ngọt"] },
+];
+
+const vnd = (value: number) => value.toLocaleString("vi-VN");
+
+/**
+ * Bảng món 2 cột giống bill PDF (BE `receipt-pdf.service.ts`): trái là tên món, "SL: 2 × 45.000" và dòng phụ; phải là
+ * thành tiền ngang hàng tên món, đơn vị ₫ ghi ở tiêu đề cột.
+ */
+function ItemsTable() {
+  const cell = { padding: "3px 0", verticalAlign: "top" } as const;
+  return (
+    <table data-testid="preview-items" style={{ width: "100%", borderCollapse: "collapse" }}>
+      <thead>
+        <tr style={{ borderBottom: `1px solid ${palette.ink}` }}>
+          <th style={{ ...cell, textAlign: "left" }}>Món</th>
+          <th style={{ ...cell, textAlign: "right", whiteSpace: "nowrap" }}>Thành tiền (₫)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {SAMPLE_ITEMS.map((item, index) => (
+          <tr
+            key={item.name}
+            style={index < SAMPLE_ITEMS.length - 1 ? { borderBottom: `1px solid ${palette.line}` } : undefined}
+          >
+            <td style={cell}>
+              <div style={{ fontWeight: 700 }}>{item.name}</div>
+              <div style={{ fontSize: 10.5 }}>
+                SL: {item.quantity} × {vnd(item.unitPrice)}
+              </div>
+              {item.extras.map((extra) => (
+                <div key={extra} style={{ fontSize: 10.5 }}>
+                  {extra}
+                </div>
+              ))}
+            </td>
+            <td style={{ ...cell, textAlign: "right", fontWeight: 700, whiteSpace: "nowrap" }}>
+              {vnd(item.unitPrice * item.quantity)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** Bản xem trước phiếu in: đơn mẫu cố định, phần cuối lấy theo form đang nhập. */
 function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch: ApiBranchDetail | null }) {
   const wifiName = input.wifiName.trim();
@@ -300,10 +349,9 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
       {row("Mã đơn", "CTR-0042")}
       {row("Thời gian", "08:30 28/11")}
       {dash}
-      {row("1 x Cà phê sữa đá", "29.000")}
-      {row("2 x Trà đào cam sả", "90.000")}
+      <ItemsTable />
       {dash}
-      {row("TỔNG", "119.000", true)}
+      <div style={{ fontSize: 13 }}>{row("TỔNG CỘNG", "119.000 ₫", true)}</div>
       {row("Thanh toán", "Tiền mặt")}
       {wifiName || wifiPassword ? (
         <>
@@ -327,6 +375,10 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
       {dash}
       <div style={{ textAlign: "center", fontSize: 10.5 }}>Phiếu thanh toán nội bộ – không phải hóa đơn điện tử.</div>
       <div style={{ textAlign: "center", whiteSpace: "pre-wrap" }}>{note}</div>
+      {/* dòng cuối của mọi bill (BE `POWERED_BY` trong receipt-pdf.service.ts) */}
+      <div data-testid="preview-powered-by" style={{ textAlign: "center", fontSize: 9.5, marginTop: 6 }}>
+        Powered by Smart F&amp;B Platform
+      </div>
     </div>
   );
 }
