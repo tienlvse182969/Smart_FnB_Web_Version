@@ -14,6 +14,7 @@ import {
   type ReceiptSettingsInput,
 } from "../../api";
 import ActionButton from "../../plan/ActionButton";
+import { PLATFORM_LOGO } from "../../components/brand/PlatformLogo";
 import { SectionTitle } from "../../components/bits";
 import { formatDateTime } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
@@ -275,15 +276,14 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
       }}
     >
       <div style={{ textAlign: "center" }}>
-        {/* logo nhận diện của chuỗi in trên tên quán; chưa có logo thì hoá đơn không in logo */}
-        {brand.logo ? (
-          <img
-            src={brand.logo}
-            alt="Logo quán"
-            data-testid="preview-logo"
-            style={{ display: "block", maxWidth: 200, maxHeight: 60, margin: "0 auto 6px", objectFit: "contain" }}
-          />
-        ) : null}
+        {/* logo của chuỗi in trên tên quán; chuỗi chưa đặt logo thì bill PDF in logo mặc định của nền tảng
+            (BE `assets/invoice/logo.png`, cùng ảnh với PLATFORM_LOGO.wordmark.dark) nên xem trước cũng vậy */}
+        <img
+          src={brand.logo ?? PLATFORM_LOGO.wordmark.dark}
+          alt={brand.logo ? "Logo quán" : "Logo Smart F&B"}
+          data-testid="preview-logo"
+          style={{ display: "block", maxWidth: 200, maxHeight: 60, margin: "0 auto 6px", objectFit: "contain" }}
+        />
         <div style={{ fontWeight: 700, fontSize: 14 }}>
           {brand.custom ? brand.displayName : branch?.chain.name ?? "Tên quán"}
         </div>
