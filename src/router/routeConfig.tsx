@@ -52,6 +52,7 @@ import MyPlan from "../roles/owner/MyPlan";
 import MenuImport from "../roles/owner/MenuImport";
 import ManagerDashboard from "../roles/branch/ManagerDashboard";
 import BranchInfo from "../roles/branch/BranchInfo";
+import ReceiptSettings from "../roles/branch/ReceiptSettings";
 import BranchMenu from "../roles/branch/BranchMenu";
 import StaffTable from "../roles/branch/StaffTable";
 import Stations from "../roles/branch/Stations";
@@ -180,6 +181,7 @@ export const managerRoutes: RouteDef[] = [
   { path: "cash-ledger", label: "Sổ giao dịch", icon: <ScrollText size={18} />, nav: false, element: <Navigate to="/store-manager/ledger" replace /> },
   { path: "branch-info", label: "Thông tin chi nhánh", group: "branch", icon: <Building2 size={18} />, element: <BranchInfo /> },
   { path: "stations", label: "Quầy và máy in", group: "branch", icon: <Printer size={18} />, code: "BM-01", element: <Stations /> },
+  { path: "receipt", label: "Tuỳ biến hoá đơn", group: "branch", icon: <ReceiptText size={18} />, code: "BM-08", element: <ReceiptSettings /> },
   { path: "orders", label: "Tra cứu đơn", group: "orders", icon: <ClipboardList size={18} />, code: "BM-04", element: <OrderSearch /> },
   { path: "orders/needs-attention", label: "Đơn cần xử lý", group: "orders", icon: <TriangleAlert size={18} />, code: "BM-05", element: <AttentionOrders /> },
   { path: "refund-approvals", label: "Duyệt hoàn tiền", group: "orders", icon: <Undo2 size={18} />, code: "BM-06", element: <RefundApprovals /> },

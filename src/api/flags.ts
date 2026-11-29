@@ -24,6 +24,7 @@ export const API_MODULES = [
   "payos",
   "posters",
   "ledger",
+  "receipt_settings",
 ] as const;
 
 export type ApiModule = (typeof API_MODULES)[number];
@@ -50,6 +51,7 @@ export const DEFAULT_MODES: Record<ApiModule, ApiMode> = {
   payos: "real",
   posters: "real",
   ledger: "real",
+  receipt_settings: "real",
 };
 
 /** Ghi chú cho bảng cờ: vì sao module đang ở chế độ đó. */
@@ -72,6 +74,7 @@ export const FLAG_NOTES: Record<ApiModule, string> = {
   admin: "real: hồ sơ đăng ký, gói dịch vụ, doanh nghiệp, tài khoản Platform Staff, hoá đơn thuê bao. Doanh thu nền tảng và hoá đơn thuê bao (PA-06): BE có `GET /admin/platform-revenue`, `/admin/platform-billing/invoices` (chỉ ADMIN) từ BE `28afe57`; web gọi thẳng qua `adminAnalyticsApi` (không có bản mock)",
   payos: "real (6.5, đủ #40 từ 6.10): GET/PUT/DELETE /restaurant-chains/:id/payos-channel; PUT xác minh với PayOS, cần PAYOS_MASTER_KEY và PAYOS_WEBHOOK_BASE_URL trên BE",
   posters: "real (OW-11): GET/POST/PATCH/DELETE restaurant-chains/{id}/display-posters (chỉ OWNER). Web theo đặc tả BR-51/52: tối đa 6 ảnh, ≤ 5 MB, tên ≤ 50, xoay 8 giây cố định; BE cho tới 10 ảnh, tên 120, thời lượng 3–60 giây. BE không có đổi ảnh tại chỗ; mock = VITE_API_POSTERS=mock",
+  receipt_settings: "real (BM-08): GET/PUT /manager/receipt-settings (chi nhánh lấy từ JWT, chỉ MANAGER): tên/mật khẩu wifi, link đánh giá Google Maps in thành QR, lời nhắn cuối hoá đơn; mock = VITE_API_RECEIPT_SETTINGS=mock giữ trong bộ nhớ tab",
   ledger: "real (BM-07, mục 32): GET /branches/{id}/cash-ledger (Store Manager, Brand Manager) và /restaurant-chains/{id}/cash-ledger (Brand Manager), query from/to; chỉ đọc. lọc direction/paymentMethod/cashierId, phân trang, 5 tổng và tổng theo chi nhánh do BE tính (BE 2491dce); mock = VITE_API_LEDGER=mock chỉ trả sổ rỗng",
 };
 

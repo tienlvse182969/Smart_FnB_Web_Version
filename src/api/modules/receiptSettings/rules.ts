@@ -1,0 +1,74 @@
+/**
+ * Kiểm tra dữ liệu tuỳ biến hoá đơn (BM-08) trước khi gửi BE. Cùng quy tắc với BE `branch-manager/receipt-settings.ts`
+ * nên lỗi hiện ngay bằng tiếng Việt thay vì câu tiếng Anh của BE.
+ */
+export const RECEIPT_LIMITS = { wifiName: 32, wifiPassword: 63, reviewUrl: 500, footerNote: 120 } as const;
+
+export interface ReceiptSettings {
+  wifiName: string | null;
+  wifiPassword: string | null;
+  reviewUrl: string | null;
+  footerNote: string | null;
+  updatedAt: string | null;
+}
+
+export const EMPTY_RECEIPT_SETTINGS: ReceiptSettings = {
+  wifiName: null,
+  wifiPassword: null,
+  reviewUrl: null,
+  footerNote: null,
+  updatedAt: null,
+};
+
+export interface ReceiptSettingsInput {
+  wifiName: string;
+  wifiPassword: string;
+  reviewUrl: string;
+  footerNote: string;
+}
+
+export type ReceiptSettingsErrors = Partial<Record<keyof ReceiptSettingsInput, string>>;
+
+const GOOGLE_SHORT_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "g.page", "g.co"]);
+
+/** Link đánh giá phải là https của Google (Maps, Business Profile, link rút gọn của Google). */
+export function isGoogleReviewUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  return GOOGLE_SHORT_HOSTS.has(host) || /^([a-z0-9-]+\.)*google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
+}
+
+/** Chữ có dấu tiếng Việt / ký tự ngoài ASCII: máy in chế độ chữ in không dấu hoặc thành "?". */
+export const hasNonAscii = (value: string) => /[^\x20-\x7e]/.test(value);
+
+export function validateReceiptSettings(input: ReceiptSettingsInput): ReceiptSettingsErrors {
+  const errors: ReceiptSettingsErrors = {};
+  const wifiName = input.wifiName.trim();
+  const wifiPassword = input.wifiPassword.trim();
+  const reviewUrl = input.reviewUrl.trim();
+  const footerNote = input.footerNote.trim();
+
+  if (wifiName.length > RECEIPT_LIMITS.wifiName) errors.wifiName = `Tên wifi tối đa ${RECEIPT_LIMITS.wifiName} ký tự.`;
+  if (wifiPassword.length > RECEIPT_LIMITS.wifiPassword) {
+    errors.wifiPassword = `Mật khẩu wifi tối đa ${RECEIPT_LIMITS.wifiPassword} ký tự.`;
+  } else if (hasNonAscii(wifiPassword)) {
+    errors.wifiPassword = "Mật khẩu wifi chỉ gồm chữ không dấu, số và ký hiệu bàn phím để máy in in đúng.";
+  }
+  if (reviewUrl) {
+    if (!isGoogleReviewUrl(reviewUrl)) {
+      errors.reviewUrl = "Hãy dán link https của Google Maps (ví dụ https://g.page/r/…/review hoặc https://maps.app.goo.gl/…).";
+    } else if (new URL(reviewUrl).href.length > RECEIPT_LIMITS.reviewUrl) {
+      errors.reviewUrl = `Link đánh giá tối đa ${RECEIPT_LIMITS.reviewUrl} ký tự.`;
+    }
+  }
+  if (footerNote.length > RECEIPT_LIMITS.footerNote) {
+    errors.footerNote = `Lời nhắn tối đa ${RECEIPT_LIMITS.footerNote} ký tự.`;
+  }
+  return errors;
+}
