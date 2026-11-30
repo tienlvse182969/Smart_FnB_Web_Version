@@ -119,8 +119,8 @@ export const adminReal: AdminApi = {
   async createPlan(input) {
     // `maxTables`: trường v7, chờ BE gỡ (api-contract-plan #29). BE bắt buộc và `@Min(1)` (platform-admin.dto.ts, CreateServicePlanDto)
     // nên gửi giá trị nhỏ nhất BE chấp nhận; KHÔNG hiện trên form. Hai cờ gói là bắt buộc khi tạo.
-    // CreateServicePlanDto chưa nhận `isActive` và BE bật forbidNonWhitelisted. Trạng thái tạo mới mặc định là active.
-    const { isActive: _isActive, ...createInput } = input;
+    // CreateServicePlanDto nhận `isActive` (PA04-04): tắt "Đang mở bán" thì gói được tạo ở trạng thái không mở bán.
+    const createInput = input;
     // BE `fb7cae9` (#29): `maxTables` (v7) là tuỳ chọn, BE tự dùng giá trị tương thích 1 cho cột cũ → web KHÔNG gửi.
     return mapPlan(await request<RawPlan>("/admin/service-plans", { method: "POST", body: createInput }));
   },

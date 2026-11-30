@@ -285,6 +285,7 @@ const reg = (
   activationExpiresAt: null,
   hasFirstPeriodInvoice: false,
   supportActions: [],
+  taxCodeMatches: { applications: [], businesses: [] },
 
   approved: null,
 
@@ -442,7 +443,21 @@ export const adminMock: AdminApi = {
   async getRegistration(id) {
     await mockDelay();
 
-    return { ...findRegistration(id) };
+    const app = findRegistration(id);
+    // Như BE (PA01-02): so mã số thuế theo chữ số với hồ sơ khác và doanh nghiệp đã có.
+    const digits = (app.taxCode ?? "").replace(/\D/g, "");
+    const same = (v: string | null | undefined) => Boolean(digits) && (v ?? "").replace(/\D/g, "") === digits;
+    return {
+      ...app,
+      taxCodeMatches: {
+        applications: registrations
+          .filter((r) => r.id !== app.id && same(r.taxCode))
+          .map((r) => ({ id: r.id, applicationCode: r.applicationCode, businessName: r.businessName, status: r.status })),
+        businesses: businesses
+          .filter((b) => b.id !== app.approved?.chainId && same(b.taxCode))
+          .map((b) => ({ id: b.id, code: b.code, name: b.name, status: "ACTIVE" })),
+      },
+    };
   },
 
   async approveRegistration(id) {

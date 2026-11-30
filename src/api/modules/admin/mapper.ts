@@ -74,6 +74,11 @@ export interface RawRegistration {
   approvedPlan?: RawPlan | null;
   activationExpiresAt?: string | null;
   supportActions?: { id: string; action: string; note: string; createdAt: string; actor: { email: string } }[];
+  /** Hồ sơ/doanh nghiệp khác cùng mã số thuế (so theo chữ số), chỉ có ở API chi tiết hồ sơ. */
+  taxCodeMatches?: {
+    applications?: { id: string; applicationCode: string; businessName: string; status: string }[];
+    businesses?: { id: string; code: string; name: string; status: string }[];
+  };
   reviewedBy?: { id: string; email: string } | null;
   ownerUser?: { id?: string; email: string } | null;
   approvedChain?: {
@@ -192,6 +197,15 @@ export function mapRegistrationDetail(raw: RawRegistration): RegistrationDetail 
     hasFirstPeriodInvoice: Boolean(raw.activationCheckouts?.length),
     activationExpiresAt: raw.activationExpiresAt ?? null,
     supportActions: raw.supportActions ?? [],
+    taxCodeMatches: {
+      applications: (raw.taxCodeMatches?.applications ?? []).map((a) => ({
+        id: a.id,
+        applicationCode: a.applicationCode,
+        businessName: a.businessName,
+        status: a.status,
+      })),
+      businesses: (raw.taxCodeMatches?.businesses ?? []).map((b) => ({ id: b.id, code: b.code, name: b.name, status: b.status })),
+    },
     approved: chain
       ? {
           chainId: chain.id,

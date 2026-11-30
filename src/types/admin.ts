@@ -119,6 +119,11 @@ export type RegistrationDetail = RegistrationApplication & {
   hasFirstPeriodInvoice: boolean;
   activationExpiresAt: string | null;
   supportActions: { id: string; action: string; note: string; createdAt: string; actor: { email: string } }[];
+  /** Cảnh báo trùng mã số thuế (không chặn duyệt). */
+  taxCodeMatches: {
+    applications: { id: string; applicationCode: string; businessName: string; status: string }[];
+    businesses: { id: string; code: string; name: string; status: string }[];
+  };
   approved: {
     chainId: string;
 

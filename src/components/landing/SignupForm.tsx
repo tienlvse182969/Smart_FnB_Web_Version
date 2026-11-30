@@ -25,6 +25,8 @@ const initialValues: FormValues = {
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^0\d{9,10}$/;
+/** Mã số thuế VN: 10 số, hoặc 13 số (0312345678-001 hoặc 0312345678001). Khớp `VN_TAX_CODE` ở BE. */
+export const taxCodePattern = /^\d{10}(-?\d{3})?$/;
 
 export default function SignupForm() {
   const [values, setValues] = useState<FormValues>(initialValues);
@@ -51,6 +53,8 @@ export default function SignupForm() {
 
     if (!values.businessName.trim()) nextErrors.businessName = "Vui lòng nhập tên doanh nghiệp";
     if (!values.taxCode.trim()) nextErrors.taxCode = "Vui lòng nhập mã số thuế";
+    else if (!taxCodePattern.test(values.taxCode.trim()))
+      nextErrors.taxCode = "Mã số thuế gồm 10 hoặc 13 chữ số (VD: 0312345678 hoặc 0312345678-001)";
     if (!values.headquartersAddress.trim()) nextErrors.headquartersAddress = "Vui lòng nhập địa chỉ trụ sở";
     if (!values.representativeName.trim()) {
       nextErrors.representativeName = "Vui lòng nhập họ tên người đại diện";

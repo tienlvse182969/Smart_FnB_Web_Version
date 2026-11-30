@@ -1,5 +1,5 @@
 import WorkQueue from "../platform-staff/WorkQueue";
-import { App, Card, Drawer, Input, Modal, Select, Table } from "antd";
+import { Alert, App, Card, Drawer, Input, Modal, Select, Table } from "antd";
 
 import { CheckCircle2, X } from "lucide-react";
 
@@ -270,6 +270,7 @@ export default function SignupRequests() {
             </div>
             <Field label="Mã hồ sơ">{detail.applicationCode}</Field>
             <Field label="Mã số thuế">{dash(detail.taxCode)}</Field>
+            <TaxCodeWarning matches={detail.taxCodeMatches} />
             <Field label="Địa chỉ trụ sở">
               {dash(detail.headquartersAddress)}
             </Field>
@@ -543,5 +544,39 @@ function RejectModal({
         Từ chối hồ sơ
       </ActionButton>
     </Modal>
+  );
+}
+
+const REGISTRATION_STATUS_TEXT: Record<string, string> = {
+  PENDING: "Chờ duyệt",
+  APPROVED: "Đã duyệt",
+  ACTIVATED: "Đã kích hoạt",
+  REJECTED: "Đã từ chối",
+};
+
+/** PA01-02: cảnh báo hồ sơ trùng mã số thuế với hồ sơ/doanh nghiệp khác. Chỉ cảnh báo, không chặn duyệt. */
+export function TaxCodeWarning({ matches }: { matches?: RegistrationDetail["taxCodeMatches"] }) {
+  const apps = matches?.applications ?? [];
+  const businesses = matches?.businesses ?? [];
+  if (!apps.length && !businesses.length) return null;
+  return (
+    <Alert
+      data-testid="tax-code-duplicate"
+      type="warning"
+      showIcon
+      style={{ margin: "4px 0 14px" }}
+      message="Mã số thuế trùng với dữ liệu đã có"
+      description={
+        <div style={{ display: "grid", gap: 2, fontSize: 13 }}>
+          {apps.map((a) => (
+            <div key={a.id}>{`Hồ sơ ${a.applicationCode} · ${a.businessName} (${REGISTRATION_STATUS_TEXT[a.status] ?? a.status})`}</div>
+          ))}
+          {businesses.map((b) => (
+            <div key={b.id}>{`Doanh nghiệp ${b.code} · ${b.name}`}</div>
+          ))}
+          <div style={{ color: palette.textMuted }}>Kiểm tra kỹ trước khi duyệt. Bạn vẫn có thể duyệt nếu hợp lệ.</div>
+        </div>
+      }
+    />
   );
 }

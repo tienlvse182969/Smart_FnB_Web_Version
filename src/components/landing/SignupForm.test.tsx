@@ -60,4 +60,29 @@ describe("SignupForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nộp hồ sơ đăng ký" }));
     await waitFor(() => expect(api.submitRegistration).toHaveBeenCalledWith(expect.objectContaining({ requestedPlanId: "basic-1" })));
   });
+
+  const fillValid = () => {
+    fireEvent.change(screen.getByLabelText("Tên doanh nghiệp"), { target: { value: "Công ty An Nhiên" } });
+    fireEvent.change(screen.getByLabelText("Địa chỉ trụ sở"), { target: { value: "1 Nguyễn Huệ" } });
+    fireEvent.change(screen.getByLabelText("Họ tên người đại diện"), { target: { value: "Nguyễn Văn An" } });
+    fireEvent.change(screen.getByLabelText("Email người đại diện"), { target: { value: "an@example.com" } });
+    fireEvent.change(screen.getByLabelText("Số điện thoại người đại diện"), { target: { value: "0901234567" } });
+  };
+
+  it("GU01-04: mã số thuế sai độ dài (5 số) bị chặn, không gửi hồ sơ", async () => {
+    render(<SignupForm />);
+    fillValid();
+    fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: "12345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Nộp hồ sơ đăng ký" }));
+    expect(await screen.findByText(/Mã số thuế gồm 10 hoặc 13 chữ số/)).toBeTruthy();
+    expect(api.submitRegistration).not.toHaveBeenCalled();
+  });
+
+  it("chấp nhận mã số thuế 13 số dạng 0312345678-001", async () => {
+    render(<SignupForm />);
+    fillValid();
+    fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: "0312345678-001" } });
+    fireEvent.click(screen.getByRole("button", { name: "Nộp hồ sơ đăng ký" }));
+    await waitFor(() => expect(api.submitRegistration).toHaveBeenCalledWith(expect.objectContaining({ taxCode: "0312345678-001" })));
+  });
 });

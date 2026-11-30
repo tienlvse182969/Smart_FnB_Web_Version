@@ -308,6 +308,19 @@ describe("mapper — dữ liệu", () => {
     expect("tableCount" in b.usage).toBe(false);
   });
 
+  it("PA01-02: map cảnh báo trùng mã số thuế; thiếu trường thì là danh sách rỗng", () => {
+    expect(mapRegistrationDetail(rawRegistration).taxCodeMatches).toEqual({ applications: [], businesses: [] });
+    const d = mapRegistrationDetail({
+      ...rawRegistration,
+      taxCodeMatches: {
+        applications: [{ id: "a", applicationCode: "REG-A", businessName: "A", status: "APPROVED" }],
+        businesses: [{ id: "c", code: "BIZ-1", name: "A", status: "ACTIVE" }],
+      },
+    });
+    expect(d.taxCodeMatches.applications[0].applicationCode).toBe("REG-A");
+    expect(d.taxCodeMatches.businesses[0].code).toBe("BIZ-1");
+  });
+
   it("hồ sơ đã duyệt có thông tin doanh nghiệp đã tạo và email Owner", () => {
     const d = mapRegistrationDetail(rawRegistration);
 
@@ -611,7 +624,7 @@ describe("adminReal — gói dịch vụ khớp DTO của BE dfe8100", () => {
     vi.unstubAllGlobals();
   });
 
-  it("tạo gói: POST bỏ isActive, kèm hai cờ bắt buộc và KHÔNG gửi maxTables (BE `fb7cae9`, #29)", async () => {
+  it("tạo gói: POST gửi isActive (PA04-04), kèm hai cờ bắt buộc và KHÔNG gửi maxTables (BE `fb7cae9`, #29)", async () => {
     const fetchMock = respond({
       ...input,
       id: "p1",
@@ -632,7 +645,7 @@ describe("adminReal — gói dịch vụ khớp DTO của BE dfe8100", () => {
 
     const body = JSON.parse(String(init.body));
 
-    expect(body).not.toHaveProperty("isActive");
+    expect(body).toHaveProperty("isActive", input.isActive);
 
     expect(body).toMatchObject({
       code: input.code,
