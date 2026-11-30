@@ -88,8 +88,7 @@ export type StaffInput = {
   email: string;
   phone?: string;
   role: StaffRole;
-  /** Bắt buộc ở BE (`CreateStaffDto.employeeCode`, 1–50 ký tự, BE viết hoa); Manager nhập. */
-  employeeCode: string;
+  // Không có employeeCode: BE tự sinh mã nội bộ, người dùng không nhập và không thấy.
 };
 
 /** Sửa nhân viên: chỉ họ tên và điện thoại (email là tên đăng nhập, vai trò không đổi). */

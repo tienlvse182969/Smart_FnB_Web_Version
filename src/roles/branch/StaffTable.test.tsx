@@ -96,11 +96,15 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     await rowsLoaded();
     fireEvent.click(screen.getByTestId("staff-add"));
     await waitFor(() => expect(screen.getByTestId("staff-name")).toBeTruthy());
-    expect(screen.getByTestId("staff-code")).toBeTruthy();
+    // Mã nhân viên do hệ thống tự sinh: form không có ô nhập mã, danh sách không hiện mã.
+    expect(screen.queryByTestId("staff-code")).toBeNull();
+    expect(screen.queryByText("Mã nhân viên")).toBeNull();
+    const staffPage = await accountApi.listStaff(chainId, branchId);
+    expect(staffPage.items.length).toBeGreaterThan(0);
+    for (const s of staffPage.items) expect(document.body.textContent).not.toContain(s.employeeCode);
     expect(document.querySelector('input[type="password"]')).toBeNull();
     set("staff-name", "Trần Thị Bình");
     set("staff-email", "khong-hop-le");
-    set("staff-code", "CSH-900");
     await waitFor(() => expect(screen.getByTestId("staff-errors").textContent).toMatch(/Email không hợp lệ/));
     expect((screen.getByTestId("staff-save") as HTMLButtonElement).disabled).toBe(true);
     set("staff-email", "binh.moi@thu.vn");
@@ -111,8 +115,9 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     fireEvent.click(confirmBtn("Tạo tài khoản"));
     await waitFor(() => expect(screen.getByTestId("password-setup-notice")).toBeTruthy());
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0][2]).toMatchObject({ firstName: "Trần", lastName: "Thị Bình", email: "binh.moi@thu.vn", role: "CASHIER", employeeCode: "CSH-900" });
+    expect(spy.mock.calls[0][2]).toMatchObject({ firstName: "Trần", lastName: "Thị Bình", email: "binh.moi@thu.vn", role: "CASHIER" });
     expect(Object.keys(spy.mock.calls[0][2])).not.toContain("password");
+    expect(Object.keys(spy.mock.calls[0][2])).not.toContain("employeeCode");
     expect(screen.getByTestId("email-status").textContent).toMatch(/Email đã được gửi/);
   });
 
@@ -124,7 +129,6 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     await waitFor(() => expect(screen.getByTestId("staff-name")).toBeTruthy());
     set("staff-name", "Lê Văn Cường");
     set("staff-email", "trung@thu.vn");
-    set("staff-code", "CSH-901");
     await waitFor(() => expect((screen.getByTestId("staff-save") as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByTestId("staff-save"));
     await waitFor(() => expect(document.querySelector(".ant-modal-confirm")).toBeTruthy());

@@ -42,21 +42,21 @@ describe("accountReal — Cashier/Barista của Manager qua /manager/staff* (#24
   it("tạo: POST /manager/staff, thân đúng ManagerCreateStaffDto — KHÔNG mật khẩu, KHÔNG branchId, ô trống không gửi", async () => {
     const fn = respond({ ...RAW, invitationExpiresAt: "2026-10-12T00:00:00.000Z", emailStatus: "FAILED" }, 201);
     vi.stubGlobal("fetch", fn);
-    const r = await accountReal.createStaff("c", "b", { firstName: " An ", lastName: "Nguyễn", email: " an@thu.vn ", role: "CASHIER", employeeCode: " csh-001 " });
+    const r = await accountReal.createStaff("c", "b", { firstName: " An ", lastName: "Nguyễn", email: " an@thu.vn ", role: "CASHIER" });
     const c = call(fn);
     expect(c).toMatchObject({ path: "/manager/staff", method: "POST" });
-    expect(c.body).toEqual({ email: "an@thu.vn", role: "CASHIER", employeeCode: "csh-001", firstName: "An", lastName: "Nguyễn" });
+    expect(c.body).toEqual({ email: "an@thu.vn", role: "CASHIER", firstName: "An", lastName: "Nguyễn" });
     expect(Object.keys(c.body)).not.toContain("password");
     expect(Object.keys(c.body)).not.toContain("branchId");
     expect(r).toMatchObject({ expiresAt: "2026-10-12T00:00:00.000Z", emailStatus: "FAILED", staff: { id: "e1", status: "INACTIVE" } });
-    await accountReal.createStaff("c", "b", { firstName: "B", lastName: "C", email: "b@thu.vn", role: "BARISTA", employeeCode: "B1", phone: "0901234567" });
+    await accountReal.createStaff("c", "b", { firstName: "B", lastName: "C", email: "b@thu.vn", role: "BARISTA", phone: "0901234567" });
     expect(call(fn, 1).body.phone).toBe("0901234567");
   });
 
   it("tạo: 409 email trùng, 409 hạn mức, 400 theo ô → câu tiếng Việt", async () => {
     const run = async (status: number, body: unknown) => {
       vi.stubGlobal("fetch", respond(body, status));
-      return accountReal.createStaff("c", "b", { firstName: "A", lastName: "B", email: "a@b.vn", role: "CASHIER", employeeCode: "X" }).catch((e: unknown) => e);
+      return accountReal.createStaff("c", "b", { firstName: "A", lastName: "B", email: "a@b.vn", role: "CASHIER" }).catch((e: unknown) => e);
     };
     expect(describeApiError(await run(409, { statusCode: 409, message: "Email, phone or employee code already exists", error: "Conflict" }))).toBe("Email, số điện thoại hoặc mã nhân viên đã tồn tại.");
     const limit = await run(409, { statusCode: 409, error: "PLAN_LIMIT_REACHED", message: "Đã hết hạn mức tài khoản. Liên hệ Owner để nâng gói." });

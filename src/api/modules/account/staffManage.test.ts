@@ -17,7 +17,6 @@ const staffInput = (n: number, over: Partial<StaffInput> = {}): StaffInput => ({
   lastName: `Viên ${n}`,
   email: `nv${n}@thu.vn`,
   role: "CASHIER",
-  employeeCode: `NV-${n}`,
   ...over,
 });
 

@@ -272,11 +272,6 @@ export const accountMock: AccountApi = {
     if (errors.length) throw new ApiError(400, errors[0], errors);
     assertSeatAvailable(chainId);
     assertEmailFree(chainId, input.email);
-    const wantedCode = input.employeeCode.trim().toUpperCase();
-    // Như BE: mã nhân viên trùng trong cùng doanh nghiệp → cùng câu 409 với email trùng (`P2002` ở manager-staff.service.ts).
-    if (getChainState(chainId).accounts.some((a) => (a.employeeCode ?? "").toUpperCase() === wantedCode)) {
-      throw new ApiError(409, "Email, phone or employee code already exists");
-    }
     const role = input.role === "CASHIER" ? "cashier" : "barista";
     const name = `${input.firstName.trim()} ${input.lastName.trim()}`;
     const created: DemoAccount = {
@@ -286,7 +281,8 @@ export const accountMock: AccountApi = {
       awaitingPasswordSetup: true,
       lastLoginAt: null,
     };
-    created.employeeCode = wantedCode;
+    // Như BE: mã nhân viên do hệ thống tự sinh, người dùng không nhập.
+    created.employeeCode = `EMP-${Math.random().toString(16).slice(2, 18).toUpperCase().padEnd(16, "0")}`;
     const state = getChainState(chainId);
     state.accounts.push(created);
     persist(state);

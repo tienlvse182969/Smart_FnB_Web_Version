@@ -218,7 +218,7 @@ export default function ManagerAccounts() {
                         <div>
                           <div style={{ fontWeight: 600 }}>{v}</div>
                           <div style={{ fontSize: 12, color: palette.textSubtle }}>
-                            {r.email} · {r.employeeCode}
+                            {r.email}
                           </div>
                           {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
                         </div>

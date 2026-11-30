@@ -46,6 +46,8 @@ describe("Legacy username-only Store Manager (BR-54, BR-56)", () => {
     const attach = vi.spyOn(accountApi, "attachLegacyEmail").mockResolvedValue({ expiresAt: "2099-01-01T00:00:00Z", emailStatus: "SENT" });
     render(<AntApp><ManagerAccounts /></AntApp>);
     fireEvent.click(await screen.findByText("Reset mật khẩu"));
+    // Mã nhân viên là mã nội bộ hệ thống tự sinh: không hiện trên danh sách.
+    expect(document.body.textContent).not.toContain("SM1");
     await screen.findByTestId("legacy-email");
     expect(screen.queryByText("Lưu mật khẩu")).toBeNull();
     expect(document.querySelector('input[type="password"]')).toBeNull();

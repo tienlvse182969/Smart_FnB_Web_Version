@@ -94,7 +94,6 @@ export const accountReal: AccountApi = {
     const body: Record<string, unknown> = {
       email: input.email.trim(),
       role: input.role,
-      employeeCode: input.employeeCode.trim(),
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
     };

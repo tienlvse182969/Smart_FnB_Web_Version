@@ -229,7 +229,7 @@ export default function StaffTable() {
               <div>
                 <div style={{ fontWeight: 600 }}>{staffName(s)}</div>
                 <div style={{ fontSize: 12, color: palette.textSubtle }}>
-                  {s.email} · {s.employeeCode}
+                  {s.email}
                   {s.phone ? ` · ${s.phone}` : ""}
                 </div>
                 {(s.emailSendStatus === "FAILED" || s.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
@@ -408,7 +408,6 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<StaffRole>("CASHIER");
-  const [employeeCode, setEmployeeCode] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -417,12 +416,11 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
       setEmail("");
       setPhone("");
       setRole("CASHIER");
-      setEmployeeCode("");
     }
   }, [open]);
 
-  const input: StaffInput = { ...splitName(fullName), email, phone: phone || undefined, role, employeeCode: employeeCode.trim() };
-  const errors = useMemo(() => (fullName || email || phone || employeeCode ? validateStaffInput(input) : []), [fullName, email, phone, role, employeeCode]);
+  const input: StaffInput = { ...splitName(fullName), email, phone: phone || undefined, role };
+  const errors = useMemo(() => (fullName || email || phone ? validateStaffInput(input) : []), [fullName, email, phone, role]);
   const canSave = validateStaffInput(input).length === 0 && !saving;
 
   return (
@@ -435,9 +433,6 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
       </Field>
       <Field label="Email đăng nhập">
         <Input data-testid="staff-email" value={email} maxLength={255} onChange={(e) => setEmail(e.target.value)} placeholder="VD: an.nguyen@comtam.vn" />
-      </Field>
-      <Field label="Mã nhân viên">
-        <Input data-testid="staff-code" value={employeeCode} maxLength={50} onChange={(e) => setEmployeeCode(e.target.value)} placeholder="VD: CSH-001 (BE tự viết hoa)" />
       </Field>
       <Field label="Điện thoại (tuỳ chọn)">
         <Input data-testid="staff-phone" value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} placeholder="+84901234567" />
