@@ -7,7 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { describeApiError, modeOf, orderApi } from "../../api";
 import { useOrderRealtime } from "../../api/realtime/useOrderRealtime";
 import RealtimeBadge from "../../components/RealtimeBadge";
-import { orderListStatusInfo, paymentMethodInfo, ORDER_PAYMENT_FILTER, ORDER_STATUS_FILTER, PAYMENT_METHOD_FILTER, REFUND_STATUS_FILTER } from "../../api/modules/order/codes";
+import { orderListStatusInfo, receivedPaymentMethods, ORDER_PAYMENT_FILTER, ORDER_STATUS_FILTER, PAYMENT_METHOD_FILTER, REFUND_STATUS_FILTER } from "../../api/modules/order/codes";
 import { ORDER_PAGE_SIZES } from "../../api/modules/order/query";
 import { SectionTitle } from "../../components/bits";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
@@ -24,8 +24,9 @@ const ALL_BRANCHES = "__all__";
 const EMPTY_RANGE_TEXT = "Không có đơn trong khoảng thời gian này";
 const EMPTY_FILTER_TEXT = "Không có đơn nào khớp bộ lọc";
 
-function methodsOf(order: OrderSummary): string {
-  const labels = [...new Set(order.payments.map((p) => paymentMethodInfo(p.method).label))];
+/** Chỉ tính các khoản đã nhận tiền: lần QR đã huỷ/hết hạn không làm đơn tiền mặt thành "Tiền mặt, Chuyển khoản". */
+export function methodsOf(order: Pick<OrderSummary, "payments">): string {
+  const labels = receivedPaymentMethods(order.payments);
   return labels.length ? labels.join(", ") : "—";
 }
 

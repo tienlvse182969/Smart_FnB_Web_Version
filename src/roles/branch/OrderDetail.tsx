@@ -15,7 +15,9 @@ import RealtimeBadge from "../../components/RealtimeBadge";
 import {
   attentionReasonInfo,
   type AttentionReasonKind,
+  comboLineStatusInfo,
   orderItemStatusInfo,
+  paymentFailureText,
   orderPaymentInfo,
   orderStatusInfo,
   paymentMethodInfo,
@@ -46,7 +48,11 @@ export interface OrderDetailLocationState {
 
 const lineTotalExtras = (line: OrderDetailLine) => line.options.reduce((sum, o) => sum + o.priceDelta, 0);
 
-const lineColumns: ColumnsType<OrderDetailLine> = [
+/** Món nằm trong combo: giá đã tính ở dòng combo cha (BE để unitPrice = 0). */
+const isComboComponent = (line: OrderDetailLine) => Boolean(line.parentId);
+
+/** Cột bảng món; cần cả danh sách để dòng combo cha lấy trạng thái theo các món bên trong. */
+const buildLineColumns = (lines: OrderDetailLine[]): ColumnsType<OrderDetailLine> => [
   {
     title: "Món",
     key: "name",
@@ -66,10 +72,16 @@ const lineColumns: ColumnsType<OrderDetailLine> = [
               ))}
             </ul>
           )}
-          {line.options.length > 0 && (
-            <div style={{ color: palette.textSubtle, fontSize: 12, marginTop: 2 }}>
-              Giá món {formatVnd(line.unitPrice - extras)} + tuỳ chọn {formatVnd(extras)}
+          {isComboComponent(line) ? (
+            <div data-testid="order-line-in-combo" style={{ color: palette.textSubtle, fontSize: 12, marginTop: 2 }}>
+              Đã tính trong giá combo
             </div>
+          ) : (
+            line.options.length > 0 && (
+              <div style={{ color: palette.textSubtle, fontSize: 12, marginTop: 2 }}>
+                Giá món {formatVnd(line.unitPrice - extras)} + tuỳ chọn {formatVnd(extras)}
+              </div>
+            )
           )}
           {line.note && <div style={{ color: palette.textMuted, fontSize: 13, marginTop: 2 }}>Ghi chú: {line.note}</div>}
           {line.cancellationReason && <div style={{ color: palette.textMuted, fontSize: 13, marginTop: 2 }}>Lý do huỷ dòng: {refundReasonText(line.cancellationReason)}</div>}
@@ -78,14 +90,15 @@ const lineColumns: ColumnsType<OrderDetailLine> = [
     },
   },
   { title: "SL", dataIndex: "quantity", align: "right", width: 70 },
-  { title: "Giá lúc bán", dataIndex: "unitPrice", align: "right", width: 130, render: (v: number) => formatVnd(v) },
-  { title: "Thành tiền", dataIndex: "total", align: "right", width: 130, render: (v: number) => formatVnd(v) },
+  { title: "Giá lúc bán", dataIndex: "unitPrice", align: "right", width: 130, render: (v: number, line) => (isComboComponent(line) ? "—" : formatVnd(v)) },
+  { title: "Thành tiền", dataIndex: "total", align: "right", width: 130, render: (v: number, line) => (isComboComponent(line) ? "—" : formatVnd(v)) },
   {
     title: "Trạng thái",
     dataIndex: "status",
     width: 130,
-    render: (v: string) => {
-      const info = orderItemStatusInfo(v);
+    render: (v: string, line) => {
+      const children = lines.filter((l) => l.parentId === line.id);
+      const info = children.length ? comboLineStatusInfo(children.map((c) => c.status)) : orderItemStatusInfo(v);
       return <Chip tone={info.tone}>{info.label}</Chip>;
     },
   },
@@ -129,7 +142,8 @@ const paymentColumns: ColumnsType<OrderPaymentRecord> = [
         bits.push(`Số tiền nhận được: ${formatVnd(p.receivedAmount)} (khác số cần nhận ${formatVnd(p.amount)})`);
       }
       if (p.transactionRef) bits.push(`Mã giao dịch: ${p.transactionRef}`);
-      if (p.failureReason) bits.push(`Lý do lỗi: ${p.failureReason}`);
+      const failure = paymentFailureText(p.failureReason);
+      if (failure) bits.push(p.status === "FAILED" ? `Lý do huỷ: ${failure}` : `Lý do lỗi: ${failure}`);
       return bits.length ? (
         <div data-testid="order-pay-detail" style={{ fontSize: 13, lineHeight: 1.6 }}>
           {bits.map((b) => (
@@ -467,7 +481,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
           data-testid="order-detail-lines"
           rowKey="id"
           size="middle"
-          columns={lineColumns}
+          columns={buildLineColumns(order.lines)}
           dataSource={order.lines}
           pagination={false}
           scroll={{ x: 640 }}

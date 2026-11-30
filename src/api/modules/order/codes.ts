@@ -100,9 +100,51 @@ export function paymentStatusInfo(code: string, methodCode?: string, expiresAt?:
       return known("Hết hạn", "neutral");
     case "REQUIRES_ATTENTION":
       return known("Cần xử lý", "error");
+    // BE đặt FAILED khi mã QR bị huỷ (đổi sang tiền mặt, huỷ đơn, PayOS báo huỷ).
+    case "FAILED":
+      return known("Đã huỷ", "neutral");
     default:
       return other(code);
   }
+}
+
+/** Lý do lỗi/huỷ của một khoản thanh toán (BE `payment.failureReason`) → câu tiếng Việt. Mã lạ giữ nguyên. */
+export function paymentFailureText(reason: string | null | undefined): string | null {
+  const raw = reason?.trim();
+  if (!raw) return null;
+  const KNOWN: Record<string, string> = {
+    PAYOS_CANCELLED: "Đã huỷ mã QR",
+    PAYOS_CANCELLED_SWITCH_TO_CASH: "Huỷ QR, khách đổi sang tiền mặt",
+    PAYOS_CANCELLED_ORDER: "Huỷ QR do huỷ đơn",
+    PAYOS_EXPIRED: "Mã QR hết hạn",
+    PAYMENT_RECEIVED_AFTER_EXPIRY: "Tiền về sau khi QR hết hạn",
+  };
+  if (KNOWN[raw]) return KNOWN[raw];
+  // BE huỷ QR kèm ghi chú: `PAYOS_CANCELLED: <ghi chú của thu ngân>`.
+  const withNote = /^PAYOS_CANCELLED:\s*(.+)$/s.exec(raw);
+  if (withNote) return `Huỷ mã QR: ${withNote[1].trim()}`;
+  return raw;
+}
+
+/** Khoản đã thực sự nhận tiền (kể cả đã hoàn sau đó). QR đã huỷ/hết hạn/đang chờ không tính. */
+export const RECEIVED_PAYMENT_STATUSES: readonly string[] = ["SUCCESS", "REFUNDED", "PARTIALLY_REFUNDED"];
+
+/** Hình thức thanh toán của đơn: chỉ các khoản đã nhận tiền, không trùng lặp. Chưa nhận đồng nào → rỗng. */
+export function receivedPaymentMethods(payments: { method: string; status: string }[]): string[] {
+  return [...new Set(payments.filter((p) => RECEIVED_PAYMENT_STATUSES.includes(p.status)).map((p) => paymentMethodInfo(p.method).label))];
+}
+
+/**
+ * Dòng combo cha không tự đi qua pha chế (BE để `PENDING`): lấy trạng thái theo các món bên trong.
+ * Có món đang pha → Đang pha; tất cả xong → Xong; tất cả huỷ/hết món → Đã huỷ; còn lại → Chờ pha.
+ */
+export function comboLineStatusInfo(childStatuses: string[]): StatusInfo {
+  const live = childStatuses.filter((s) => s !== "CANCELLED" && s !== "OUT_OF_STOCK");
+  if (!childStatuses.length) return known("Chờ pha", "warning");
+  if (!live.length) return known("Đã huỷ", "neutral");
+  if (live.some((s) => s === "PREPARING")) return known("Đang pha", "purple");
+  if (live.every((s) => s === "READY" || s === "DELIVERED" || s === "SERVED")) return known("Xong", "success");
+  return known("Chờ pha", "warning");
 }
 
 /** Khoản QR (không phải tiền mặt) còn `PENDING` nhưng đã quá hạn mã. Thiếu `expiresAt` → không coi là hết hạn. */

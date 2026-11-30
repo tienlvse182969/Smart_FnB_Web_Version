@@ -69,11 +69,12 @@ describe("nhãn trạng thái: map ĐỦ mọi giá trị enum của BE (schema.
     expect(PAYMENT_METHOD_FILTER.map((o) => o.value)).toEqual(["CASH", "BANK_TRANSFER"]);
   });
 
-  it("thanh toán (5.5): PENDING phụ thuộc hình thức; FAILED/REFUNDED chưa có trong đặc tả", () => {
+  it("thanh toán (5.5): PENDING phụ thuộc hình thức; FAILED = QR đã huỷ; REFUNDED chưa có trong đặc tả", () => {
     expect(paymentStatusInfo("SUCCESS").label).toBe("Đã thanh toán");
     expect(paymentStatusInfo("PENDING", "CASH").label).toBe("Khởi tạo");
     expect(paymentStatusInfo("PENDING", "BANK_TRANSFER")).toMatchObject({ label: "Chờ chuyển khoản", tone: "warning" });
-    expect(PAYMENT_STATUS_CODES.filter((c) => !paymentStatusInfo(c, "CASH").known)).toEqual(["FAILED", "REFUNDED", "PARTIALLY_REFUNDED"]);
+    expect(PAYMENT_STATUS_CODES.filter((c) => !paymentStatusInfo(c, "CASH").known)).toEqual(["REFUNDED", "PARTIALLY_REFUNDED"]);
+    expect(paymentStatusInfo("FAILED", "BANK_TRANSFER")).toMatchObject({ label: "Đã huỷ", known: true });
     expect(paymentStatusInfo("AMOUNT_MISMATCH", "BANK_TRANSFER")).toMatchObject({ label: "Lệch số tiền", tone: "error", known: true });
   });
 
