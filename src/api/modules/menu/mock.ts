@@ -11,7 +11,7 @@ import { genId } from "../../mock/util";
 import { branchApi } from "../branch";
 import type { MenuApi, WholeMenuResult } from "./index";
 import { assignAllCombosMock } from "../combos/mock";
-import { assertPrepMinutes, assertSku, assertWholeVnd } from "./validate";
+import { assertPrepMinutes, assertSku, assertWholeVnd, suggestSku } from "./validate";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -133,12 +133,20 @@ export const menuMock: MenuApi = {
     await mockDelay();
     assertMockWritable();
     assertWholeVnd(input.price);
-    assertSku(input.sku);
+    if (input.sku !== undefined) assertSku(input.sku);
     assertPrepMinutes(input.preparationMinutes);
     const s = getChainState(chainId);
     const cat = categoryOf(s, input.categoryId);
     if (!input.name.trim()) throw new ApiError(400, "name should not be empty");
-    if (s.menuItems.some((m) => m.sku === input.sku)) throw new ApiError(409, "A menu item with this SKU already exists");
+    if (input.sku && s.menuItems.some((m) => m.sku === input.sku)) throw new ApiError(409, "A menu item with this SKU already exists");
+    // Như BE: không nhập SKU thì sinh từ tên món, thêm -2, -3 … nếu trùng.
+    let sku = input.sku;
+    if (!sku) {
+      const base = suggestSku(input.name).slice(0, 40) || "ITEM";
+      const taken = s.menuItems.map((m) => m.sku);
+      sku = base;
+      for (let n = 2; taken.includes(sku); n += 1) sku = `${base}-${n}`;
+    }
     const known = await chainBranchIds(chainId);
     const bad = input.branchIds.filter((id) => !known.includes(id));
     if (bad.length) throw new ApiError(400, `Branches do not belong to this chain: ${bad.join(", ")}`);
@@ -147,7 +155,7 @@ export const menuMock: MenuApi = {
       id: genId("mock-item"),
       categoryId: cat.id,
       categoryName: cat.name,
-      sku: input.sku,
+      sku,
       name: input.name.trim(),
       description: input.description?.trim() || null,
       price: input.price,

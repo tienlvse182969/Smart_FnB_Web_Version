@@ -16,7 +16,8 @@ export type ScopeStatus = "idle" | "loading" | "ready" | "error";
 
 /** Địa chỉ gửi lên backend theo hai cấp: không còn `district`. */
 export interface BranchFormData {
-  code: string;
+  /** Mã chi nhánh do hệ thống tự sinh; form không còn ô nhập. */
+  code?: string;
   name: string;
   addressLine1: string;
   ward: string;

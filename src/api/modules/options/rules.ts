@@ -37,10 +37,19 @@ export function syncSelectionRule(rule: SelectionRule, changed: SelectionRuleFie
 }
 
 /** Trường của riêng một nhóm (không có tuỳ chọn) — thứ BE nhận ở `POST/PATCH option-groups` (`menu.dto.ts:236-284`). */
-export type GroupFields = Pick<OptionGroupInput, "name" | "code" | "isRequired" | "minSelections" | "maxSelections" | "displayOrder">;
+export type GroupFields = Pick<OptionGroupInput, "name" | "isRequired" | "minSelections" | "maxSelections" | "displayOrder"> & {
+  /** Không gửi: BE tự sinh mã nhóm từ tên (duy nhất trong chuỗi). */
+  code?: string;
+};
 
 /** Trường của riêng một tuỳ chọn — thứ BE nhận ở `POST/PATCH …/options` (`menu.dto.ts`). */
-export type OptionFields = { name: string; code: string; priceDelta: number; displayOrder?: number };
+export type OptionFields = {
+  name: string;
+  /** Không gửi: BE tự sinh mã tuỳ chọn từ tên (duy nhất trong nhóm). */
+  code?: string;
+  priceDelta: number;
+  displayOrder?: number;
+};
 
 /** Lỗi trường của một tuỳ chọn khi tạo/sửa riêng lẻ. Rỗng = hợp lệ. */
 export function validateOptionFields(fields: Partial<OptionFields>): string[] {
@@ -60,7 +69,7 @@ export function validateOptionFields(fields: Partial<OptionFields>): string[] {
 export function validateGroupFields(input: GroupFields): string[] {
   const errors: string[] = [];
   if (!input.name.trim()) errors.push("Nhóm cần có tên");
-  if (!CODE_PATTERN.test(input.code)) errors.push("Mã nhóm chỉ gồm chữ hoa, số, gạch dưới hoặc gạch ngang, tối đa 50 ký tự");
+  if (input.code !== undefined && !CODE_PATTERN.test(input.code)) errors.push("Mã nhóm chỉ gồm chữ hoa, số, gạch dưới hoặc gạch ngang, tối đa 50 ký tự");
 
   const { minSelections: min, maxSelections: max } = input;
   if (!Number.isInteger(min) || !Number.isInteger(max)) errors.push("Số chọn tối thiểu và tối đa phải là số nguyên");

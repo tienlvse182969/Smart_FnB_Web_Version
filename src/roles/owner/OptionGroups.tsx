@@ -2,7 +2,7 @@ import { App, Card, Checkbox, Input, InputNumber, Modal, Select, Switch, Table, 
 import { ArrowDown, ArrowUp, Pencil, Plus, Sliders, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BranchOptionState, OptionGroup, OptionItem } from "../../types";
-import { optionsApi, showApiError, suggestSku } from "../../api";
+import { optionsApi, showApiError } from "../../api";
 import { applyReorder, planReorder } from "../../api/modules/options/ordering";
 import { modeOf } from "../../api/flags";
 import { syncSelectionRule, validateGroupFields, validateOptionFields, type SelectionRuleField } from "../../api/modules/options/rules";
@@ -406,24 +406,22 @@ function OptionRow({
   const chainId = useAppStore((s) => s.chainId);
   const caps = optionsApi.capabilities;
   const [name, setName] = useState(option?.name ?? "");
-  const [code, setCode] = useState(option?.code ?? "");
   const [price, setPrice] = useState<number | null>(option?.priceDelta ?? 0);
 
   // Dữ liệu nạp lại từ nguồn (sau khi lưu hay lỗi) thì dòng theo giá trị mới.
   useEffect(() => {
     if (!option) return;
     setName(option.name);
-    setCode(option.code);
     setPrice(option.priceDelta);
-  }, [option?.name, option?.code, option?.priceDelta]);
+  }, [option?.name, option?.priceDelta]);
 
-  const draft = { name, code, priceDelta: price ?? NaN };
-  const errors = useMemo(() => validateOptionFields({ name, code, priceDelta: price ?? NaN }), [name, code, price]);
-  const codeTaken = group.options.some((o) => o.id !== option?.id && o.code === code);
-  const dirty = option ? name !== option.name || code !== option.code || price !== option.priceDelta : name !== "" || code !== "" || (price ?? 0) !== 0;
+  // Mã tuỳ chọn do hệ thống tự sinh từ tên (BE); form chỉ gửi tên và giá.
+  const draft = { name, priceDelta: price ?? NaN };
+  const errors = useMemo(() => validateOptionFields({ name, priceDelta: price ?? NaN }), [name, price]);
+  const dirty = option ? name !== option.name || price !== option.priceDelta : name !== "" || (price ?? 0) !== 0;
   // Form nằm ngay trong trang (không phải hộp thoại) nên tự đăng ký "đang nhập dở".
   useDirtyGuard(dirty);
-  const valid = errors.length === 0 && name.trim() !== "" && code !== "" && !codeTaken;
+  const valid = errors.length === 0 && name.trim() !== "";
 
   const save = async () => {
     if (!chainId || !valid) return;
@@ -451,13 +449,8 @@ function OptionRow({
         value={name}
         maxLength={100}
         placeholder="Tên"
-        onChange={(e) => {
-          const auto = !option && (code === "" || code === suggestSku(name));
-          setName(e.target.value);
-          if (auto) setCode(suggestSku(e.target.value));
-        }}
+        onChange={(e) => setName(e.target.value)}
       />
-      <Input data-testid="opt-code" style={{ flex: 1.2, minWidth: 100 }} value={code} maxLength={50} placeholder="Mã" onChange={(e) => setCode(e.target.value.toUpperCase())} />
       <MoneyInput data-testid="opt-price" style={{ width: 110 }} value={price} onChange={(v) => setPrice(v)} />
       {option && (
         <>
@@ -494,9 +487,9 @@ function OptionRow({
       ) : (
         <ActionButton size="small" aria-label="Huỷ thêm" data-testid="opt-cancel" icon={<X size={13} />} onClick={() => onDone?.()} />
       )}
-      {dirty && (errors.length > 0 || codeTaken) && (
+      {dirty && errors.length > 0 && (
         <div data-testid="opt-errors" style={{ flexBasis: "100%", color: palette.error.text, fontSize: 12 }}>
-          {codeTaken ? `Mã "${code}" bị trùng trong nhóm` : errors[0]}
+          {errors[0]}
         </div>
       )}
     </div>
@@ -522,21 +515,17 @@ function GroupFormModal({
   const chainId = useAppStore((s) => s.chainId);
   const existing = target && target !== "new" ? target : null;
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [codeTouched, setCodeTouched] = useState(false);
   const [rule, setRule] = useState({ isRequired: false, minSelections: 0, maxSelections: 1 });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!target) return;
     setName(existing?.name ?? "");
-    setCode(existing?.code ?? "");
-    setCodeTouched(!!existing);
     setRule({ isRequired: existing?.isRequired ?? false, minSelections: existing?.minSelections ?? 0, maxSelections: existing?.maxSelections ?? 1 });
   }, [target]);
 
   const changeRule = (field: SelectionRuleField, patch: Partial<typeof rule>) => setRule((cur) => syncSelectionRule({ ...cur, ...patch }, field));
-  const errors = useMemo(() => (target ? validateGroupFields({ name, code, ...rule }) : []), [name, code, rule, target]);
+  const errors = useMemo(() => (target ? validateGroupFields({ name, ...rule }) : []), [name, rule, target]);
 
   const save = async () => {
     if (!chainId || errors.length) return;
@@ -546,7 +535,6 @@ function GroupFormModal({
         const ruleChanged = rule.isRequired !== existing.isRequired || rule.minSelections !== existing.minSelections || rule.maxSelections !== existing.maxSelections;
         const patch = {
           ...(name.trim() !== existing.name && { name: name.trim() }),
-          ...(code !== existing.code && { code }),
           ...(ruleChanged && rule),
         };
         if (Object.keys(patch).length === 0) return onUpdated();
@@ -555,7 +543,7 @@ function GroupFormModal({
         let createdId = "";
         const ok = await run(
           async () => {
-            createdId = (await optionsApi.addGroup(chainId, { name: name.trim(), code, ...rule, displayOrder: nextOrder })).id;
+            createdId = (await optionsApi.addGroup(chainId, { name: name.trim(), ...rule, displayOrder: nextOrder })).id;
           },
           "Đã thêm nhóm tuỳ chọn — thêm tuỳ chọn đầu tiên bên dưới",
           "Không lưu được nhóm tuỳ chọn",
@@ -578,23 +566,8 @@ function GroupFormModal({
             data-testid="group-name"
             value={name}
             maxLength={100}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (!existing && !codeTouched) setCode(suggestSku(e.target.value));
-            }}
+            onChange={(e) => setName(e.target.value)}
             placeholder="VD: Size"
-          />
-        </div>
-        <div>
-          {label("Mã nhóm (duy nhất trong chuỗi)")}
-          <Input
-            data-testid="group-code"
-            value={code}
-            maxLength={50}
-            onChange={(e) => {
-              setCodeTouched(true);
-              setCode(e.target.value.toUpperCase());
-            }}
           />
         </div>
       </div>

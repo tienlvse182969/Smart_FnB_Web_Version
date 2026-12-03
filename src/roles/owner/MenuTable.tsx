@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { money } from "../../data";
 import type { MenuCategory, MenuExtra, MenuItem, MenuItemInput, MenuItemPatch, OptionGroup } from "../../types";
-import { describeApiError, extrasApi, menuApi, optionsApi, showApiError, SKU_PATTERN, suggestSku } from "../../api";
+import { describeApiError, extrasApi, menuApi, optionsApi, showApiError } from "../../api";
 import { ApiError } from "../../api/http/errors";
 import { MenuImportForm } from "./MenuImport";
 import MoneyInput from "../../components/MoneyInput";
@@ -318,8 +318,6 @@ function ItemDrawer({
 
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [name, setName] = useState("");
-  const [sku, setSku] = useState("");
-  const [skuTouched, setSkuTouched] = useState(false);
   const [price, setPrice] = useState<number | null>(null);
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -375,8 +373,6 @@ function ItemDrawer({
     if (!item) return;
     setCategoryId(existing?.categoryId ?? categories[0]?.id);
     setName(existing?.name ?? "");
-    setSku(existing?.sku ?? "");
-    setSkuTouched(!!existing);
     setPrice(existing?.price ?? null);
     setDescription(existing?.description ?? "");
     setImageUrl(existing?.imageUrl ?? "");
@@ -413,11 +409,10 @@ function ItemDrawer({
 
   const onName = (value: string) => {
     setName(value);
-    if (isNew && !skuTouched) setSku(suggestSku(value));
   };
 
   const valid =
-    !!categoryId && !!name.trim() && price !== null && Number.isInteger(price) && price >= 0 && (!isNew || SKU_PATTERN.test(sku)) && (!isNew || branchIds.length > 0) && !itemExtrasProblem(extras);
+    !!categoryId && !!name.trim() && price !== null && Number.isInteger(price) && price >= 0 && (!isNew || branchIds.length > 0) && !itemExtrasProblem(extras);
 
   /** Gắn nhóm tuỳ chọn cho món bằng MỘT lệnh `setItemGroups`, chỉ khi danh sách đổi. Cờ "không gom món" đi cùng lệnh lưu món (`allowBatching`). */
   const saveItemOptions = async (itemId: string, created: boolean) => {
@@ -475,7 +470,7 @@ function ItemDrawer({
         allowBatching: !noBatch,
       };
       if (isNew && !createdItem) {
-        const input: MenuItemInput = { ...common, sku, branchIds };
+        const input: MenuItemInput = { ...common, branchIds };
         const created = await menuApi.createItem(chainId, input);
         setCreatedItem(created);
         itemWasCreated = true;
@@ -532,19 +527,12 @@ function ItemDrawer({
       <Field label="Tên món">
         <Input value={name} maxLength={150} onChange={(e) => onName(e.target.value)} placeholder="VD: Trà sữa trân châu" />
       </Field>
-      <Field label={isNew ? "SKU (A-Z, 0-9, _ -; tối đa 50 ký tự)" : "SKU (không đổi được sau khi tạo)"}>
-        <Input
-          value={sku}
-          maxLength={50}
-          disabled={!isNew}
-          status={isNew && sku && !SKU_PATTERN.test(sku) ? "error" : undefined}
-          onChange={(e) => {
-            setSkuTouched(true);
-            setSku(e.target.value.toUpperCase());
-          }}
-          placeholder="Tự gợi ý từ tên, có thể sửa"
-        />
-      </Field>
+      {/* SKU do hệ thống tự sinh từ tên món khi tạo; chỉ hiện để tra cứu khi sửa. */}
+      {existing && (
+        <Field label="SKU (hệ thống tự tạo)">
+          <Input value={existing.sku} disabled />
+        </Field>
+      )}
       <Field label="Giá (₫, số nguyên)">
         <MoneyInput value={price} onChange={setPrice} />
         {existing && <BranchPriceNote type="ITEM" productId={existing.id} chainPrice={existing.price} />}

@@ -37,7 +37,7 @@ export const createBranchSlice: SliceCreator<BranchSlice> = (set, get) => ({
     if (!chainId) throw new Error("Chưa xác định được chuỗi nhà hàng");
 
     await branchApi.createBranch(chainId, {
-      code: data.code,
+      ...(data.code ? { code: data.code } : {}),
       name: data.name,
       addressLine1: data.addressLine1,
       ward: data.ward || undefined,
