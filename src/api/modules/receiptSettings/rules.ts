@@ -44,6 +44,20 @@ export function isGoogleReviewUrl(value: string): boolean {
   return GOOGLE_SHORT_HOSTS.has(host) || /^([a-z0-9-]+\.)*google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
 }
 
+/**
+ * Nội dung mã QR wifi (định dạng chuẩn `WIFI:T:…;S:…;P:…;;`): điện thoại quét bằng camera là hiện nút kết nối, như tự
+ * chọn mạng rồi nhập mật khẩu. Có mật khẩu thì `T:WPA` (dùng chung cho WPA/WPA2/WPA3 cá nhân), không có thì `T:nopass`
+ * — thiếu `T` nhiều máy hiểu là mạng không mật khẩu và kết nối hỏng. Các ký tự \ ; , : " phải thêm \ phía trước.
+ * Không có tên wifi thì không có mã. Giống `wifiQrPayload` của bill PDF (BE) và app thu ngân.
+ */
+export function wifiQrPayload(name: string | null | undefined, password: string | null | undefined): string | null {
+  const ssid = name?.trim();
+  if (!ssid) return null;
+  const escape = (value: string) => value.replace(/[\\;,:"]/g, (char) => `\\${char}`);
+  const secret = password?.trim();
+  return secret ? `WIFI:T:WPA;S:${escape(ssid)};P:${escape(secret)};;` : `WIFI:T:nopass;S:${escape(ssid)};;`;
+}
+
 /** Chữ có dấu tiếng Việt / ký tự ngoài ASCII: máy in chế độ chữ in không dấu hoặc thành "?". */
 export const hasNonAscii = (value: string) => /[^\x20-\x7e]/.test(value);
 
