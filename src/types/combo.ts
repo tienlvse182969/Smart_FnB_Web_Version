@@ -14,14 +14,20 @@ export type ComboChoice = {
   isDefault: boolean;
 };
 
+/**
+ * Quy tắc cho một nhóm tuỳ chọn của món trong thành phần (khớp theo mã nhóm). Nhóm không có quy tắc = khách tự chọn, tính phụ thu như món lẻ.
+ * FIXED: combo luôn dùng `optionCode`, đã gồm trong giá combo. BLOCKED: không cho chọn nhóm này (chỉ nhóm không bắt buộc).
+ */
+export type ComboOptionRule = { groupCode: string; mode: "FIXED"; optionCode: string } | { groupCode: string; mode: "BLOCKED" };
+
 export type ComboComponent = {
   type: ComboComponentType;
   /** Tên thành phần (tên nhóm với biến thể). Thành phần cố định lấy tên món. */
   name: string;
   /** 1–5. */
   quantity: number;
-  /** Mã tuỳ chọn size cố định (`OptionItem.code` của nhóm SIZE), hoặc null. */
-  fixedSizeCode: string | null;
+  /** Quy tắc tuỳ chọn của thành phần; rỗng = mọi nhóm khách tự chọn. */
+  optionRules: ComboOptionRule[];
   choices: ComboChoice[];
 };
 

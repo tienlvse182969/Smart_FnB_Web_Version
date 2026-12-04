@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, App, Drawer, Input, InputNumber, Radio, Segmented, Select, Switch, Tag } from "antd";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import type { Combo, ComboComponent, MenuCategory, MenuItem } from "../../types";
+import type { Combo, ComboComponent, ComboOptionRule, MenuCategory, MenuItem } from "../../types";
 import { combosApi, optionsApi, showApiError } from "../../api";
 import {
   MAX_COMBO_DESCRIPTION,
@@ -13,10 +13,12 @@ import {
   MIN_COMPONENTS,
   MIN_QUANTITY,
   comboProblems,
-  commonSizeCodes,
+  commonOptionGroups,
   defaultSurchargeTotal,
   disabledChoiceItems,
+  pruneOptionRules,
   retailTotal,
+  type ItemOptionGroup,
 } from "../../api/modules/combos/rules";
 import ImageUploadField from "../../components/ImageUploadField";
 import MoneyInput from "../../components/MoneyInput";
@@ -35,21 +37,22 @@ interface Draft extends ComboComponent {
 let seq = 0;
 const newKey = () => `c${++seq}`;
 const blankChoice = (isDefault: boolean) => ({ menuItemId: "", surcharge: 0, isDefault });
-const blankFixed = (): Draft => ({ key: newKey(), type: "FIXED", name: "", quantity: 1, fixedSizeCode: null, choices: [blankChoice(true)] });
+const blankFixed = (): Draft => ({ key: newKey(), type: "FIXED", name: "", quantity: 1, optionRules: [], choices: [blankChoice(true)] });
 const blankChoiceComponent = (): Draft => ({
   key: newKey(),
   type: "CHOICE",
   name: "",
   quantity: 1,
-  fixedSizeCode: null,
+  optionRules: [],
   choices: [blankChoice(true), blankChoice(false)],
 });
 const toDrafts = (combo: Combo | null): Draft[] => (combo ? combo.components.map((c) => ({ ...structuredClone(c), key: newKey() })) : [blankFixed(), blankFixed()]);
 
-/** Chuẩn hoá thành thân gửi: thành phần cố định lấy tên của món. */
-const toComponents = (drafts: Draft[], items: MenuItem[]): ComboComponent[] =>
+/** Chuẩn hoá thành thân gửi: thành phần cố định lấy tên của món; bỏ quy tắc không còn hợp lệ với món đang chọn. */
+const toComponents = (drafts: Draft[], items: MenuItem[], groups: Map<string, ItemOptionGroup[]>): ComboComponent[] =>
   drafts.map(({ key: _key, ...c }) => ({
     ...c,
+    optionRules: pruneOptionRules(c.optionRules, commonOptionGroups(groups, c.choices.map((x) => x.menuItemId).filter(Boolean))),
     name: c.type === "FIXED" ? (items.find((x) => x.id === c.choices[0]?.menuItemId)?.name ?? c.name).slice(0, MAX_COMPONENT_NAME) : c.name,
   }));
 
@@ -64,7 +67,7 @@ interface Props {
 
 /**
  * OW-14 (mục 26, BR-77): soạn combo — thông tin chung, 2–6 thành phần (món cố định hoặc nhóm biến thể 2–10 món, mỗi món một phụ thu và đúng
- * một món mặc định), size cố định chỉ trong size của món, không chọn combo làm thành phần. Hiện so sánh giá combo với mua lẻ (theo giá chuỗi)
+ * một món mặc định), quy tắc tuỳ chọn (cố định / khách chọn / không áp dụng) cho nhóm chung của các món, không chọn combo làm thành phần. Hiện so sánh giá combo với mua lẻ (theo giá chuỗi)
  * và cảnh báo món thành phần đang tắt cấp chuỗi. Ảnh combo giống ảnh món: tải từ máy (lên sau khi lưu combo) hoặc dán URL.
  */
 export default function ComboEditor({ target, categories, items, onClose, onSaved }: Props) {
@@ -85,8 +88,8 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
   const [createdCombo, setCreatedCombo] = useState<Combo | null>(null);
   const [saving, setSaving] = useState(false);
   const [initialKey, setInitialKey] = useState("");
-  /** Size của từng món (nhóm SIZE đang bật), nạp khi món được chọn. */
-  const [sizes, setSizes] = useState<Map<string, { code: string; name: string }[]>>(new Map());
+  /** Nhóm tuỳ chọn đang bật của từng món, nạp khi món được chọn. */
+  const [groups, setGroups] = useState<Map<string, ItemOptionGroup[]>>(new Map());
   const requested = useRef(new Set<string>());
 
   const snapshot = (parts: { categoryId?: string; name: string; description: string; price: number | null; isActive: boolean; imageUrl: string; drafts: Draft[] }) =>
@@ -127,16 +130,18 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
     void Promise.all(
       missing.map(async (id) => {
         try {
-          const groups = await optionsApi.listItemGroups(chainId, id);
-          const size = groups.find((g) => g.isActive && g.code.toUpperCase() === "SIZE");
-          return [id, (size?.options ?? []).filter((o) => o.isActive).map((o) => ({ code: o.code, name: o.name }))] as const;
+          const list = await optionsApi.listItemGroups(chainId, id);
+          const active: ItemOptionGroup[] = list
+            .filter((g) => g.isActive)
+            .map((g) => ({ code: g.code, name: g.name, required: g.isRequired || g.minSelections > 0, options: g.options.filter((o) => o.isActive).map((o) => ({ code: o.code, name: o.name })) }));
+          return [id, active] as const;
         } catch {
           requested.current.delete(id);
           return null;
         }
       }),
     ).then((rows) =>
-      setSizes((cur) => {
+      setGroups((cur) => {
         const next = new Map(cur);
         for (const row of rows) if (row) next.set(row[0], [...row[1]]);
         return next;
@@ -144,7 +149,7 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
     );
   }, [chosenIds, chainId]);
 
-  const components = useMemo(() => toComponents(drafts, items), [drafts, items]);
+  const components = useMemo(() => toComponents(drafts, items, groups), [drafts, items, groups]);
   const problems = comboProblems({ name, categoryId: categoryId ?? "", price: price ?? Number.NaN, components, description });
   const dirty = !!target && (snapshot({ categoryId, name, description, price, isActive, imageUrl, drafts }) !== initialKey || !!imageFile);
   useUnsavedGuard(dirty);
@@ -253,7 +258,7 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
       <div style={{ display: "grid", gap: 12, marginBottom: 12 }}>
         {drafts.map((draft, index) => {
           const taken = draft.choices.map((c) => c.menuItemId).filter(Boolean);
-          const common = commonSizeCodes(sizes, taken);
+          const common = commonOptionGroups(groups, taken);
           const offNames = disabledChoiceItems(draft, items);
           return (
             <div key={draft.key} data-testid={`combo-component-${index}`} style={{ border: `1px solid ${palette.line}`, borderRadius: 12, padding: 12, display: "grid", gap: 8 }}>
@@ -264,7 +269,7 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                   value={draft.type}
                   onChange={(type) =>
                     patchDraft(draft.key, type === "FIXED"
-                      ? { type: "FIXED", choices: [{ ...(draft.choices[0] ?? blankChoice(true)), isDefault: true, surcharge: 0 }], fixedSizeCode: null }
+                      ? { type: "FIXED", choices: [{ ...(draft.choices[0] ?? blankChoice(true)), isDefault: true, surcharge: 0 }] }
                       : { type: "CHOICE", choices: draft.choices.length >= 2 ? draft.choices : [...draft.choices, blankChoice(false)] })
                   }
                   options={[
@@ -310,7 +315,7 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                     value={choice.menuItemId || undefined}
                     options={itemOptions(taken.filter((id) => id !== choice.menuItemId))}
                     onChange={(id: string) =>
-                      patchDraft(draft.key, { choices: draft.choices.map((c, i) => (i === ci ? { ...c, menuItemId: id } : c)), fixedSizeCode: null })
+                      patchDraft(draft.key, { choices: draft.choices.map((c, i) => (i === ci ? { ...c, menuItemId: id } : c)) })
                     }
                     aria-label={`Món ${ci + 1} của thành phần ${index + 1}`}
                   />
@@ -341,7 +346,7 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                         onClick={() => {
                           const rest = draft.choices.filter((_, i) => i !== ci);
                           // Gỡ món mặc định thì chọn món đầu còn lại làm mặc định mới, để luôn có đúng 1 mặc định.
-                          patchDraft(draft.key, { choices: rest.some((c) => c.isDefault) ? rest : rest.map((c, i) => ({ ...c, isDefault: i === 0 })), fixedSizeCode: null });
+                          patchDraft(draft.key, { choices: rest.some((c) => c.isDefault) ? rest : rest.map((c, i) => ({ ...c, isDefault: i === 0 })) });
                         }}
                       />
                     </>
@@ -362,21 +367,12 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                 </div>
               )}
 
-              <label style={{ fontSize: 12.5, color: palette.textMuted, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                Size cố định
-                <Select
-                  size="small"
-                  allowClear
-                  style={{ minWidth: 150 }}
-                  placeholder={common.length ? "Không cố định" : "Món chưa có size chung"}
-                  disabled={common.length === 0}
-                  value={draft.fixedSizeCode ?? undefined}
-                  options={common.map((s) => ({ value: s.code, label: s.name }))}
-                  onChange={(code?: string) => patchDraft(draft.key, { fixedSizeCode: code ?? null })}
-                  aria-label={`Size cố định thành phần ${index + 1}`}
-                />
-                <span style={{ fontSize: 12, color: palette.textSubtle }}>Chỉ chọn trong size mà mọi món của thành phần đều có.</span>
-              </label>
+              <OptionRulesEditor
+                index={index}
+                common={common}
+                rules={draft.optionRules}
+                onChange={(optionRules) => patchDraft(draft.key, { optionRules })}
+              />
             </div>
           );
         })}
@@ -423,6 +419,56 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div style={{ marginBottom: 14 }}>
       <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 6 }}>{label}</div>
       {children}
+    </div>
+  );
+}
+
+const CUSTOMER = "__CUSTOMER__";
+const BLOCKED = "__BLOCKED__";
+
+/**
+ * Quy tắc tuỳ chọn của một thành phần: với mỗi nhóm tuỳ chọn mà mọi món của thành phần đều có, chọn
+ * "Khách tự chọn" (tính phụ thu như món lẻ), "Cố định: <lựa chọn>" (gồm trong giá combo) hoặc "Không áp dụng" (nhóm không bắt buộc).
+ */
+function OptionRulesEditor({ index, common, rules, onChange }: { index: number; common: ItemOptionGroup[]; rules: ComboOptionRule[]; onChange: (rules: ComboOptionRule[]) => void }) {
+  const ruleOf = (code: string) => rules.find((r) => r.groupCode.toUpperCase() === code.toUpperCase());
+  const setRule = (group: ItemOptionGroup, value: string) => {
+    const rest = rules.filter((r) => r.groupCode.toUpperCase() !== group.code.toUpperCase());
+    if (value === CUSTOMER) onChange(rest);
+    else if (value === BLOCKED) onChange([...rest, { groupCode: group.code, mode: "BLOCKED" }]);
+    else onChange([...rest, { groupCode: group.code, mode: "FIXED", optionCode: value }]);
+  };
+  return (
+    <div data-testid={`combo-option-rules-${index}`} style={{ display: "grid", gap: 6 }}>
+      <div style={{ fontSize: 12.5, color: palette.textMuted }}>Tuỳ chọn trong combo</div>
+      {common.length === 0 ? (
+        <span style={{ fontSize: 12, color: palette.textSubtle }}>Các món của thành phần chưa có nhóm tuỳ chọn chung.</span>
+      ) : (
+        common.map((group) => {
+          const rule = ruleOf(group.code);
+          const value = !rule ? CUSTOMER : rule.mode === "BLOCKED" ? BLOCKED : rule.optionCode;
+          return (
+            <label key={group.code} style={{ fontSize: 12.5, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <span style={{ minWidth: 110 }}>{group.name}</span>
+              <Select
+                size="small"
+                style={{ minWidth: 200 }}
+                value={value}
+                onChange={(v: string) => setRule(group, v)}
+                aria-label={`${group.name} thành phần ${index + 1}`}
+                options={[
+                  { value: CUSTOMER, label: "Khách tự chọn" },
+                  ...group.options.map((o) => ({ value: o.code, label: `Cố định: ${o.name}` })),
+                  ...(group.required ? [] : [{ value: BLOCKED, label: "Không áp dụng" }]),
+                ]}
+              />
+            </label>
+          );
+        })
+      )}
+      <span style={{ fontSize: 12, color: palette.textSubtle }}>
+        Cố định = combo luôn dùng lựa chọn đó, đã gồm trong giá combo. Khách tự chọn = tính phụ thu như món lẻ. Chỉ hiện nhóm mà mọi món của thành phần đều có.
+      </span>
     </div>
   );
 }

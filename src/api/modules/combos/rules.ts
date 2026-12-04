@@ -2,7 +2,7 @@
  * Quy tắc combo (BR-77, BR-78) cùng ngưỡng với BE (`combos.dto.ts`, `validateCombo` trong `combos.service.ts`) — MỘT nguồn cho form, real và mock.
  * Các hàm thuần, có test ở `combos.test.ts`.
  */
-import type { Combo, ComboComponent, ComboInput, MenuItem } from "../../../types";
+import type { Combo, ComboComponent, ComboInput, ComboOptionRule, MenuItem } from "../../../types";
 
 export const MAX_COMBO_NAME = 150;
 export const MAX_COMBO_DESCRIPTION = 2000;
@@ -109,12 +109,37 @@ export function branchGapReasons(
   return out;
 }
 
-/** Mã size dùng chung cho mọi món của thành phần: giao các tập size của từng món. Món chưa biết size (chưa nạp) được bỏ qua. */
-export function commonSizeCodes(sizesByItem: Map<string, { code: string; name: string }[]>, menuItemIds: string[]): { code: string; name: string }[] {
-  const lists = menuItemIds.map((id) => sizesByItem.get(id)).filter((x): x is { code: string; name: string }[] => !!x);
+/** Nhóm tuỳ chọn đang bật của một món, đủ để đặt quy tắc combo. */
+export type ItemOptionGroup = { code: string; name: string; required: boolean; options: { code: string; name: string }[] };
+
+const sameCode = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
+
+/**
+ * Nhóm tuỳ chọn dùng chung cho mọi món của thành phần (khớp theo mã nhóm), với các lựa chọn mà mọi món đều có.
+ * Món chưa nạp nhóm được bỏ qua; nhóm bắt buộc ở bất kỳ món nào thì coi là bắt buộc (không cho "Không áp dụng").
+ */
+export function commonOptionGroups(groupsByItem: Map<string, ItemOptionGroup[]>, menuItemIds: string[]): ItemOptionGroup[] {
+  const lists = menuItemIds.map((id) => groupsByItem.get(id)).filter((x): x is ItemOptionGroup[] => !!x);
   if (lists.length === 0) return [];
   const [first, ...rest] = lists;
-  return first.filter((size) => rest.every((list) => list.some((x) => x.code === size.code)));
+  return first.flatMap((group) => {
+    const others = rest.map((list) => list.find((g) => sameCode(g.code, group.code)));
+    if (others.some((g) => !g)) return [];
+    return [{
+      ...group,
+      required: group.required || others.some((g) => g!.required),
+      options: group.options.filter((o) => others.every((g) => g!.options.some((x) => x.code === o.code))),
+    }];
+  });
+}
+
+/** Bỏ các quy tắc không còn hợp lệ sau khi đổi món: nhóm không còn chung, lựa chọn cố định không còn, hoặc nhóm bắt buộc bị đặt "Không áp dụng". */
+export function pruneOptionRules(rules: ComboOptionRule[], common: ItemOptionGroup[]): ComboOptionRule[] {
+  return rules.filter((rule) => {
+    const group = common.find((g) => sameCode(g.code, rule.groupCode));
+    if (!group) return false;
+    return rule.mode === "FIXED" ? group.options.some((o) => o.code === rule.optionCode) : !group.required;
+  });
 }
 
 /** Tóm tắt một combo cho danh sách. */

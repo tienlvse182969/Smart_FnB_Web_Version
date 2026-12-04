@@ -153,8 +153,8 @@ describe("mock — cùng luật với BE", () => {
       categoryId: "c",
       price: 50000,
       components: [
-        { type: "FIXED", name: "A", quantity: 1, fixedSizeCode: null, choices: [{ menuItemId: productId, surcharge: 0, isDefault: true }] },
-        { type: "FIXED", name: "B", quantity: 1, fixedSizeCode: null, choices: [{ menuItemId: productId, surcharge: 0, isDefault: true }] },
+        { type: "FIXED", name: "A", quantity: 1, optionRules: [], choices: [{ menuItemId: productId, surcharge: 0, isDefault: true }] },
+        { type: "FIXED", name: "B", quantity: 1, optionRules: [], choices: [{ menuItemId: productId, surcharge: 0, isDefault: true }] },
       ],
     });
     await combosMock.setComboBranches(chainId, combo.id, [branchId]);

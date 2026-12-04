@@ -17,7 +17,7 @@ const componentBody = (component: ComboComponent, index: number) => ({
   type: component.type,
   name: component.name.trim(),
   quantity: component.quantity,
-  fixedSizeCode: component.fixedSizeCode,
+  optionRules: component.optionRules,
   displayOrder: index,
   choices: component.choices.map((c) => ({ menuItemId: c.menuItemId, surcharge: c.surcharge, isDefault: c.isDefault })),
 });

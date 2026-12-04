@@ -5,7 +5,7 @@ import { mockControl } from "../../mock/control";
 import { mapCombo } from "./mapper";
 import { combosMock, resetCombosMock } from "./mock";
 import { combosReal } from "./real";
-import { branchGapReasons, comboProblems, commonSizeCodes, componentProblems, defaultSurchargeTotal, disabledChoiceItems, retailTotal } from "./rules";
+import { branchGapReasons, comboProblems, commonOptionGroups, componentProblems, defaultSurchargeTotal, disabledChoiceItems, pruneOptionRules, retailTotal } from "./rules";
 
 mockControl.latency = [0, 0];
 mockControl.failure = null;
@@ -14,7 +14,7 @@ const fixed = (menuItemId: string, over: Partial<ComboComponent> = {}): ComboCom
   type: "FIXED",
   name: "Bánh mì",
   quantity: 1,
-  fixedSizeCode: null,
+  optionRules: [],
   choices: [{ menuItemId, surcharge: 0, isDefault: true }],
   ...over,
 });
@@ -22,7 +22,7 @@ const variant = (ids: string[], over: Partial<ComboComponent> = {}): ComboCompon
   type: "CHOICE",
   name: "Đồ uống",
   quantity: 1,
-  fixedSizeCode: null,
+  optionRules: [],
   choices: ids.map((menuItemId, i) => ({ menuItemId, surcharge: i === 2 ? 5000 : 0, isDefault: i === 0 })),
   ...over,
 });
@@ -125,16 +125,26 @@ describe("giá mua lẻ (mục 26.2) và cảnh báo", () => {
     expect(branchGapReasons([fixed("a")], off, "b1")).toEqual(['chưa gán món "Bánh mì"']);
   });
 
-  it("size cố định: giao các tập size của mọi món; món chưa biết size bỏ qua", () => {
-    const s = (...codes: string[]) => codes.map((code) => ({ code, name: code }));
+  it("quy tắc tuỳ chọn: nhóm chung theo mã, lựa chọn chung, nhóm bắt buộc ở món nào cũng tính bắt buộc", () => {
+    const g = (code: string, required: boolean, ...opts: string[]) => ({ code, name: code, required, options: opts.map((o) => ({ code: o, name: o })) });
     const map = new Map([
-      ["a", s("S", "M", "L")],
-      ["b", s("M", "L")],
+      ["a", [g("SIZE", true, "S", "M", "L"), g("DUONG", false, "50", "0"), g("TOPPING", false, "TC")]],
+      ["b", [g("size", false, "M", "L"), g("DUONG", false, "50")]],
     ]);
-    expect(commonSizeCodes(map, ["a", "b"]).map((x) => x.code)).toEqual(["M", "L"]);
-    expect(commonSizeCodes(map, ["a", "z"]).map((x) => x.code)).toEqual(["S", "M", "L"]);
-    expect(commonSizeCodes(map, ["z"])).toEqual([]);
-    expect(commonSizeCodes(new Map([["a", s("S")], ["b", s("L")]]), ["a", "b"])).toEqual([]);
+    const common = commonOptionGroups(map, ["a", "b"]);
+    expect(common.map((x) => [x.code, x.required, x.options.map((o) => o.code)])).toEqual([["SIZE", true, ["M", "L"]], ["DUONG", false, ["50"]]]);
+    expect(commonOptionGroups(map, ["z"])).toEqual([]);
+    expect(
+      pruneOptionRules(
+        [
+          { groupCode: "SIZE", mode: "FIXED", optionCode: "S" },
+          { groupCode: "DUONG", mode: "FIXED", optionCode: "50" },
+          { groupCode: "TOPPING", mode: "BLOCKED" },
+          { groupCode: "SIZE", mode: "BLOCKED" },
+        ],
+        common,
+      ),
+    ).toEqual([{ groupCode: "DUONG", mode: "FIXED", optionCode: "50" }]);
   });
 });
 
@@ -148,15 +158,18 @@ describe("ánh xạ", () => {
       isActive: true,
       displayOrder: 0,
       components: [
-        { type: "CHOICE", name: "Đồ uống", quantity: 1, fixedSizeCode: "M", displayOrder: 1, choices: [{ menuItemId: "b", surcharge: "5000.00", isDefault: true }, { menuItemId: "c", surcharge: "0.00", isDefault: false }] },
+        { type: "CHOICE", name: "Đồ uống", quantity: 1, fixedSizeCode: "M", optionRules: [{ groupCode: "SIZE", mode: "FIXED", optionCode: "M" }, { groupCode: "TOPPING", mode: "BLOCKED" }], displayOrder: 1, choices: [{ menuItemId: "b", surcharge: "5000.00", isDefault: true }, { menuItemId: "c", surcharge: "0.00", isDefault: false }] },
         { type: "FIXED", name: "Bánh mì", quantity: 2, displayOrder: 0, choices: [{ menuItemId: "a", surcharge: "0", isDefault: true }] },
       ],
       branches: [{ branchId: "b1", isEnabled: true }, { branchId: "b2", isEnabled: false }],
     });
     expect(out.price).toBe(39000);
     expect(out.components.map((c) => c.type)).toEqual(["FIXED", "CHOICE"]);
-    expect(out.components[1]).toMatchObject({ fixedSizeCode: "M", choices: [{ surcharge: 5000 }, { surcharge: 0 }] });
+    expect(out.components[1]).toMatchObject({ optionRules: [{ groupCode: "SIZE", mode: "FIXED", optionCode: "M" }, { groupCode: "TOPPING", mode: "BLOCKED" }], choices: [{ surcharge: 5000 }, { surcharge: 0 }] });
     expect(out.branchIds).toEqual(["b1"]);
+    // BE cũ chỉ trả fixedSizeCode: coi là cố định nhóm SIZE.
+    const legacy = mapCombo({ id: "k", categoryId: "c", name: "K", price: "1", isActive: true, displayOrder: 0, components: [{ type: "FIXED", name: "A", quantity: 1, fixedSizeCode: "L", displayOrder: 0, choices: [{ menuItemId: "a", surcharge: "0", isDefault: true }] }] });
+    expect(legacy.components[0].optionRules).toEqual([{ groupCode: "SIZE", mode: "FIXED", optionCode: "L" }]);
   });
 });
 

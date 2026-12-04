@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App as AntApp } from "antd";
-import { combosApi, menuApi } from "../../api";
+import { combosApi, menuApi, optionsApi } from "../../api";
 import { resetCombosMock } from "../../api/modules/combos/mock";
 import { mockControl } from "../../api/mock/control";
 import { setScenario } from "../../api/mock/scenario";
@@ -149,12 +149,12 @@ describe("trình soạn combo", () => {
       displayOrder: 0,
       branchIds: [],
       components: [
-        { type: "FIXED", name: "Bánh mì thịt", quantity: 1, fixedSizeCode: null, choices: [{ menuItemId: "a", surcharge: 0, isDefault: true }] },
+        { type: "FIXED", name: "Bánh mì thịt", quantity: 1, optionRules: [], choices: [{ menuItemId: "a", surcharge: 0, isDefault: true }] },
         {
           type: "CHOICE",
           name: "Đồ uống",
           quantity: 1,
-          fixedSizeCode: null,
+          optionRules: [],
           choices: [
             { menuItemId: "b", surcharge: 0, isDefault: true },
             { menuItemId: "c", surcharge: 5000, isDefault: false },
@@ -220,6 +220,40 @@ describe("trình soạn combo", () => {
   });
 });
 
+describe("quy tắc tuỳ chọn trong combo", () => {
+  it("mỗi nhóm chung của món: khách tự chọn / cố định / không áp dụng (nhóm bắt buộc không có không áp dụng); lưu gửi đúng quy tắc", async () => {
+    const group = (code: string, name: string, isRequired: boolean, opts: string[]) => ({
+      id: code, name, code, isRequired, minSelections: isRequired ? 1 : 0, maxSelections: 1, displayOrder: 0, isActive: true,
+      options: opts.map((o, i) => ({ id: `${code}-${o}`, name: o, code: o, priceDelta: 0, isDefault: i === 0, isActive: true, displayOrder: i })),
+    });
+    vi.spyOn(optionsApi, "listItemGroups").mockImplementation(async () => [group("SIZE-LY", "Size ly", true, ["M", "L"]), group("DUONG", "Mức đường", false, ["50%", "0%"])] as never);
+    const save = vi.spyOn(combosApi, "updateCombo").mockImplementation(async (_c, _id, patch) => ({ ...combo, ...patch }) as Combo);
+    const combo: Combo = {
+      id: "k1", categoryId: "cat", name: "Combo Sáng", description: null, imageUrl: null, price: 39000, isActive: true, displayOrder: 0, branchIds: [],
+      components: [
+        { type: "FIXED", name: "Bánh mì thịt", quantity: 1, optionRules: [], choices: [{ menuItemId: "a", surcharge: 0, isDefault: true }] },
+        { type: "FIXED", name: "Cà phê sữa", quantity: 1, optionRules: [], choices: [{ menuItemId: "b", surcharge: 0, isDefault: true }] },
+      ],
+    };
+    render(
+      <AntApp>
+        <ComboEditor target={combo} categories={categories} items={items} onClose={() => undefined} onSaved={vi.fn()} />
+      </AntApp>,
+    );
+    const size = await screen.findByRole("combobox", { name: "Size ly thành phần 2" });
+    await pick(size, "Cố định: L");
+    const sugar = screen.getByRole("combobox", { name: "Mức đường thành phần 2" });
+    fireEvent.mouseDown(sugar);
+    expect(await screen.findAllByText("Không áp dụng", { selector: ".ant-select-item-option-content" })).toHaveLength(1);
+    await pick(sugar, "Không áp dụng");
+    fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const sent = save.mock.calls[0][2].components!;
+    expect(sent[1].optionRules).toEqual([{ groupCode: "SIZE-LY", mode: "FIXED", optionCode: "L" }, { groupCode: "DUONG", mode: "BLOCKED" }]);
+    expect(sent[0].optionRules).toEqual([]);
+  });
+});
+
 describe("danh sách combo và gán chi nhánh", () => {
   const seed = async () => {
     const created = await combosApi.createCombo("c1", {
@@ -227,8 +261,8 @@ describe("danh sách combo và gán chi nhánh", () => {
       categoryId: "cat",
       price: 39000,
       components: [
-        { type: "FIXED", name: "Bánh mì thịt", quantity: 1, fixedSizeCode: null, choices: [{ menuItemId: "a", surcharge: 0, isDefault: true }] },
-        { type: "FIXED", name: "Trà đào", quantity: 1, fixedSizeCode: null, choices: [{ menuItemId: "c", surcharge: 0, isDefault: true }] },
+        { type: "FIXED", name: "Bánh mì thịt", quantity: 1, optionRules: [], choices: [{ menuItemId: "a", surcharge: 0, isDefault: true }] },
+        { type: "FIXED", name: "Trà đào", quantity: 1, optionRules: [], choices: [{ menuItemId: "c", surcharge: 0, isDefault: true }] },
       ],
     });
     await combosApi.setComboBranches("c1", created.id, ["b1"]);
