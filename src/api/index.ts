@@ -38,7 +38,13 @@ export {
   type ReceiptSettingsApi,
   type ReceiptSettingsInput,
 } from "./modules/receiptSettings";
-export { hasNonAscii, isGoogleReviewUrl, RECEIPT_LIMITS, validateReceiptSettings } from "./modules/receiptSettings/rules";
+export {
+  hasNonAscii,
+  isGoogleReviewUrl,
+  RECEIPT_LIMITS,
+  validateReceiptSettings,
+  wifiQrPayload,
+} from "./modules/receiptSettings/rules";
 
 export {
   ApiError,

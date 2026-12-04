@@ -10,11 +10,12 @@ import {
   RECEIPT_LIMITS,
   showApiError,
   validateReceiptSettings,
+  wifiQrPayload,
   type ReceiptSettings as Saved,
   type ReceiptSettingsInput,
 } from "../../api";
 import ActionButton from "../../plan/ActionButton";
-import { PLATFORM_LOGO } from "../../components/brand/PlatformLogo";
+import RECEIPT_LOGO from "../../assets/brand/receipt-logo.png";
 import { SectionTitle } from "../../components/bits";
 import { formatDateTime } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
@@ -134,12 +135,18 @@ export default function ReceiptSettings() {
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
         <Card style={{ borderRadius: 14, flex: "1 1 420px", minWidth: 320 }} styles={{ body: { padding: 20 } }}>
           <Form layout="vertical" requiredMark={false} onFinish={() => void save()}>
-            <div style={{ fontWeight: 700, marginBottom: 12 }}>Wifi cho khách</div>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>Wifi cho khách</div>
+            <div style={{ color: palette.textMuted, fontSize: 12.5, marginBottom: 12 }} data-testid="receipt-wifi-hint">
+              Hoá đơn in kèm mã QR để khách quét là vào wifi (cần có tên wifi). Nên dùng mạng dành cho khách (guest),
+              tách khỏi mạng của máy thu ngân và máy in để khách không truy cập được các thiết bị này.
+            </div>
             <Form.Item
               label="Tên wifi"
               {...field(
                 "wifiName",
-                wifiNameAccent ? "Tên có dấu: máy in chế độ chữ sẽ in thành chữ không dấu." : undefined,
+                wifiNameAccent
+                  ? "Tên có dấu: máy in chế độ chữ sẽ in thành chữ không dấu và không in mã QR wifi."
+                  : undefined,
               )}
             >
               <Input
@@ -243,54 +250,147 @@ export default function ReceiptSettings() {
   );
 }
 
-/** Món mẫu của bản xem trước: tên, số lượng, đơn giá, dòng phụ (tuỳ chọn/ghi chú). */
-const SAMPLE_ITEMS = [
-  { name: "Cà phê sữa đá", quantity: 1, unitPrice: 29_000, extras: ["Size L, Ít đá"] },
-  { name: "Trà đào cam sả", quantity: 2, unitPrice: 45_000, extras: ["+1 Trân châu", "Ghi chú: Ít ngọt"] },
+type SampleLine = {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  /** khung size cạnh tên món, vd. "Kích cỡ L" */
+  size?: string;
+  /** tuỳ chọn + topping, mỗi cái một dòng gạch đầu dòng */
+  details?: string[];
+  note?: string;
+  /** món con của combo: số phần trong MỘT combo */
+  parts?: { name: string; quantity: number; size?: string; details?: string[] }[];
+};
+
+/** Đơn mẫu của bản xem trước: món có size + tuỳ chọn, món có topping + ghi chú + nhiều phần, và một combo. */
+const SAMPLE_ITEMS: SampleLine[] = [
+  { name: "Cà phê sữa đá", quantity: 1, unitPrice: 29_000, size: "Kích cỡ L", details: ["Đá: Ít đá"] },
+  {
+    name: "Trà đào cam sả",
+    quantity: 2,
+    unitPrice: 45_000,
+    size: "Kích cỡ M",
+    details: ["Đường: Ít", "Thêm Trân châu"],
+    note: "Ít ngọt",
+  },
+  {
+    name: "Combo Sáng",
+    quantity: 1,
+    unitPrice: 59_000,
+    parts: [
+      { name: "Bạc xỉu", quantity: 1, size: "Kích cỡ M" },
+      { name: "Bánh mì", quantity: 2 },
+    ],
+  },
 ];
 
 const vnd = (value: number) => value.toLocaleString("vi-VN");
 
-/**
- * Bảng món 2 cột giống bill PDF (BE `receipt-pdf.service.ts`): trái là tên món, "SL: 2 × 45.000" và dòng phụ; phải là
- * thành tiền ngang hàng tên món, đơn vị ₫ ghi ở tiêu đề cột.
- */
-function ItemsTable() {
-  const cell = { padding: "3px 0", verticalAlign: "top" } as const;
+/** Khung size cạnh tên món, vd. [Kích cỡ M] — như giỏ hàng. */
+function SizeBox({ label }: { label: string }) {
   return (
-    <table data-testid="preview-items" style={{ width: "100%", borderCollapse: "collapse" }}>
-      <thead>
-        <tr style={{ borderBottom: `1px solid ${palette.ink}` }}>
-          <th style={{ ...cell, textAlign: "left" }}>Món</th>
-          <th style={{ ...cell, textAlign: "right", whiteSpace: "nowrap" }}>Thành tiền (₫)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {SAMPLE_ITEMS.map((item, index) => (
-          <tr
-            key={item.name}
-            style={index < SAMPLE_ITEMS.length - 1 ? { borderBottom: `1px solid ${palette.line}` } : undefined}
-          >
-            <td style={cell}>
-              <div style={{ fontWeight: 700 }}>{item.name}</div>
-              <div style={{ fontSize: 10.5 }}>
-                SL: {item.quantity} × {vnd(item.unitPrice)}
-              </div>
-              {item.extras.map((extra) => (
-                <div key={extra} style={{ fontSize: 10.5 }}>
-                  {extra}
-                </div>
-              ))}
-            </td>
-            <td style={{ ...cell, textAlign: "right", fontWeight: 700, whiteSpace: "nowrap" }}>
-              {vnd(item.unitPrice * item.quantity)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <span
+      style={{
+        border: `1px solid ${palette.ink}`,
+        borderRadius: 3,
+        padding: "0 3px",
+        fontSize: 9.5,
+        fontWeight: 700,
+        whiteSpace: "nowrap",
+        lineHeight: 1.3,
+      }}
+    >
+      {label}
+    </span>
   );
 }
+
+function Bullets({ lines, size = 10.5 }: { lines?: string[]; size?: number }) {
+  return (lines ?? []).map((line) => (
+    <div key={line} style={{ display: "flex", gap: 4, fontSize: size }}>
+      <span>•</span>
+      <span>{line}</span>
+    </div>
+  ));
+}
+
+/**
+ * Bảng món giống bill PDF (BE `receipt-pdf.service.ts` → `itemsTable`) và bill giấy của app thu ngân (`BillSheet`), theo
+ * kiểu giỏ hàng: số phần + tên món đậm ("2× Trà đào cam sả"; 1 phần thì chỉ tên) + khung size, thành tiền bên phải; tuỳ chọn / topping gạch đầu dòng; combo liệt kê món con
+ * sau vạch dọc; ghi chú là dòng gạch đầu dòng "• Ghi chú: Ít ngọt". Đơn vị ₫ ghi ở tiêu đề cột.
+ */
+function ItemsTable() {
+  return (
+    <div data-testid="preview-items">
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          fontWeight: 700,
+          paddingBottom: 3,
+          borderBottom: `1px solid ${palette.ink}`,
+        }}
+      >
+        <span>Món</span>
+        <span>Thành tiền (₫)</span>
+      </div>
+      {SAMPLE_ITEMS.map((item, index) => (
+        <div
+          key={item.name}
+          data-testid="preview-item"
+          style={{
+            padding: "4px 0",
+            borderBottom: index < SAMPLE_ITEMS.length - 1 ? `1px solid ${palette.line}` : undefined,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
+              <span style={{ fontWeight: 700 }}>
+                {item.quantity > 1 ? `${item.quantity}× ` : ""}
+                {item.name}
+              </span>
+              {item.size ? <SizeBox label={item.size} /> : null}
+            </div>
+            <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{vnd(item.unitPrice * item.quantity)}</span>
+          </div>
+          {item.parts ? (
+            <div style={{ borderLeft: `2px solid ${palette.ink}`, paddingLeft: 6, margin: "2px 0" }}>
+              {item.parts.map((part) => (
+                <div key={part.name}>
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, fontSize: 11 }}>
+                    <span style={{ fontWeight: 700 }}>
+                      {part.quantity > 1 ? `${part.quantity}× ` : ""}
+                      {part.name}
+                    </span>
+                    {part.size ? <SizeBox label={part.size} /> : null}
+                  </div>
+                  <Bullets lines={part.details} size={10} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Bullets lines={item.details} />
+          )}
+          {item.note ? <Bullets lines={[`Ghi chú: ${item.note}`]} /> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Tổng của đơn mẫu, tính từ `SAMPLE_ITEMS` để luôn khớp bảng món. */
+const SAMPLE_TOTAL = SAMPLE_ITEMS.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+/** Khách đưa tiền mặt (mẫu) để xem trước có dòng tiền khách đưa / tiền thừa như bill thật. */
+const SAMPLE_TENDERED = 200_000;
+
+/**
+ * Logo dọc / vuông (tỉ lệ rộng / cao ≤ 1,6) nằm bên trái, thông tin quán bên phải; logo ngang vẫn để trên cùng, chữ canh
+ * giữa — giống `header` của bill PDF (BE) và `SellerHeader` của bill giấy (app thu ngân).
+ */
+const WIDE_LOGO_RATIO = 1.6;
+/** Tỉ lệ logo mặc định (BE `assets/invoice/logo.png` 927 × 1310) — biết trước để lần vẽ đầu không bị nhảy bố cục. */
+const RECEIPT_LOGO_RATIO = 927 / 1310;
 
 /** Bản xem trước phiếu in: đơn mẫu cố định, phần cuối lấy theo form đang nhập. */
 function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch: ApiBranchDetail | null }) {
@@ -298,7 +398,21 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
   const wifiPassword = input.wifiPassword.trim();
   const reviewUrl = input.reviewUrl.trim();
   const note = input.footerNote.trim() || "Cảm ơn quý khách!";
+  const wifiQr = wifiQrPayload(wifiName, wifiPassword);
+  // mã Wi-Fi + mã đánh giá: có cả hai thì đặt cạnh nhau như bill PDF (BE `receipt-pdf.service.ts` → `qrCodes`)
+  const codes = [
+    ...(wifiQr ? [{ testId: "preview-wifi-qr", value: wifiQr, label: "Quét để vào Wi-Fi" }] : []),
+    ...(reviewUrl && isGoogleReviewUrl(reviewUrl)
+      ? [{ testId: "preview-review-qr", value: reviewUrl, label: "Quét để đánh giá quán" }]
+      : []),
+  ];
   const brand = useBrand();
+  const logo = brand.logo ?? RECEIPT_LOGO;
+  // tỉ lệ logo riêng của quán chỉ biết khi ảnh tải xong; chưa biết thì tạm để logo trên cùng
+  const [loaded, setLoaded] = useState<{ src: string; ratio: number } | null>(null);
+  const ratio = brand.logo ? (loaded?.src === logo ? loaded.ratio : undefined) : RECEIPT_LOGO_RATIO;
+  const side = ratio !== undefined && ratio <= WIDE_LOGO_RATIO;
+  const shopName = brand.custom ? brand.displayName : branch?.chain.name ?? "Tên quán";
   const address = branch
     ? [branch.addressLine1, branch.addressLine2, branch.ward, branch.district, branch.city].filter((p) => p?.trim()).join(", ")
     : "";
@@ -324,35 +438,53 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
         lineHeight: 1.45,
       }}
     >
-      <div style={{ textAlign: "center" }}>
-        {/* logo của chuỗi in trên tên quán; chuỗi chưa đặt logo thì bill PDF in logo mặc định của nền tảng
-            (BE `assets/invoice/logo.png`, cùng ảnh với PLATFORM_LOGO.wordmark.dark) nên xem trước cũng vậy */}
+      {/* logo của chuỗi; chuỗi chưa đặt logo thì bill PDF in logo mặc định của nền tảng (BE `assets/invoice/logo.png`,
+          cùng ảnh với `receipt-logo.png`) nên xem trước cũng vậy */}
+      <div
+        data-testid="preview-header"
+        data-layout={side ? "side" : "stacked"}
+        style={side ? { display: "flex", alignItems: "center", gap: 8 } : { textAlign: "center" }}
+      >
         <img
-          src={brand.logo ?? PLATFORM_LOGO.wordmark.dark}
+          src={logo}
           alt={brand.logo ? "Logo quán" : "Logo Smart F&B"}
           data-testid="preview-logo"
-          style={{ display: "block", maxWidth: 200, maxHeight: 60, margin: "0 auto 6px", objectFit: "contain" }}
+          onLoad={(event) => {
+            const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
+            if (w > 0 && h > 0) setLoaded({ src: event.currentTarget.getAttribute("src") ?? "", ratio: w / h });
+          }}
+          style={
+            side
+              ? { display: "block", width: 72, maxHeight: 96, flex: "0 0 auto", objectFit: "contain" }
+              : { display: "block", maxWidth: 200, maxHeight: 60, margin: "0 auto 6px", objectFit: "contain" }
+          }
         />
-        <div style={{ fontWeight: 700, fontSize: 14 }}>
-          {brand.custom ? brand.displayName : branch?.chain.name ?? "Tên quán"}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 14, lineHeight: 1.25 }}>{shopName}</div>
+          <div>{branch?.name ?? "Chi nhánh"}</div>
+          {address ? <div style={{ fontSize: 10.5 }}>{address}</div> : null}
+          {branch?.phone ? <div style={{ fontSize: 10.5 }}>ĐT: {branch.phone}</div> : null}
         </div>
-        <div>{branch?.name ?? "Chi nhánh"}</div>
-        {address ? <div style={{ fontSize: 10.5 }}>{address}</div> : null}
-        {branch?.phone ? <div style={{ fontSize: 10.5 }}>ĐT: {branch.phone}</div> : null}
       </div>
       {dash}
+      {/* từ đây xuống cuối phiếu theo đúng thứ tự, chữ và cách ghi tiền của bill PDF (BE `receipt-pdf.service.ts` → `render`) */}
       <div style={{ textAlign: "center" }}>
         <div style={{ fontWeight: 700, fontSize: 13 }}>HÓA ĐƠN</div>
-        <div style={{ marginTop: 4 }}>SỐ BÀN</div>
+        <div>SỐ BÀN</div>
         <div style={{ fontWeight: 900, fontSize: 34, lineHeight: 1.1 }}>12</div>
       </div>
-      {row("Mã đơn", "CTR-0042")}
-      {row("Thời gian", "08:30 28/11")}
+      <div data-testid="preview-meta">
+        <div>Mã đơn: CTR-0042</div>
+        <div>Thời gian: 08:30:00 28/11/2026</div>
+        <div>Thu ngân: Nguyễn Lan</div>
+      </div>
       {dash}
       <ItemsTable />
       {dash}
-      <div style={{ fontSize: 13 }}>{row("TỔNG CỘNG", "119.000 ₫", true)}</div>
+      <div style={{ fontSize: 13 }}>{row("TỔNG CỘNG", `${vnd(SAMPLE_TOTAL)} ₫`, true)}</div>
       {row("Thanh toán", "Tiền mặt")}
+      {row("Tiền khách đưa", `${vnd(SAMPLE_TENDERED)} ₫`)}
+      {row("Tiền thừa", `${vnd(SAMPLE_TENDERED - SAMPLE_TOTAL)} ₫`)}
       {wifiName || wifiPassword ? (
         <>
           {dash}
@@ -363,12 +495,20 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
           </div>
         </>
       ) : null}
-      {reviewUrl && isGoogleReviewUrl(reviewUrl) ? (
+      {codes.length ? (
         <>
           {dash}
-          <div style={{ display: "grid", justifyItems: "center", gap: 4 }} data-testid="preview-review-qr">
-            <QRCodeSVG value={reviewUrl} size={104} marginSize={1} />
-            <div>Quét mã để đánh giá quán</div>
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            {codes.map((code) => (
+              <div
+                key={code.testId}
+                data-testid={code.testId}
+                style={{ flex: 1, display: "grid", justifyItems: "center", gap: 4, textAlign: "center" }}
+              >
+                <QRCodeSVG value={code.value} size={codes.length > 1 ? 92 : 104} marginSize={1} />
+                <div style={{ fontSize: codes.length > 1 ? 10 : undefined }}>{code.label}</div>
+              </div>
+            ))}
           </div>
         </>
       ) : null}

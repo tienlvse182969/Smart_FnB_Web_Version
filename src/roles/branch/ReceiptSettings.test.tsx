@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App as AntApp } from "antd";
 import { branchApi, receiptSettingsApi, EMPTY_RECEIPT_SETTINGS } from "../../api";
 import { BrandContext, PLATFORM_BRAND_TOKENS } from "../../theme";
-import { PLATFORM_LOGO } from "../../components/brand/PlatformLogo";
+import RECEIPT_LOGO from "../../assets/brand/receipt-logo.png";
 import ReceiptSettings from "./ReceiptSettings";
 
 vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }));
@@ -29,13 +29,17 @@ describe("ReceiptSettings (BM-08)", () => {
     mount();
 
     const name = await screen.findByTestId("receipt-wifi-name");
+    expect(screen.getByTestId("receipt-wifi-hint").textContent).toMatch(/mạng dành cho khách/);
     expect(screen.queryByTestId("preview-wifi")).toBeNull();
+    expect(screen.queryByTestId("preview-wifi-qr")).toBeNull();
     fireEvent.change(name, { target: { value: "Quan_Guest" } });
     fireEvent.change(screen.getByTestId("receipt-wifi-password"), { target: { value: "12345678" } });
     expect(screen.getByTestId("preview-wifi").textContent).toContain("Quan_Guest");
+    // tên wifi có rồi → có mã QR kết nối wifi
+    expect(screen.getByTestId("preview-wifi-qr").textContent).toContain("Quét để vào Wi-Fi");
 
     fireEvent.change(screen.getByTestId("receipt-review-url"), { target: { value: "https://g.page/r/Cabc/review" } });
-    expect(screen.getByTestId("preview-review-qr")).toBeTruthy();
+    expect(screen.getByTestId("preview-review-qr").textContent).toContain("Quét để đánh giá quán");
 
     fireEvent.click(screen.getByTestId("receipt-save"));
     await waitFor(() =>
@@ -95,19 +99,35 @@ describe("ReceiptSettings (BM-08)", () => {
     vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
     mount();
     const logo = await screen.findByTestId("preview-logo");
-    expect(logo.getAttribute("src")).toBe(PLATFORM_LOGO.wordmark.dark);
+    expect(logo.getAttribute("src")).toBe(RECEIPT_LOGO);
+    // logo mặc định là logo dọc → nằm bên trái, thông tin quán bên phải như đầu bill PDF
+    expect(screen.getByTestId("preview-header").getAttribute("data-layout")).toBe("side");
   });
 
-  it("danh sách món là bảng 2 cột: tên món + số lượng bên trái, thành tiền bên phải", async () => {
+  it("danh sách món theo kiểu giỏ hàng: tên + khung size, gạch đầu dòng, combo có món con, thành tiền bên phải", async () => {
     vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
     mount();
     const table = await screen.findByTestId("preview-items");
-    const headers = [...table.querySelectorAll("th")].map((th) => th.textContent);
-    expect(headers).toEqual(["Món", "Thành tiền (₫)"]);
-    const [, second] = [...table.querySelectorAll("tbody tr")];
-    const [left, right] = [...second.querySelectorAll("td")];
-    expect(left.textContent).toContain("Trà đào cam sả");
-    expect(left.textContent).toContain("SL: 2 × 45.000");
-    expect(right.textContent).toBe("90.000");
+    expect(table.textContent).toContain("Thành tiền (₫)");
+    const [, second, combo] = screen.getAllByTestId("preview-item");
+    expect(second.textContent).toContain("2× Trà đào cam sả");
+    expect(second.textContent).toContain("Kích cỡ M");
+    expect(second.textContent).toContain("•Thêm Trân châu");
+    expect(second.textContent).toContain("•Ghi chú: Ít ngọt");
+    expect(second.textContent).not.toContain("2 × 45.000");
+    expect(second.textContent).toContain("90.000");
+    expect(combo.textContent).toContain("2× Bánh mì");
+    expect(screen.getByTestId("receipt-preview").textContent).toContain("178.000 ₫");
+  });
+
+  it("phần đầu và tiền giống bill PDF: tiêu đề, mã đơn / thời gian / thu ngân, tiền khách đưa và tiền thừa", async () => {
+    vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
+    mount();
+    const preview = await screen.findByTestId("receipt-preview");
+    expect(preview.textContent).toContain("HÓA ĐƠN");
+    expect(screen.getByTestId("preview-meta").textContent).toMatch(/^Mã đơn: CTR-0042Thời gian: .+Thu ngân: /);
+    expect(preview.textContent).toContain("Tiền khách đưa200.000 ₫");
+    expect(preview.textContent).toContain("Tiền thừa22.000 ₫");
+    expect(preview.textContent).toContain("không phải hóa đơn điện tử");
   });
 });

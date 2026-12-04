@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isGoogleReviewUrl, validateReceiptSettings } from "./rules";
+import { isGoogleReviewUrl, validateReceiptSettings, wifiQrPayload } from "./rules";
 import { toBody } from "./real";
 
 const input = (over: Partial<Parameters<typeof validateReceiptSettings>[0]> = {}) => ({
@@ -28,6 +28,13 @@ describe("tuỳ biến hoá đơn (BM-08)", () => {
     expect(errors.wifiPassword).toMatch(/không dấu/);
     expect(errors.reviewUrl).toMatch(/Google Maps/);
     expect(errors.footerNote).toMatch(/120/);
+  });
+
+  it("mã QR wifi theo định dạng chuẩn: có kiểu bảo mật và thoát ký tự đặc biệt", () => {
+    expect(wifiQrPayload("Quan_Guest", "matkhau123")).toBe("WIFI:T:WPA;S:Quan_Guest;P:matkhau123;;");
+    expect(wifiQrPayload(" Cà phê ", "")).toBe("WIFI:T:nopass;S:Cà phê;;");
+    expect(wifiQrPayload("A;B", 'p:a,s"s\\')).toBe('WIFI:T:WPA;S:A\\;B;P:p\\:a\\,s\\"s\\\\;;');
+    expect(wifiQrPayload("", "matkhau123")).toBeNull();
   });
 
   it("ô để trống gửi null để BE bỏ dòng đó", () => {
