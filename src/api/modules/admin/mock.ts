@@ -58,6 +58,10 @@ let plans: ServicePlan[] = [
     extraBranchAccounts: 8,
     extraAccountPackPrice: 50_000,
     extraBranchEnabled: p.code !== "ADVANCED",
+    maxExtraBranches: Math.max(0, 10 - p.maxBranches),
+    extraAccountPackEnabled: true,
+    accountPackSize: 5,
+    maxAccountPacks: 4,
 
     brandingEnabled: featuresForTier(p.tier).branding.enabled,
 
@@ -79,6 +83,10 @@ let plans: ServicePlan[] = [
     extraBranchAccounts: 8,
     extraAccountPackPrice: 50_000,
     extraBranchEnabled: false,
+    maxExtraBranches: 9,
+    extraAccountPackEnabled: true,
+    accountPackSize: 5,
+    maxAccountPacks: 4,
     brandingEnabled: false,
     multiBranchComparisonEnabled: false,
     isActive: false,
@@ -780,6 +788,10 @@ export const adminMock: AdminApi = {
       extraBranchAccounts: input.extraBranchAccounts ?? 8,
       extraAccountPackPrice: input.extraAccountPackPrice ?? 50_000,
       extraBranchEnabled: input.extraBranchEnabled ?? false,
+      maxExtraBranches: input.maxExtraBranches ?? 5,
+      extraAccountPackEnabled: input.extraAccountPackEnabled ?? true,
+      accountPackSize: input.accountPackSize ?? 5,
+      maxAccountPacks: input.maxAccountPacks ?? 4,
     };
 
     plans = [...plans, plan];

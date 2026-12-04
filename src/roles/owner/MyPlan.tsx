@@ -399,7 +399,7 @@ export default function MyPlan() {
               data-testid="myplan-active-addons"
               style={{ fontSize: 13, color: palette.textMuted, marginTop: 14, paddingTop: 12, borderTop: `1px solid ${palette.line}` }}
             >
-              Mua thêm đang có hiệu lực: {plan.activeAddons.extraBranches} chi nhánh, {plan.activeAddons.accountPacks} gói 5 tài khoản.
+              Mua thêm đang có hiệu lực: {plan.activeAddons.extraBranches} chi nhánh, {plan.activeAddons.accountPacks} gói tài khoản.
               {plan.accountUsage && ` Tài khoản đã dùng gồm ${plan.accountUsage.owners} Brand Manager, ${plan.accountUsage.employees} nhân viên (có ${plan.accountUsage.pendingInvitations} lời mời đang chờ).`}
               {plan.paidUpcomingStartsAt && ` Kỳ tới đã thanh toán; hạn mức mới chỉ áp dụng từ ${formatDateVN(plan.paidUpcomingStartsAt)}.`}
             </div>

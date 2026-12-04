@@ -4,7 +4,7 @@ import { describeApiError, showApiError } from "../../api";
 import { ApiError } from "../../api/http/errors";
 import { supportNextPeriodApi, type KeepCandidates, type NextDraft, type NextInvoicePreview, type NextPeriodInput } from "../../api/subscriptionSchedule";
 import { formatDateVN, formatVnd } from "../../lib/reportFormat";
-import { addonViolation, computeLimits, MAX_ACCOUNT_PACKS, MAX_TOTAL_BRANCHES, type PricingPlan } from "../../lib/subscriptionPricing";
+import { addonViolation, computeLimits, maxExtraBranches, maxPacks, packSize, sellsAccountPacks, type PricingPlan } from "../../lib/subscriptionPricing";
 import { palette } from "../../theme";
 import type { ServicePlan } from "../../types";
 
@@ -37,6 +37,10 @@ const asPricing = (plan: ServicePlan): PricingPlan => ({
   extraBranchAccounts: Number(plan.extraBranchAccounts ?? 8),
   extraAccountPackPrice: Number(plan.extraAccountPackPrice ?? 0),
   extraBranchEnabled: !!plan.extraBranchEnabled,
+  maxExtraBranches: plan.maxExtraBranches,
+  extraAccountPackEnabled: plan.extraAccountPackEnabled,
+  accountPackSize: plan.accountPackSize,
+  maxAccountPacks: plan.maxAccountPacks,
   isActive: plan.isActive,
 });
 
@@ -105,7 +109,7 @@ export default function NextPeriodPanel({ adapter, catalog, requireNote = false,
     ? [
         { kind: "PLAN", label: `Gói ${plan.name}`, qty: 1, unit: plan.monthlyPrice },
         ...(selection.extraBranches ? [{ kind: "EXTRA_BRANCH", label: `Thêm chi nhánh (kèm ${plan.extraBranchAccounts} tài khoản)`, qty: selection.extraBranches, unit: plan.extraBranchPrice }] : []),
-        ...(selection.accountPacks ? [{ kind: "ACCOUNT_PACK", label: "Thêm 5 tài khoản", qty: selection.accountPacks, unit: plan.extraAccountPackPrice }] : []),
+        ...(selection.accountPacks ? [{ kind: "ACCOUNT_PACK", label: `Thêm ${packSize(plan)} tài khoản`, qty: selection.accountPacks, unit: plan.extraAccountPackPrice }] : []),
       ]
     : [];
   const total = lines.reduce((sum, line) => sum + line.qty * line.unit, 0);
@@ -200,18 +204,26 @@ export default function NextPeriodPanel({ adapter, catalog, requireNote = false,
         options={paidPlans.map((item) => ({ value: item.id, label: `${item.name} · ${formatVnd(Number(item.monthlyPrice))}/tháng · ${item.maxBranches} chi nhánh · ${item.maxAccounts} tài khoản` }))}
         data-testid="next-plan-select"
       />
-      <label>Thêm chi nhánh cho kỳ tới (mỗi chi nhánh kèm {plan.extraBranchAccounts} tài khoản, {formatVnd(plan.extraBranchPrice)}/chi nhánh)</label>
+      <label>
+        {plan.extraBranchEnabled
+          ? `Thêm chi nhánh cho kỳ tới (mỗi chi nhánh kèm ${plan.extraBranchAccounts} tài khoản, ${formatVnd(plan.extraBranchPrice)}/chi nhánh, tối đa ${maxExtraBranches(plan)})`
+          : `Gói ${plan.name} không bán thêm chi nhánh`}
+      </label>
       <InputNumber
         min={0}
-        max={Math.max(0, MAX_TOTAL_BRANCHES - plan.maxBranches)}
+        max={maxExtraBranches(plan)}
         disabled={!plan.extraBranchEnabled}
         value={selection.extraBranches}
         onChange={(value) => setSelection((current) => ({ ...current, extraBranches: value ?? 0 }))}
         style={{ width: "100%" }}
         data-testid="next-extra-branches"
       />
-      <label>Gói thêm 5 tài khoản ({formatVnd(plan.extraAccountPackPrice)}/gói, tối đa {MAX_ACCOUNT_PACKS})</label>
-      <InputNumber min={0} max={MAX_ACCOUNT_PACKS} value={selection.accountPacks} onChange={(value) => setSelection((current) => ({ ...current, accountPacks: value ?? 0 }))} style={{ width: "100%" }} data-testid="next-account-packs" />
+      <label>
+        {sellsAccountPacks(plan)
+          ? `Gói thêm ${packSize(plan)} tài khoản (${formatVnd(plan.extraAccountPackPrice)}/gói, tối đa ${maxPacks(plan)})`
+          : `Gói ${plan.name} không bán gói tài khoản`}
+      </label>
+      <InputNumber min={0} max={maxPacks(plan)} disabled={!sellsAccountPacks(plan)} value={selection.accountPacks} onChange={(value) => setSelection((current) => ({ ...current, accountPacks: value ?? 0 }))} style={{ width: "100%" }} data-testid="next-account-packs" />
 
       <div style={{ border: `1px solid ${palette.line}`, borderRadius: 10, padding: 12 }} data-testid="next-lines">
         <div style={{ fontWeight: 600, marginBottom: 6 }}>Hoá đơn kỳ tới (tạm tính)</div>

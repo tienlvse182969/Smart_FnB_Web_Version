@@ -30,6 +30,10 @@ export interface RawPlan {
   extraBranchAccounts?: number;
   extraAccountPackPrice?: number;
   extraBranchEnabled?: boolean;
+  maxExtraBranches?: number;
+  extraAccountPackEnabled?: boolean;
+  accountPackSize?: number;
+  maxAccountPacks?: number;
   maxTables?: number;
   /** Có từ BE `dfe8100`; thiếu (BE cũ) thì coi như tắt. */
   brandingEnabled?: boolean;
@@ -138,6 +142,11 @@ export function mapPlan(raw: RawPlan): ServicePlan {
     extraBranchAccounts: raw.extraBranchAccounts ?? 8,
     extraAccountPackPrice: raw.extraAccountPackPrice ?? 50000,
     extraBranchEnabled: raw.extraBranchEnabled ?? false,
+    // BE cũ chưa có các trường này: dùng đúng giá trị cố định trước đây.
+    maxExtraBranches: raw.maxExtraBranches ?? Math.max(0, 10 - raw.maxBranches),
+    extraAccountPackEnabled: raw.extraAccountPackEnabled ?? (raw.extraAccountPackPrice ?? 50000) > 0,
+    accountPackSize: raw.accountPackSize ?? 5,
+    maxAccountPacks: raw.maxAccountPacks ?? 4,
     brandingEnabled: raw.brandingEnabled ?? false,
     multiBranchComparisonEnabled: raw.multiBranchComparisonEnabled ?? false,
     isActive: raw.isActive,
