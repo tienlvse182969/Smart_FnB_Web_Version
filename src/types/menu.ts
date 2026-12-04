@@ -62,8 +62,8 @@ export type MenuItemFilter = {
 
 export type MenuItemInput = {
   categoryId: string;
-  /** A-Z, 0-9, `_`, `-`; tối đa 50 ký tự. */
-  sku: string;
+  /** Không gửi: BE tự sinh SKU từ tên món (duy nhất toàn nền tảng). Nếu gửi: A-Z, 0-9, `_`, `-`; tối đa 50 ký tự. */
+  sku?: string;
   name: string;
   description?: string;
   /** Số nguyên đồng ≥ 0. */

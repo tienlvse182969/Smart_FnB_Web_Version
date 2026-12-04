@@ -64,8 +64,8 @@ export default function PlansTable() {
           { title: "Giá / tháng", dataIndex: "monthlyPrice", align: "right", render: (v: number) => formatVnd(v) },
           { title: "Chi nhánh tối đa", dataIndex: "maxBranches", align: "right" },
           { title: "Tài khoản tối đa", dataIndex: "maxAccounts", align: "right" },
-          { title: "Thêm chi nhánh", render: (_, r) => r.extraBranchEnabled ? formatVnd(r.extraBranchPrice) : "Không bán" },
-          { title: "Thêm 5 tài khoản", dataIndex: "extraAccountPackPrice", render: (v: number) => formatVnd(v) },
+          { title: "Thêm chi nhánh", render: (_, r) => (r.extraBranchEnabled ? `${formatVnd(r.extraBranchPrice)} · tối đa ${r.maxExtraBranches}` : "Không bán") },
+          { title: "Gói tài khoản", render: (_, r) => (r.extraAccountPackEnabled && r.extraAccountPackPrice > 0 ? `${r.accountPackSize} TK · ${formatVnd(r.extraAccountPackPrice)} · tối đa ${r.maxAccountPacks}` : "Không bán") },
           { title: "Nhận diện", dataIndex: "brandingEnabled", align: "center", render: (v: boolean) => (v ? <Check size={14} color={palette.success.text} /> : <Minus size={14} color={palette.textSubtle} />) },
           { title: "So sánh chi nhánh", dataIndex: "multiBranchComparisonEnabled", align: "center", render: (v: boolean) => (v ? <Check size={14} color={palette.success.text} /> : <Minus size={14} color={palette.textSubtle} />) },
           { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean) => <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip> },
@@ -146,6 +146,10 @@ function PlanDrawer({
   const [extraBranchAccounts, setExtraBranchAccounts] = useState<number | null>(8);
   const [extraAccountPackPrice, setExtraAccountPackPrice] = useState<number | null>(50000);
   const [extraBranchEnabled, setExtraBranchEnabled] = useState(false);
+  const [maxExtraBranches, setMaxExtraBranches] = useState<number | null>(5);
+  const [extraAccountPackEnabled, setExtraAccountPackEnabled] = useState(true);
+  const [accountPackSize, setAccountPackSize] = useState<number | null>(5);
+  const [maxAccountPacks, setMaxAccountPacks] = useState<number | null>(4);
   const [brandingEnabled, setBrandingEnabled] = useState(false);
   const [comparisonEnabled, setComparisonEnabled] = useState(false);
   const [isActive, setIsActive] = useState(true);
@@ -163,6 +167,10 @@ function PlanDrawer({
     setExtraBranchAccounts(existing?.extraBranchAccounts ?? 8);
     setExtraAccountPackPrice(existing?.extraAccountPackPrice ?? 50000);
     setExtraBranchEnabled(existing?.extraBranchEnabled ?? false);
+    setMaxExtraBranches(existing?.maxExtraBranches ?? 5);
+    setExtraAccountPackEnabled(existing?.extraAccountPackEnabled ?? true);
+    setAccountPackSize(existing?.accountPackSize ?? 5);
+    setMaxAccountPacks(existing?.maxAccountPacks ?? 4);
     setBrandingEnabled(existing?.brandingEnabled ?? false);
     setComparisonEnabled(existing?.multiBranchComparisonEnabled ?? false);
     setIsActive(existing?.isActive ?? true);
@@ -174,8 +182,16 @@ function PlanDrawer({
     if (!codeTouched) setCode(suggestPlanCode(value));
   };
 
+  // Bật bán mà giá 0 thì BE coi như không bán: chặn ngay ở form thay vì lưu rồi âm thầm không bán.
+  const addonErrors = [
+    ...(extraBranchEnabled && !((extraBranchPrice ?? 0) > 0) ? ["Bật bán thêm chi nhánh thì giá thêm 1 chi nhánh phải lớn hơn 0"] : []),
+    ...(extraBranchEnabled && maxExtraBranches === null ? ["Nhập số chi nhánh mua thêm tối đa"] : []),
+    ...(extraAccountPackEnabled && !((extraAccountPackPrice ?? 0) > 0) ? ["Bật bán gói tài khoản thì giá gói phải lớn hơn 0"] : []),
+    ...(extraAccountPackEnabled && (accountPackSize === null || accountPackSize < 1) ? ["Số tài khoản trong 1 gói phải từ 1 trở lên"] : []),
+    ...(extraAccountPackEnabled && maxAccountPacks === null ? ["Nhập số gói tài khoản mua tối đa"] : []),
+  ];
   const valid =
-    !!name.trim() && CODE_PATTERN.test(code) && monthlyPrice !== null && maxBranches !== null && maxBranches >= 1 && maxAccounts !== null && maxAccounts >= 1;
+    !!name.trim() && CODE_PATTERN.test(code) && monthlyPrice !== null && maxBranches !== null && maxBranches >= 1 && maxAccounts !== null && maxAccounts >= 1 && addonErrors.length === 0;
 
   const tier = tierFromCode(code);
   const derived = featuresForTier(tier ?? "BASIC");
@@ -194,6 +210,10 @@ function PlanDrawer({
         extraBranchAccounts: extraBranchAccounts ?? 8,
         extraAccountPackPrice: extraAccountPackPrice ?? 50000,
         extraBranchEnabled,
+        maxExtraBranches: maxExtraBranches ?? 0,
+        extraAccountPackEnabled,
+        accountPackSize: accountPackSize ?? 5,
+        maxAccountPacks: maxAccountPacks ?? 0,
         brandingEnabled,
         multiBranchComparisonEnabled: comparisonEnabled,
         isActive,
@@ -239,8 +259,21 @@ function PlanDrawer({
       {extraBranchEnabled && <>
         <Field label="Giá thêm 1 chi nhánh / kỳ (₫)"><InputNumber value={extraBranchPrice} onChange={setExtraBranchPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
         <Field label="Tài khoản kèm 1 chi nhánh"><InputNumber value={extraBranchAccounts} onChange={setExtraBranchAccounts} style={{ width: "100%" }} min={0} precision={0} /></Field>
+        <Field label="Số chi nhánh mua thêm tối đa mỗi kỳ"><InputNumber data-testid="plan-max-extra-branches" value={maxExtraBranches} onChange={setMaxExtraBranches} style={{ width: "100%" }} min={0} max={100} precision={0} /></Field>
       </>}
-      <Field label="Giá thêm 5 tài khoản / kỳ (₫)"><InputNumber value={extraAccountPackPrice} onChange={setExtraAccountPackPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
+      <Field label="Cho phép mua gói tài khoản">
+        <Switch data-testid="plan-pack-enabled" checked={extraAccountPackEnabled} onChange={setExtraAccountPackEnabled} />
+      </Field>
+      {extraAccountPackEnabled && <>
+        <Field label="Số tài khoản trong 1 gói"><InputNumber data-testid="plan-pack-size" value={accountPackSize} onChange={setAccountPackSize} style={{ width: "100%" }} min={1} max={100} precision={0} /></Field>
+        <Field label={`Giá 1 gói ${accountPackSize ?? "?"} tài khoản / kỳ (₫)`}><InputNumber data-testid="plan-pack-price" value={extraAccountPackPrice} onChange={setExtraAccountPackPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
+        <Field label="Số gói tài khoản mua tối đa mỗi kỳ"><InputNumber data-testid="plan-max-packs" value={maxAccountPacks} onChange={setMaxAccountPacks} style={{ width: "100%" }} min={0} max={100} precision={0} /></Field>
+      </>}
+      {addonErrors.length > 0 && (
+        <div data-testid="plan-addon-errors" style={{ color: palette.error.text, fontSize: 12.5, marginBottom: 14 }}>
+          {addonErrors.map((e) => <div key={e}>{e}</div>)}
+        </div>
+      )}
       <Field label="Đang bán">
         <Switch checked={isActive} onChange={setIsActive} />
       </Field>

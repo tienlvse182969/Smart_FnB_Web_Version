@@ -139,7 +139,8 @@ export const branchMock: BranchApi = {
     const branch: ApiBranch = {
       id: genId("mock-branch"),
       chainId,
-      code: input.code,
+      // Như BE: không nhập mã thì hệ thống tự sinh.
+      code: input.code ?? `CN-${Math.random().toString(16).slice(2, 8).toUpperCase().padEnd(6, "0")}`,
       name: input.name,
       phone: input.phone ?? null,
       email: input.email ?? null,

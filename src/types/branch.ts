@@ -163,7 +163,8 @@ export interface ApiChain {
 }
 
 export interface CreateBranchInput {
-  code: string;
+  /** Không gửi: BE tự sinh mã chi nhánh (CN-XXXXXX). */
+  code?: string;
   name: string;
   addressLine1: string;
   city: string;

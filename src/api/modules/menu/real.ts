@@ -46,7 +46,7 @@ export const menuReal: MenuApi = {
 
   async createItem(chainId, input) {
     assertWholeVnd(input.price);
-    assertSku(input.sku);
+    if (input.sku !== undefined) assertSku(input.sku);
     assertPrepMinutes(input.preparationMinutes);
     // branchIds luôn gửi tường minh (không dựa vào "bỏ trống = mọi chi nhánh").
     return mapItem(await request<RawItem>(`${base(chainId)}/items`, { method: "POST", body: input }));

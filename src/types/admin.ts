@@ -41,6 +41,14 @@ export type ServicePlan = {
   extraBranchAccounts: number;
   extraAccountPackPrice: number;
   extraBranchEnabled: boolean;
+  /** Số chi nhánh mua thêm tối đa mỗi kỳ (Platform Admin đặt theo gói). */
+  maxExtraBranches: number;
+  /** Có bán gói tài khoản không. */
+  extraAccountPackEnabled: boolean;
+  /** Số tài khoản trong 1 gói. */
+  accountPackSize: number;
+  /** Số gói tài khoản mua tối đa mỗi kỳ. */
+  maxAccountPacks: number;
 
   /** Cờ tính năng BE đã lưu trên gói (BE `dfe8100`). Cờ AI và cấp (`tier`) chưa có ở BE: vẫn suy từ mã gói (`plan/tiers.ts`). */
 
@@ -68,6 +76,10 @@ export type ServicePlanInput = {
   extraBranchAccounts?: number;
   extraAccountPackPrice?: number;
   extraBranchEnabled?: boolean;
+  maxExtraBranches?: number;
+  extraAccountPackEnabled?: boolean;
+  accountPackSize?: number;
+  maxAccountPacks?: number;
 
   brandingEnabled: boolean;
 

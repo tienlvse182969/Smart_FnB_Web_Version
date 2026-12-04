@@ -7,6 +7,8 @@ import { formatVnd } from "../lib/reportFormat";
 
 type Activation = { businessName: string; representativeEmail: string; approvedPlan: { name: string; code: string; monthlyPrice: string | number }; expiresAt: string; trialAvailable: boolean; activationMode: "TRIAL" | "PAID" | "LEGACY" };
 type MailStatus = "SENT" | "PENDING" | "FAILED";
+/** Mỗi lần hỏi, BE tự kiểm tra trực tiếp với PayOS (không chờ webhook), nên chuyển khoản xong là kích hoạt sau vài giây. */
+export const ACTIVATION_POLL_MS = 3000;
 type Checkout = { emailStatus?: MailStatus; id: string; checkoutUrl: string | null; status: "PENDING" | "PAID" | "FAILED" | "NEEDS_REVIEW"; reviewReason?: string | null };
 
 export default function ActivationScreen() {
@@ -52,7 +54,7 @@ export default function ActivationScreen() {
         setMailStatus(state.emailStatus);
         if (state.status === "PAID") setDone(true);
       } catch { /* Giữ trạng thái hiện tại khi mạng chập chờn. */ }
-    }, 4000);
+    }, ACTIVATION_POLL_MS);
     return () => window.clearInterval(timer);
   }, [checkoutId, token, done, checkout?.status]);
 
@@ -87,7 +89,7 @@ export default function ActivationScreen() {
           <Typography.Paragraph type="secondary">{activation.activationMode === "TRIAL" ? "Kích hoạt gói dùng thử miễn phí. Sau đó bạn sẽ nhận email đặt mật khẩu Brand Manager." : "Thanh toán kỳ đầu qua PayOS. Sau khi PayOS xác nhận, hệ thống sẽ gửi email đặt mật khẩu Brand Manager."}</Typography.Paragraph>
           {activation.trialAvailable && <Button block type={activation.activationMode === "TRIAL" ? "primary" : "default"} loading={busy} disabled={checkout?.status === "PENDING" || checkout?.status === "NEEDS_REVIEW"} onClick={() => void chooseTrial()} style={{ marginBottom: 10 }}>Kích hoạt dùng thử 14 ngày</Button>}
           {activation.activationMode !== "TRIAL" && <Button type="primary" block loading={busy} disabled={checkout?.status === "NEEDS_REVIEW"} onClick={() => void choosePaid()}>Thanh toán tháng đầu qua PayOS</Button>}
-          {checkout?.status === "PENDING" && <Alert type="info" showIcon style={{ marginTop: 16 }} message="Đang chờ PayOS xác nhận thanh toán" description={checkout.checkoutUrl ? <a href={checkout.checkoutUrl}>Mở lại trang thanh toán</a> : undefined} />}
+          {checkout?.status === "PENDING" && <Alert type="info" showIcon style={{ marginTop: 16 }} message="Đang kiểm tra thanh toán với PayOS…" description={checkout.checkoutUrl ? <a href={checkout.checkoutUrl}>Mở lại trang thanh toán</a> : undefined} />}
         </>}
       </>}
     </Card>

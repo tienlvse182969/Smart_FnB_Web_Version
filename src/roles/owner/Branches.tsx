@@ -237,7 +237,6 @@ function BranchDrawer({
 }) {
   const isNew = branch === "new";
   const existing = isNew ? null : branch;
-  const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [addressLine1, setAddressLine1] = useState("");
   const [ward, setWard] = useState("");
@@ -250,7 +249,6 @@ function BranchDrawer({
   const [assignWholeMenu, setAssignWholeMenu] = useState(true);
 
   useEffect(() => {
-    setCode(apiBranch?.code ?? "");
     setName(apiBranch?.name ?? "");
     setAddressLine1(apiBranch?.addressLine1 ?? "");
     setWard(apiBranch?.ward ?? "");
@@ -273,9 +271,6 @@ function BranchDrawer({
       onClose={onClose}
       styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}
     >
-      <Field label="Mã chi nhánh">
-        <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="VD: HCM-Q10" />
-      </Field>
       <Field label="Tên chi nhánh">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="VD: Chi nhánh Quận 10" />
       </Field>
@@ -349,10 +344,9 @@ function BranchDrawer({
         block
         loading={saving}
         style={{ marginTop: 8 }}
-        disabled={!code.trim() || !name.trim() || !addressLine1.trim() || !city}
+        disabled={!name.trim() || !addressLine1.trim() || !city}
         onClick={() =>
           onSave({
-            code: code.trim(),
             name: name.trim(),
             addressLine1: addressLine1.trim(),
             ward: ward.trim(),

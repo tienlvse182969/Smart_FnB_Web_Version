@@ -7,6 +7,16 @@ import { genId } from "../../mock/util";
 import type { OptionsApi } from "./index";
 import { savePersistedOptions } from "./persist";
 import { validateGroupFields, validateGroupPatch, validateOptionFields } from "./rules";
+import { suggestSku } from "../menu/validate";
+
+/** Giống BE `codeFromName` + `uniqueCode`: SIZE, SIZE-2, … */
+function autoCode(name: string, fallback: string, taken: string[]): string {
+  const base = suggestSku(name).slice(0, 40) || fallback;
+  if (!taken.includes(base)) return base;
+  let n = 2;
+  while (taken.includes(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
 
 const sorted = (groups: OptionGroup[]): OptionGroup[] =>
   [...groups]
@@ -65,11 +75,12 @@ export const optionsMock: OptionsApi = {
     assertMockWritable();
     const s = getChainState(chainId);
     throw400(validateGroupFields(fields));
-    if (s.optionGroups.some((g) => g.code === fields.code)) throw new ApiError(409, `Mã nhóm "${fields.code}" đã được dùng trong chuỗi`);
+    if (fields.code && s.optionGroups.some((g) => g.code === fields.code)) throw new ApiError(409, `Mã nhóm "${fields.code}" đã được dùng trong chuỗi`);
     const group: OptionGroup = {
       id: genId("mock-og"),
       name: fields.name.trim(),
-      code: fields.code,
+      // Như BE: không nhập mã thì sinh từ tên, duy nhất trong chuỗi.
+      code: fields.code ?? autoCode(fields.name, "GROUP", s.optionGroups.map((g) => g.code)),
       isRequired: fields.isRequired,
       minSelections: fields.minSelections,
       maxSelections: fields.maxSelections,
@@ -120,11 +131,11 @@ export const optionsMock: OptionsApi = {
     const s = getChainState(chainId);
     const g = groupOf(s, groupId);
     throw400(validateOptionFields(fields));
-    if (g.options.some((o) => o.code === fields.code)) throw new ApiError(409, `Mã "${fields.code}" bị trùng trong nhóm`);
+    if (fields.code && g.options.some((o) => o.code === fields.code)) throw new ApiError(409, `Mã "${fields.code}" bị trùng trong nhóm`);
     const option: OptionItem = {
       id: genId("mock-op"),
       name: fields.name.trim(),
-      code: fields.code,
+      code: fields.code ?? autoCode(fields.name, "OPTION", g.options.map((o) => o.code)),
       priceDelta: fields.priceDelta,
       displayOrder: fields.displayOrder ?? Math.max(0, ...g.options.map((o) => o.displayOrder)) + 1,
       isActive: true,

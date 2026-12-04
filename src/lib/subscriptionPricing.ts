@@ -2,6 +2,7 @@
  * Bản FE của phép tính thuê bao v17.1 (13.1, 31.2, BR-91, BR-92) — CHỈ để tính trước và khoá nút.
  * BE (`subscription-limits.ts`) tính lại độc lập và là nơi chặn thật.
  */
+/** Chỉ là giá trị mặc định: mỗi gói có cấu hình mua thêm riêng do Platform Admin đặt. */
 export const ACCOUNT_PACK_SIZE = 5;
 export const MAX_ACCOUNT_PACKS = 4;
 export const MAX_TOTAL_BRANCHES = 10;
@@ -17,8 +18,20 @@ export interface PricingPlan {
   extraBranchAccounts: number;
   extraAccountPackPrice: number;
   extraBranchEnabled: boolean;
+  maxExtraBranches?: number;
+  extraAccountPackEnabled?: boolean;
+  accountPackSize?: number;
+  maxAccountPacks?: number;
   isActive?: boolean;
 }
+
+/** Như BE: thiếu trường (dữ liệu cũ) thì dùng giá trị mặc định trước đây. */
+export const packSize = (plan: Pick<PricingPlan, "accountPackSize">) => plan.accountPackSize ?? ACCOUNT_PACK_SIZE;
+export const maxPacks = (plan: Pick<PricingPlan, "maxAccountPacks">) => plan.maxAccountPacks ?? MAX_ACCOUNT_PACKS;
+export const maxExtraBranches = (plan: Pick<PricingPlan, "maxExtraBranches" | "maxBranches">) =>
+  plan.maxExtraBranches ?? Math.max(0, MAX_TOTAL_BRANCHES - plan.maxBranches);
+export const sellsAccountPacks = (plan: Pick<PricingPlan, "extraAccountPackEnabled" | "extraAccountPackPrice">) =>
+  (plan.extraAccountPackEnabled ?? true) && plan.extraAccountPackPrice > 0;
 
 export interface AddonSelection {
   extraBranches: number;
@@ -35,7 +48,7 @@ const isPaid = (plan: Pick<PricingPlan, "code" | "monthlyPrice">) => plan.code !
 export function computeLimits(plan: PricingPlan, selection: AddonSelection) {
   return {
     branchLimit: plan.maxBranches + selection.extraBranches,
-    accountLimit: plan.maxAccounts + selection.extraBranches * plan.extraBranchAccounts + selection.accountPacks * ACCOUNT_PACK_SIZE,
+    accountLimit: plan.maxAccounts + selection.extraBranches * plan.extraBranchAccounts + selection.accountPacks * packSize(plan),
   };
 }
 
@@ -52,12 +65,13 @@ function cheapestWithBranches(plan: PricingPlan, catalog: PricingPlan[], needed:
 /** `null` khi được phép mua; ngược lại lý do và (BR-92) gói nên nâng. */
 export function addonViolation(plan: PricingPlan, selection: AddonSelection, catalog: PricingPlan[]): AddonViolation | null {
   const { extraBranches, accountPacks } = selection;
-  if (!Number.isInteger(extraBranches) || extraBranches < 0 || !Number.isInteger(accountPacks) || accountPacks < 0 || accountPacks > MAX_ACCOUNT_PACKS)
-    return { error: "INVALID_ADDON_QUANTITY", message: `Tối đa ${MAX_ACCOUNT_PACKS} gói tài khoản mỗi kỳ.` };
+  if (!Number.isInteger(extraBranches) || extraBranches < 0 || !Number.isInteger(accountPacks) || accountPacks < 0 || accountPacks > maxPacks(plan))
+    return { error: "INVALID_ADDON_QUANTITY", message: `Tối đa ${maxPacks(plan)} gói tài khoản mỗi kỳ.` };
   if ((extraBranches || accountPacks) && !isPaid(plan)) return { error: "ADDON_NOT_SOLD", message: "Gói dùng thử không có mua thêm." };
-  if (accountPacks && plan.extraAccountPackPrice <= 0) return { error: "ADDON_NOT_SOLD", message: `Gói ${plan.name} không bán gói tài khoản.` };
+  if (accountPacks && !sellsAccountPacks(plan)) return { error: "ADDON_NOT_SOLD", message: `Gói ${plan.name} không bán gói tài khoản.` };
   if (extraBranches && (!plan.extraBranchEnabled || plan.extraBranchPrice <= 0)) return { error: "ADDON_NOT_SOLD", message: `Gói ${plan.name} không bán thêm chi nhánh.` };
-  if (plan.maxBranches + extraBranches > MAX_TOTAL_BRANCHES) return { error: "MAX_BRANCHES_EXCEEDED", message: `Tổng số chi nhánh không vượt quá ${MAX_TOTAL_BRANCHES}.` };
+  if (extraBranches > maxExtraBranches(plan))
+    return { error: "MAX_BRANCHES_EXCEEDED", message: `Gói ${plan.name} cho mua thêm tối đa ${maxExtraBranches(plan)} chi nhánh mỗi kỳ.` };
   if (extraBranches) {
     const better = cheapestWithBranches(plan, catalog, plan.maxBranches + extraBranches);
     const total = Number(plan.monthlyPrice) + extraBranches * plan.extraBranchPrice;
@@ -74,7 +88,7 @@ export function addonViolation(plan: PricingPlan, selection: AddonSelection, cat
 
 export function maxSellableExtraBranches(plan: PricingPlan, catalog: PricingPlan[]) {
   let allowed = 0;
-  for (let n = 1; plan.maxBranches + n <= MAX_TOTAL_BRANCHES; n++) {
+  for (let n = 1; n <= maxExtraBranches(plan); n++) {
     if (addonViolation(plan, { extraBranches: n, accountPacks: 0 }, catalog)) break;
     allowed = n;
   }
