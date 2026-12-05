@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import RoleShell, { type NavItem } from "../layout/RoleShell";
-import { PageCrumbContext, page } from "../components/bits";
+import { LargeTitlesContext, PageCrumbContext, page } from "../components/bits";
 import DirtyWatcher from "../components/DirtyWatcher";
 import RefreshBoundary from "../components/RefreshBoundary";
 import { useAppStore } from "../store";
@@ -79,7 +79,9 @@ export default function RoleLayout({ role }: { role: WebRole }) {
       .sort((a, b) => b.key.length - a.key.length)[0]?.key ?? "";
 
   const crumbs = nav.find((n) => n.children?.some((c) => c.key === section));
-  const crumb = crumbs ? [crumbs.label, crumbs.children!.find((c) => c.key === section)!.label] : null;
+  // Brand Manager: không hiện breadcrumb, tiêu đề trang to; các vai trò khác giữ nguyên.
+  const isOwner = role === "owner";
+  const crumb = crumbs && !isOwner ? [crumbs.label, crumbs.children!.find((c) => c.key === section)!.label] : null;
 
   const branchName = branches.find((b) => b.id === currentBranchId)?.name ?? "";
 
@@ -101,9 +103,11 @@ export default function RoleLayout({ role }: { role: WebRole }) {
         <DirtyWatcher />
         {role === "manager" && <AttentionWatcher />}
         <PageCrumbContext.Provider value={crumb}>
-          <RefreshBoundary>
-            <Outlet />
-          </RefreshBoundary>
+          <LargeTitlesContext.Provider value={isOwner}>
+            <RefreshBoundary>
+              <Outlet />
+            </RefreshBoundary>
+          </LargeTitlesContext.Provider>
         </PageCrumbContext.Provider>
       </div>
     </RoleShell>

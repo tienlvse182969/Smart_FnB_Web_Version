@@ -10,6 +10,8 @@ import RealtimeBadge from "../../components/RealtimeBadge";
 import { orderListStatusInfo, receivedPaymentMethods, ORDER_PAYMENT_FILTER, ORDER_STATUS_FILTER, PAYMENT_METHOD_FILTER, REFUND_STATUS_FILTER } from "../../api/modules/order/codes";
 import { ORDER_PAGE_SIZES } from "../../api/modules/order/query";
 import { SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -94,6 +96,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
 
   // Lời nhắc đơn chờ thanh toán bị ẩn: mỗi lần vào trang hiện một lần, trừ khi đã bấm "Không hiện lại".
   const hintScope: AwaitingHintScope = isChain ? "chain" : "branch";
+  const [stickyHeight, setStickyHeight] = useState(0);
   const [hintOpen, setHintOpen] = useState(() => !isAwaitingHintDismissed(hintScope));
   const [callInput, setCallInput] = useState(filters.callNumber);
   const [codeInput, setCodeInput] = useState(filters.orderCode);
@@ -177,15 +180,12 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
   const emptyText = hasExtraFilters(filters) ? EMPTY_FILTER_TEXT : EMPTY_RANGE_TEXT;
 
   return (
-    <>
+    <FillHeight>
       {/*
         Tiêu đề + bộ lọc cố định ở đầu vùng cuộn, chỉ phần danh sách đơn bên dưới cuộn. Khối trải ra sát mép vùng
         nội dung (bù padding 24 của trang) và có nền như trang để dòng cuộn qua không lộ ra phía sau.
       */}
-      <div
-        data-testid="order-sticky-header"
-        style={{ position: "sticky", top: 0, zIndex: 5, margin: "-24px -24px 0", padding: "24px 24px 16px", background: "var(--ant-layout-body-bg)" }}
-      >
+      <StickyTop testId="order-sticky-header" onHeight={setStickyHeight}>
         <SectionTitle large title={isChain ? "Đơn hàng" : "Tra cứu đơn"} sub={isChain ? "Đơn quầy của mọi chi nhánh trong chuỗi theo chi nhánh, mã đơn, thời gian, trạng thái và hình thức thanh toán." : "Đơn quầy của chi nhánh theo số gọi, mã đơn, thời gian, trạng thái và hình thức thanh toán"} extra={realtimeOn ? <RealtimeBadge {...realtime} /> : undefined} />
         <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }} data-testid="order-filters">
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
@@ -322,7 +322,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
             </Button>
           </div>
         </Card>
-      </div>
+      </StickyTop>
 
       {error ? (
         <Alert
@@ -338,7 +338,8 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
           }
         />
       ) : (
-        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
+        <Card style={{ borderRadius: 14, flex: 1, display: "flex", flexDirection: "column" }} styles={{ body: { padding: 0, flex: 1, display: "flex", flexDirection: "column" } }}>
+          <div style={{ flex: 1 }}>
           <Table<OrderSummary>
             data-testid="order-table"
             rowKey="id"
@@ -353,7 +354,9 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
               style: { cursor: "pointer" },
             })}
             pagination={false}
+            sticky={{ offsetHeader: stickyHeight }}
           />
+          </div>
           {/*
             Chân bảng dính đáy vùng cuộn: dòng phân trang rồi tới dòng tổng số đơn bên dưới. Luôn thấy dù bảng dài;
             nền đặc để dòng đơn cuộn qua không lộ phía sau.
@@ -363,7 +366,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
             style={{
               position: "sticky",
               bottom: 0,
-              zIndex: 4,
+              zIndex: 99,
               // Tổng số đơn (trái) và phân trang (phải) cùng một hàng cho chân bảng thấp nhất có thể.
               display: "flex",
               alignItems: "center",
@@ -395,6 +398,6 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
           </div>
         </Card>
       )}
-    </>
+    </FillHeight>
   );
 }

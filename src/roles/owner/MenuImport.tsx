@@ -213,473 +213,479 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
   }
 
   return (
-    <Card variant={onImported ? "borderless" : "outlined"} style={{ borderRadius: 14, boxShadow: onImported ? "none" : undefined }} styles={{ body: { padding: onImported ? 0 : 20 } }}>
-      {excel ? <div style={{ marginBottom: 18 }}>
-        {!onImported && <Typography.Title level={4} style={{ margin: 0 }}>
-          Nhập menu từ Excel
-        </Typography.Title>}
-        <Typography.Text type="secondary">
-          Trang tính đầu tiên cần có các cột Danh mục, Tên món và Giá. Có thể thêm cột Mô tả.
-           <a href="/menu-mau.xlsx" download>Tải file mẫu</a>
-        </Typography.Text>
-      </div> : (<PageHeader
-        title="Nhập từ ảnh (AI)"
-        sub="OCR đọc chữ, AI tạo bản nháp; chỉ ghi menu sau khi Brand Manager kiểm tra và xác nhận."
-      />)}
-
-      {!record && (
-        <Upload.Dragger
-          multiple={!excel}
-          accept={excel ? ".xlsx" : "image/jpeg,image/png,image/webp"}
-          fileList={files}
-          listType={excel ? "text" : "picture-card"}
-          showUploadList={excel ? true : { showPreviewIcon: false }}
-          maxCount={excel ? 1 : 5}
-          beforeUpload={() => false}
-          onChange={({ fileList }) => setFiles(excel ? fileList.slice(-1) : fileList.slice(0, 5))}
-          onRemove={(file) => {
-            setFiles((current) =>
-              current.filter((item) => item.uid !== file.uid),
-            )
-            return true
-          }}
-        >
-          <p style={{ display: "flex", justifyContent: "center", margin: "0 0 12px" }}>
-            <UploadCloud size={42} />
-          </p>
-          <p>
-            <strong>{excel ? "Chọn hoặc kéo file Excel vào đây" : "Chọn hoặc kéo 1–5 ảnh menu vào đây"}</strong>
-          </p>
-          <p>{excel ? "XLSX · tối đa 2 MB và 500 món" : "JPG, PNG hoặc WebP; tối đa 10 MB mỗi ảnh"}</p>
-        </Upload.Dragger>
-      )}
-
-      {!record && (
-        <Button
-          type="primary"
-          size="large"
-          block
-          loading={busy}
-          disabled={!files.length}
-          icon={<ScanLine size={17} />}
-          onClick={() => void start()}
-          style={{ marginTop: 16 }}
-        >
-          {excel ? "Xem bản nháp" : "Bắt đầu nhận dạng"}
-        </Button>
-      )}
-
-      {record?.status === "PROCESSING" && (
-        <div style={{ textAlign: "center", padding: "46px 16px" }}>
-          <SparkleGlow />
-          <Typography.Title level={5}>Đang nhận dạng menu</Typography.Title>
-          <Typography.Paragraph type="secondary">
-            OCR và AI có thể cần đến một phút cho mỗi ảnh. Bạn có thể rời trang
-            và quay lại sau.
-          </Typography.Paragraph>
-          <Progress percent={65} status="active" showInfo={false} />
-        </div>
-      )}
-
-      {record?.status === "FAILED" && (
-        <Alert
-          type="error"
-          showIcon
-          message="Không thể tạo bản nháp"
-          description={record.errorReason || "OCR hoặc AI không xử lý được ảnh"}
-          action={<Button onClick={reset}>Thử ảnh khác</Button>}
+    <>
+      {/* Tiêu đề trang nằm NGOÀI card, như màn Đơn hàng. */}
+      {!excel && (
+        <PageHeader
+          title="Nhập từ ảnh (AI)"
+          sub="OCR đọc chữ, AI tạo bản nháp; chỉ ghi menu sau khi Brand Manager kiểm tra và xác nhận."
         />
       )}
-
-      {record?.status === "CANCELLED" && (
-        <Alert
-          type="warning"
-          showIcon
-          message="Lượt nhập đã bị huỷ"
-          action={<Button onClick={reset}>Tạo lượt mới</Button>}
-        />
-      )}
-
-      {record?.status === "IMPORTED" && (
-        <Alert
-          type="success"
-          showIcon
-          message="Menu đã được nhập"
-          description={
-            record.result
-              ? `Tạo mới ${record.result.created}, cập nhật ${record.result.updated}, bỏ qua ${record.result.skipped} món.`
-              : undefined
-          }
-          action={<Button onClick={reset}>{excel ? "Nhập file khác" : "Nhập thêm ảnh"}</Button>}
-        />
-      )}
-
-      {record?.status === "WAITING_REVIEW" && draft && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 18,
-          }}
-        >
-          {!excel && (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(200px, 300px) minmax(0, 1fr)",
-                gap: 16,
-                alignItems: "stretch",
-              }}
-            >
-              <Card
-                size="small"
-                title="Ảnh gốc"
-                style={{ height: "100%" }}
-                styles={{ body: { height: 190, overflowY: "auto" } }}
+      <Card variant={onImported ? "borderless" : "outlined"} style={{ borderRadius: 14, boxShadow: onImported ? "none" : undefined }} styles={{ body: { padding: onImported ? 0 : 20 } }}>
+        {excel && <div style={{ marginBottom: 18 }}>
+          {!onImported && <Typography.Title level={4} style={{ margin: 0 }}>
+            Nhập menu từ Excel
+          </Typography.Title>}
+          <Typography.Text type="secondary">
+            Trang tính đầu tiên cần có các cột Danh mục, Tên món và Giá. Có thể thêm cột Mô tả.
+             <a href="/menu-mau.xlsx" download>Tải file mẫu</a>
+          </Typography.Text>
+        </div>}
+  
+        {!record && (
+          <Upload.Dragger
+            multiple={!excel}
+            accept={excel ? ".xlsx" : "image/jpeg,image/png,image/webp"}
+            fileList={files}
+            listType={excel ? "text" : "picture-card"}
+            showUploadList={excel ? true : { showPreviewIcon: false }}
+            maxCount={excel ? 1 : 5}
+            beforeUpload={() => false}
+            onChange={({ fileList }) => setFiles(excel ? fileList.slice(-1) : fileList.slice(0, 5))}
+            onRemove={(file) => {
+              setFiles((current) =>
+                current.filter((item) => item.uid !== file.uid),
+              )
+              return true
+            }}
+          >
+            <p style={{ display: "flex", justifyContent: "center", margin: "0 0 12px" }}>
+              <UploadCloud size={42} />
+            </p>
+            <p>
+              <strong>{excel ? "Chọn hoặc kéo file Excel vào đây" : "Chọn hoặc kéo 1–5 ảnh menu vào đây"}</strong>
+            </p>
+            <p>{excel ? "XLSX · tối đa 2 MB và 500 món" : "JPG, PNG hoặc WebP; tối đa 10 MB mỗi ảnh"}</p>
+          </Upload.Dragger>
+        )}
+  
+        {!record && (
+          <Button
+            type="primary"
+            size="large"
+            block
+            loading={busy}
+            disabled={!files.length}
+            icon={<ScanLine size={17} />}
+            onClick={() => void start()}
+            style={{ marginTop: 16 }}
+          >
+            {excel ? "Xem bản nháp" : "Bắt đầu nhận dạng"}
+          </Button>
+        )}
+  
+        {record?.status === "PROCESSING" && (
+          <div style={{ textAlign: "center", padding: "46px 16px" }}>
+            <SparkleGlow />
+            <Typography.Title level={5}>Đang nhận dạng menu</Typography.Title>
+            <Typography.Paragraph type="secondary">
+              OCR và AI có thể cần đến một phút cho mỗi ảnh. Bạn có thể rời trang
+              và quay lại sau.
+            </Typography.Paragraph>
+            <Progress percent={65} status="active" showInfo={false} />
+          </div>
+        )}
+  
+        {record?.status === "FAILED" && (
+          <Alert
+            type="error"
+            showIcon
+            message="Không thể tạo bản nháp"
+            description={record.errorReason || "OCR hoặc AI không xử lý được ảnh"}
+            action={<Button onClick={reset}>Thử ảnh khác</Button>}
+          />
+        )}
+  
+        {record?.status === "CANCELLED" && (
+          <Alert
+            type="warning"
+            showIcon
+            message="Lượt nhập đã bị huỷ"
+            action={<Button onClick={reset}>Tạo lượt mới</Button>}
+          />
+        )}
+  
+        {record?.status === "IMPORTED" && (
+          <Alert
+            type="success"
+            showIcon
+            message="Menu đã được nhập"
+            description={
+              record.result
+                ? `Tạo mới ${record.result.created}, cập nhật ${record.result.updated}, bỏ qua ${record.result.skipped} món.`
+                : undefined
+            }
+            action={<Button onClick={reset}>{excel ? "Nhập file khác" : "Nhập thêm ảnh"}</Button>}
+          />
+        )}
+  
+        {record?.status === "WAITING_REVIEW" && draft && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 18,
+            }}
+          >
+            {!excel && (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "minmax(200px, 300px) minmax(0, 1fr)",
+                  gap: 16,
+                  alignItems: "stretch",
+                }}
               >
-                <Image.PreviewGroup>
-                  <div
+                <Card
+                  size="small"
+                  title="Ảnh gốc"
+                  style={{ height: "100%" }}
+                  styles={{ body: { height: 190, overflowY: "auto" } }}
+                >
+                  <Image.PreviewGroup>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
+                        gap: 8,
+                      }}
+                    >
+                      {record.imageUrls.map((url) => (
+                        <Image
+                          key={url}
+                          src={`${backendOrigin}${url}`}
+                          style={{
+                            width: "100%",
+                            aspectRatio: "3/4",
+                            objectFit: "cover",
+                          }}
+                          fallback="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+                        />
+                      ))}
+                    </div>
+                  </Image.PreviewGroup>
+                </Card>
+                <Card
+                  size="small"
+                  title="Văn bản OCR thô"
+                  style={{ height: "100%" }}
+                  styles={{ body: { height: 190, overflowY: "auto" } }}
+                >
+                  <pre
                     style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))",
-                      gap: 8,
+                      margin: 0,
+                      whiteSpace: "pre-wrap",
                     }}
                   >
-                    {record.imageUrls.map((url) => (
-                      <Image
-                        key={url}
-                        src={`${backendOrigin}${url}`}
-                        style={{
-                          width: "100%",
-                          aspectRatio: "3/4",
-                          objectFit: "cover",
-                        }}
-                        fallback="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-                      />
-                    ))}
-                  </div>
-                </Image.PreviewGroup>
-              </Card>
-              <Card
-                size="small"
-                title="Văn bản OCR thô"
-                style={{ height: "100%" }}
-                styles={{ body: { height: 190, overflowY: "auto" } }}
-              >
-                <pre
-                  style={{
-                    margin: 0,
-                    whiteSpace: "pre-wrap",
-                  }}
-                >
-                  {record.ocrText?.join("\n\n--- Ảnh tiếp theo ---\n\n")}
-                </pre>
-              </Card>
-            </div>
-          )}
-          <div style={{ minWidth: 0 }}>
-            <Space
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                marginBottom: 12,
-              }}
-            >
-              <div>
-                <strong>Bản nháp chờ duyệt</strong>
-                <div style={{ color: palette.textMuted, fontSize: 12 }}>
-                  Sửa tên, giá, cách xử lý trùng và chi nhánh trước khi nhập
-                </div>
+                    {record.ocrText?.join("\n\n--- Ảnh tiếp theo ---\n\n")}
+                  </pre>
+                </Card>
               </div>
-              <Space>
-                <Button
-                  danger
-                  icon={<X size={15} />}
-                  onClick={async () => {
-                    if (!chainId) return
-                    await advancedMenuApi.cancelMenuImport(chainId, record.id)
-                    reset()
-                  }}
-                >
-                  Huỷ lượt nhập
-                </Button>
-                <Button
-                  icon={<SavePen size={15} />}
-                  loading={busy}
-                  onClick={() => void saveDraft()}
-                >
-                  Lưu nháp
-                </Button>
-                <Button
-                  type="primary"
-                  icon={<Save size={15} />}
-                  loading={busy}
-                  onClick={commit}
-                >
-                  Nhập vào menu
-                </Button>
-              </Space>
-            </Space>
-            {draft.unresolved.length > 0 && (
-              <Alert
-                type="warning"
-                showIcon
-                message={`${draft.unresolved.length} dòng chưa hiểu được`}
-                description={draft.unresolved.join(" · ")}
-                style={{ marginBottom: 12 }}
-              />
             )}
-            {draft.categories.length === 0 ? (
-              <Empty description="AI chưa nhận dạng được món nào" />
-            ) : (
-              draft.categories.map((category, categoryIndex) => (
-                <Card
-                  key={`${category.name}-${categoryIndex}`}
-                  size="small"
+            <div style={{ minWidth: 0 }}>
+              <Space
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  marginBottom: 12,
+                }}
+              >
+                <div>
+                  <strong>Bản nháp chờ duyệt</strong>
+                  <div style={{ color: palette.textMuted, fontSize: 12 }}>
+                    Sửa tên, giá, cách xử lý trùng và chi nhánh trước khi nhập
+                  </div>
+                </div>
+                <Space>
+                  <Button
+                    danger
+                    icon={<X size={15} />}
+                    onClick={async () => {
+                      if (!chainId) return
+                      await advancedMenuApi.cancelMenuImport(chainId, record.id)
+                      reset()
+                    }}
+                  >
+                    Huỷ lượt nhập
+                  </Button>
+                  <Button
+                    icon={<SavePen size={15} />}
+                    loading={busy}
+                    onClick={() => void saveDraft()}
+                  >
+                    Lưu nháp
+                  </Button>
+                  <Button
+                    type="primary"
+                    icon={<Save size={15} />}
+                    loading={busy}
+                    onClick={commit}
+                  >
+                    Nhập vào menu
+                  </Button>
+                </Space>
+              </Space>
+              {draft.unresolved.length > 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={`${draft.unresolved.length} dòng chưa hiểu được`}
+                  description={draft.unresolved.join(" · ")}
                   style={{ marginBottom: 12 }}
-                  title={
-                    <Input
-                      value={category.name}
-                      maxLength={150}
-                      onChange={(event) =>
-                        setDraft(
-                          updateCategory(draft, categoryIndex, {
-                            name: event.target.value,
-                          }),
-                        )
-                      }
-                    />
-                  }
-                >
-                  <Table<MenuImportDraftItem>
-                    rowKey={(_, itemIndex) => String(itemIndex)}
-                    pagination={false}
+                />
+              )}
+              {draft.categories.length === 0 ? (
+                <Empty description="AI chưa nhận dạng được món nào" />
+              ) : (
+                draft.categories.map((category, categoryIndex) => (
+                  <Card
+                    key={`${category.name}-${categoryIndex}`}
                     size="small"
-                    scroll={{ x: 980 }}
-                    dataSource={category.items}
-                    columns={[
-                      {
-                        title: "Món",
-                        width: 180,
-                        render: (_, item, itemIndex) => (
-                          <div>
-                            <Input
-                              value={item.name}
-                              status={item.warning ? "warning" : undefined}
-                              onChange={(event) =>
+                    style={{ marginBottom: 12 }}
+                    title={
+                      <Input
+                        value={category.name}
+                        maxLength={150}
+                        onChange={(event) =>
+                          setDraft(
+                            updateCategory(draft, categoryIndex, {
+                              name: event.target.value,
+                            }),
+                          )
+                        }
+                      />
+                    }
+                  >
+                    <Table<MenuImportDraftItem>
+                      rowKey={(_, itemIndex) => String(itemIndex)}
+                      pagination={false}
+                      size="small"
+                      scroll={{ x: 980 }}
+                      dataSource={category.items}
+                      columns={[
+                        {
+                          title: "Món",
+                          width: 180,
+                          render: (_, item, itemIndex) => (
+                            <div>
+                              <Input
+                                value={item.name}
+                                status={item.warning ? "warning" : undefined}
+                                onChange={(event) =>
+                                  setDraft(
+                                    updateItem(draft, categoryIndex, itemIndex, {
+                                      name: event.target.value,
+                                    }),
+                                  )
+                                }
+                              />
+                              {item.warning && (
+                                <Typography.Text
+                                  type="warning"
+                                  style={{ fontSize: 11 }}
+                                >
+                                  {item.warning}
+                                </Typography.Text>
+                              )}
+                            </div>
+                          ),
+                        },
+                        {
+                          title: "Giá",
+                          width: 145,
+                          render: (_, item, itemIndex) => (
+                            <MoneyInput
+                              value={item.price}
+                              addonAfter="₫"
+                              onChange={(value) =>
                                 setDraft(
                                   updateItem(draft, categoryIndex, itemIndex, {
-                                    name: event.target.value,
+                                    price: value ?? 0,
                                   }),
                                 )
                               }
                             />
-                            {item.warning && (
-                              <Typography.Text
-                                type="warning"
-                                style={{ fontSize: 11 }}
-                              >
-                                {item.warning}
-                              </Typography.Text>
-                            )}
-                          </div>
-                        ),
-                      },
-                      {
-                        title: "Giá",
-                        width: 145,
-                        render: (_, item, itemIndex) => (
-                          <MoneyInput
-                            value={item.price}
-                            addonAfter="₫"
-                            onChange={(value) =>
-                              setDraft(
-                                updateItem(draft, categoryIndex, itemIndex, {
-                                  price: value ?? 0,
-                                }),
-                              )
-                            }
-                          />
-                        ),
-                      },
-                      {
-                        title: "Xử lý",
-                        width: 150,
-                        render: (_, item, itemIndex) => (
-                          <Select
-                            value={item.action}
-                            style={{ width: "100%" }}
-                            onChange={(action) =>
-                              setDraft(
-                                updateItem(draft, categoryIndex, itemIndex, {
-                                  action,
-                                }),
-                              )
-                            }
-                            options={[
-                              { value: "CREATE", label: "Tạo mới" },
-                              { value: "UPDATE_PRICE", label: "Cập nhật giá" },
-                              { value: "SKIP", label: "Bỏ qua" },
-                            ]}
-                          />
-                        ),
-                      },
-                      {
-                        title: "Chi nhánh",
-                        width: 220,
-                        render: (_, item, itemIndex) => (
-                          <Select
-                            mode="multiple"
-                            maxTagCount="responsive"
-                            value={item.branchIds}
-                            placeholder={item.action === "CREATE" ? "Mọi chi nhánh" : "Giữ chi nhánh hiện tại"}
-                            style={{ width: "100%" }}
-                            onChange={(branchIds) =>
-                              setDraft(
-                                updateItem(draft, categoryIndex, itemIndex, {
-                                  branchIds,
-                                }),
-                              )
-                            }
-                            options={branches.map((branch) => ({
-                              value: branch.id,
-                              label: branch.name,
-                            }))}
-                            popupRender={(menu) => (
-                              <>
-                                {branches.length > 1 && (
-                                  <Button
-                                    type="link"
-                                    size="small"
-                                    data-testid="import-branches-all"
-                                    onClick={() =>
-                                      setDraft(
-                                        updateItem(draft, categoryIndex, itemIndex, {
-                                          branchIds: branches.map((branch) => branch.id),
-                                        }),
-                                      )
-                                    }
-                                  >
-                                    Chọn tất cả chi nhánh
-                                  </Button>
-                                )}
-                                {menu}
-                              </>
-                            )}
-                          />
-                        ),
-                      },
-                      {
-                        title: "Tuỳ chọn món / Topping thêm",
-                        width: 200,
-                        render: (_, item, itemIndex) => (
-                          <Space direction="vertical" size={2}>
-                            <span>
-                              {item.optionGroups.some(entry => entry.groupId)
-                                ? item.optionGroups.filter(entry => entry.groupId)
-                                    .map((group) => `${group.name}: ${group.options.map((option) => `${option.name} +${money(option.priceDelta)}`).join(", ")}`)
-                                    .join(" · ")
-                                : "Chưa có tuỳ chọn món"}
-                            </span>
-                            <span>
-                              {item.extras.some(entry => entry.extraId)
-                                ? item.extras.filter(entry => entry.extraId)
-                                    .map(
-                                      (extra) =>
-                                        `${extra.name} +${money(extra.price)}`,
-                                    )
-                                    .join(", ")
-                                : "Chưa có topping thêm"}
-                            </span>
-                            <Button
-                              size="small"
-                              onClick={() =>
-                                setDetailEditor({ categoryIndex, itemIndex })
+                          ),
+                        },
+                        {
+                          title: "Xử lý",
+                          width: 150,
+                          render: (_, item, itemIndex) => (
+                            <Select
+                              value={item.action}
+                              style={{ width: "100%" }}
+                              onChange={(action) =>
+                                setDraft(
+                                  updateItem(draft, categoryIndex, itemIndex, {
+                                    action,
+                                  }),
+                                )
                               }
-                            >
-                              Sửa tuỳ chọn món / topping thêm
-                            </Button>
-                          </Space>
-                        ),
-                      },
-                      {
-                        title: "",
-                        width: 48,
-                        render: (_, __, itemIndex) => (
-                          <Button
-                            type="text"
-                            danger
-                            icon={<Trash2 size={14} />}
-                            onClick={() =>
-                              setDraft(
-                                removeItem(draft, categoryIndex, itemIndex),
-                              )
-                            }
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                </Card>
-              ))
-            )}
+                              options={[
+                                { value: "CREATE", label: "Tạo mới" },
+                                { value: "UPDATE_PRICE", label: "Cập nhật giá" },
+                                { value: "SKIP", label: "Bỏ qua" },
+                              ]}
+                            />
+                          ),
+                        },
+                        {
+                          title: "Chi nhánh",
+                          width: 220,
+                          render: (_, item, itemIndex) => (
+                            <Select
+                              mode="multiple"
+                              maxTagCount="responsive"
+                              value={item.branchIds}
+                              placeholder={item.action === "CREATE" ? "Mọi chi nhánh" : "Giữ chi nhánh hiện tại"}
+                              style={{ width: "100%" }}
+                              onChange={(branchIds) =>
+                                setDraft(
+                                  updateItem(draft, categoryIndex, itemIndex, {
+                                    branchIds,
+                                  }),
+                                )
+                              }
+                              options={branches.map((branch) => ({
+                                value: branch.id,
+                                label: branch.name,
+                              }))}
+                              popupRender={(menu) => (
+                                <>
+                                  {branches.length > 1 && (
+                                    <Button
+                                      type="link"
+                                      size="small"
+                                      data-testid="import-branches-all"
+                                      onClick={() =>
+                                        setDraft(
+                                          updateItem(draft, categoryIndex, itemIndex, {
+                                            branchIds: branches.map((branch) => branch.id),
+                                          }),
+                                        )
+                                      }
+                                    >
+                                      Chọn tất cả chi nhánh
+                                    </Button>
+                                  )}
+                                  {menu}
+                                </>
+                              )}
+                            />
+                          ),
+                        },
+                        {
+                          title: "Tuỳ chọn món / Topping thêm",
+                          width: 200,
+                          render: (_, item, itemIndex) => (
+                            <Space direction="vertical" size={2}>
+                              <span>
+                                {item.optionGroups.some(entry => entry.groupId)
+                                  ? item.optionGroups.filter(entry => entry.groupId)
+                                      .map((group) => `${group.name}: ${group.options.map((option) => `${option.name} +${money(option.priceDelta)}`).join(", ")}`)
+                                      .join(" · ")
+                                  : "Chưa có tuỳ chọn món"}
+                              </span>
+                              <span>
+                                {item.extras.some(entry => entry.extraId)
+                                  ? item.extras.filter(entry => entry.extraId)
+                                      .map(
+                                        (extra) =>
+                                          `${extra.name} +${money(extra.price)}`,
+                                      )
+                                      .join(", ")
+                                  : "Chưa có topping thêm"}
+                              </span>
+                              <Button
+                                size="small"
+                                onClick={() =>
+                                  setDetailEditor({ categoryIndex, itemIndex })
+                                }
+                              >
+                                Sửa tuỳ chọn món / topping thêm
+                              </Button>
+                            </Space>
+                          ),
+                        },
+                        {
+                          title: "",
+                          width: 48,
+                          render: (_, __, itemIndex) => (
+                            <Button
+                              type="text"
+                              danger
+                              icon={<Trash2 size={14} />}
+                              onClick={() =>
+                                setDraft(
+                                  removeItem(draft, categoryIndex, itemIndex),
+                                )
+                              }
+                            />
+                          ),
+                        },
+                      ]}
+                    />
+                  </Card>
+                ))
+              )}
+            </div>
           </div>
-        </div>
-      )}
-
-      <Modal
-        title={`Tuỳ chọn món và topping thêm${detailItem ? ` · ${detailItem.name}` : ""}`}
-        open={Boolean(detailItem)}
-        onCancel={() => setDetailEditor(null)}
-        onOk={() => setDetailEditor(null)}
-        okText="Xong"
-        cancelButtonProps={{ style: { display: "none" } }}
-        width={680}
-        destroyOnHidden
-      >
-        {detailItem && (
-          <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-            {libraryError && <Alert type="error" showIcon title="Không tải được thư viện. Đóng và mở lại để thử lại." />}
-            <section>
-              <strong>Tùy chọn món</strong>
-              <Select mode="multiple" aria-label="Chọn nhóm tùy chọn" placeholder="Chọn nhóm từ thư viện"
-                style={{ width: "100%" }} loading={!library && !libraryError} disabled={!library}
-                optionFilterProp="label" notFoundContent="Không tìm thấy nhóm tùy chọn"
-                value={detailItem.optionGroups.flatMap(g => g.groupId ? [g.groupId] : [])}
-                options={library?.groups.map(g => ({ value: g.id, label: g.name }))}
-                onSelect={chooseGroup} onDeselect={id => patchDetails({ optionGroups: detailItem.optionGroups.filter(g => g.groupId !== id) })} />
-              {detailItem.optionGroups.filter(g => g.groupId).map(g =>
-                <div key={g.groupId}>{g.name} · {g.options.map(o => o.priceDelta ? `${o.name} +${money(o.priceDelta)}` : o.name).join(" · ")}</div>
-              )}
-            </section>
-            <section>
-              <strong>Topping thêm</strong>
-              <Select mode="multiple" aria-label="Chọn topping" placeholder="Chọn topping từ thư viện"
-                style={{ width: "100%" }} loading={!library && !libraryError} disabled={!library}
-                optionFilterProp="label" notFoundContent="Không tìm thấy topping"
-                value={detailItem.extras.flatMap(e => e.extraId ? [e.extraId] : [])}
-                options={library?.extras.map(e => ({ value: e.id, label: `${e.name} · ${money(e.price)}` }))}
-                onSelect={chooseExtra} onDeselect={id => patchDetails({ extras: detailItem.extras.filter(e => e.extraId !== id) })} />
-              {detailItem.extras.filter(e => e.extraId).map(extra =>
-                <details key={extra.extraId}>
-                  <summary>{extra.name} · {money(extra.price)} · tối đa {extra.maxQuantity ?? 3} phần</summary>
-                  <Space wrap>
-                    <label>Giá cộng thêm <MoneyInput value={extra.price}
-                      onChange={price => patchDetails({ extras: detailItem.extras.map(e => e === extra ? { ...e, price: price ?? 0 } : e) })} /></label>
-                    <label>Số phần tối đa <InputNumber min={1} max={5} precision={0} value={extra.maxQuantity ?? 3}
-                      onChange={v => patchDetails({ extras: detailItem.extras.map(e => e === extra ? { ...e, maxQuantity: v ?? 1 } : e) })} /></label>
-                  </Space>
-                </details>
-              )}
-            </section>
-            {library && [...detailItem.optionGroups.filter(g => !g.groupId).map(g => ({ name: g.name, found: library.groups.some(v => sameName(v.name, g.name)) })),
-              ...detailItem.extras.filter(e => !e.extraId).map(e => ({ name: e.name, found: library.extras.some(v => sameName(v.name, e.name)) }))].map((entry, index) =>
-                <Typography.Text key={index} type="secondary">{entry.name} · {entry.found ? "OCR nhận diện, chưa chọn" : "Chưa có trong thư viện"}</Typography.Text>
-              )}
-          </Space>
         )}
-      </Modal>
-    </Card>
+  
+        <Modal
+          title={`Tuỳ chọn món và topping thêm${detailItem ? ` · ${detailItem.name}` : ""}`}
+          open={Boolean(detailItem)}
+          onCancel={() => setDetailEditor(null)}
+          onOk={() => setDetailEditor(null)}
+          okText="Xong"
+          cancelButtonProps={{ style: { display: "none" } }}
+          width={680}
+          destroyOnHidden
+        >
+          {detailItem && (
+            <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+              {libraryError && <Alert type="error" showIcon title="Không tải được thư viện. Đóng và mở lại để thử lại." />}
+              <section>
+                <strong>Tùy chọn món</strong>
+                <Select mode="multiple" aria-label="Chọn nhóm tùy chọn" placeholder="Chọn nhóm từ thư viện"
+                  style={{ width: "100%" }} loading={!library && !libraryError} disabled={!library}
+                  optionFilterProp="label" notFoundContent="Không tìm thấy nhóm tùy chọn"
+                  value={detailItem.optionGroups.flatMap(g => g.groupId ? [g.groupId] : [])}
+                  options={library?.groups.map(g => ({ value: g.id, label: g.name }))}
+                  onSelect={chooseGroup} onDeselect={id => patchDetails({ optionGroups: detailItem.optionGroups.filter(g => g.groupId !== id) })} />
+                {detailItem.optionGroups.filter(g => g.groupId).map(g =>
+                  <div key={g.groupId}>{g.name} · {g.options.map(o => o.priceDelta ? `${o.name} +${money(o.priceDelta)}` : o.name).join(" · ")}</div>
+                )}
+              </section>
+              <section>
+                <strong>Topping thêm</strong>
+                <Select mode="multiple" aria-label="Chọn topping" placeholder="Chọn topping từ thư viện"
+                  style={{ width: "100%" }} loading={!library && !libraryError} disabled={!library}
+                  optionFilterProp="label" notFoundContent="Không tìm thấy topping"
+                  value={detailItem.extras.flatMap(e => e.extraId ? [e.extraId] : [])}
+                  options={library?.extras.map(e => ({ value: e.id, label: `${e.name} · ${money(e.price)}` }))}
+                  onSelect={chooseExtra} onDeselect={id => patchDetails({ extras: detailItem.extras.filter(e => e.extraId !== id) })} />
+                {detailItem.extras.filter(e => e.extraId).map(extra =>
+                  <details key={extra.extraId}>
+                    <summary>{extra.name} · {money(extra.price)} · tối đa {extra.maxQuantity ?? 3} phần</summary>
+                    <Space wrap>
+                      <label>Giá cộng thêm <MoneyInput value={extra.price}
+                        onChange={price => patchDetails({ extras: detailItem.extras.map(e => e === extra ? { ...e, price: price ?? 0 } : e) })} /></label>
+                      <label>Số phần tối đa <InputNumber min={1} max={5} precision={0} value={extra.maxQuantity ?? 3}
+                        onChange={v => patchDetails({ extras: detailItem.extras.map(e => e === extra ? { ...e, maxQuantity: v ?? 1 } : e) })} /></label>
+                    </Space>
+                  </details>
+                )}
+              </section>
+              {library && [...detailItem.optionGroups.filter(g => !g.groupId).map(g => ({ name: g.name, found: library.groups.some(v => sameName(v.name, g.name)) })),
+                ...detailItem.extras.filter(e => !e.extraId).map(e => ({ name: e.name, found: library.extras.some(v => sameName(v.name, e.name)) }))].map((entry, index) =>
+                  <Typography.Text key={index} type="secondary">{entry.name} · {entry.found ? "OCR nhận diện, chưa chọn" : "Chưa có trong thư viện"}</Typography.Text>
+                )}
+            </Space>
+          )}
+        </Modal>
+      </Card>
+    </>
   )
 }
 

@@ -120,7 +120,7 @@ export default function Reports() {
     return (
       <div>
         <GreetingTitle />
-        <PageHeader title="Tổng quan" sub="Báo cáo doanh thu của chuỗi" />
+        <PageHeader large={false} title="Tổng quan" sub="Báo cáo doanh thu của chuỗi" />
         <NoBranchState description="Tạo chi nhánh đầu tiên để bắt đầu bán hàng và xem báo cáo doanh thu." />
       </div>
     )
@@ -187,6 +187,7 @@ export default function Reports() {
     <div>
       <GreetingTitle />
       <PageHeader
+        large={false}
         title="Tổng quan"
         sub={`${scopeLabel} · ${describeRangeFull(range)}`}
       />

@@ -35,12 +35,18 @@ export const numericCell: React.CSSProperties = { textAlign: "right", fontVarian
 /** Breadcrumb của trang hiện tại (vd ["Thực đơn", "Topping"]); RoleLayout cấp cho trang nằm trong một nhóm sidebar. */
 export const PageCrumbContext = createContext<string[] | null>(null);
 
+/** Tiêu đề trang to (28px, như dòng chào ở Tổng quan) cho mọi `PageHeader` bên trong; RoleLayout bật cho Brand Manager. */
+export const LargeTitlesContext = createContext(false);
+
 /**
  * Header thống nhất của trang con: breadcrumb nhỏ (nếu trang nằm trong nhóm), tiêu đề, mô tả ngắn,
  * nút hành động ở góc phải.
  */
-export function PageHeader({ title, sub, extra }: { title: string; sub?: ReactNode; extra?: ReactNode }) {
+export function PageHeader({ title, sub, extra, large }: { title: string; sub?: ReactNode; extra?: ReactNode; large?: boolean }) {
   const crumbs = useContext(PageCrumbContext);
+  // `large` ghi đè từng trang; không truyền thì theo vai trò (RoleLayout bật cho Brand Manager).
+  const largeByRole = useContext(LargeTitlesContext);
+  const isLarge = large ?? largeByRole;
   return (
     <div
       style={{
@@ -58,7 +64,8 @@ export function PageHeader({ title, sub, extra }: { title: string; sub?: ReactNo
             {crumbs.join(" / ")}
           </nav>
         )}
-        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, lineHeight: 1.3, color: palette.ink }}>{title}</h1>
+        {/* `large`: tiêu đề to như dòng chào ở Tổng quan (28px). */}
+        <h1 style={{ fontSize: isLarge ? 28 : 20, fontWeight: 700, margin: 0, lineHeight: isLarge ? 1.25 : 1.3, color: palette.ink }}>{title}</h1>
         {sub && <div style={{ fontSize: 13.5, color: palette.textMuted, marginTop: 4 }}>{sub}</div>}
       </div>
       {extra && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{extra}</div>}

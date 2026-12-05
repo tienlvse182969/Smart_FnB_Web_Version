@@ -1,8 +1,11 @@
 import { useLocation } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, App, Button, Card, Input, Modal, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Input, Modal, Space, Table, Tag, Typography } from "antd";
 import { KeyRound } from "lucide-react";
 import { EmptyState, PageHeader } from "../components/bits";
+import FillHeight from "../components/FillHeight";
+import StickyTop from "../components/StickyTop";
+import TableCard, { useListPaging } from "../components/ListPaging";
 import { ApiError } from "../api/http/errors";
 import { request } from "../api/http/client";
 import { modeOf } from "../api/flags";
@@ -113,25 +116,30 @@ export default function PasswordResetRequests() {
     );
   };
 
-  return <>
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, paging } = useListPaging(rows);
+
+  return <FillHeight>
+  <StickyTop onHeight={setStickyHeight}>
   <PageHeader
     title={pendingOnly ? "Yêu cầu đặt lại mật khẩu đang chờ" : "Yêu cầu đặt lại mật khẩu"}
     sub="Xác minh người yêu cầu qua điện thoại hoặc trực tiếp trước khi đặt lại. Link chỉ được gửi tới email của tài khoản."
     extra={<Button onClick={() => void load()} loading={loading}>Làm mới</Button>}
   />
-  <Card>
+  </StickyTop>
     {loadError && (
       <Alert
         data-testid="reset-load-error"
         type="error"
         showIcon
-        style={{ marginBottom: 12 }}
+        style={{ marginBottom: 16 }}
         message="Không tải được yêu cầu đặt lại mật khẩu"
         description={loadError}
         action={<Button size="small" onClick={() => void load()}>Thử lại</Button>}
       />
     )}
-    <Table rowKey="id" dataSource={rows} loading={loading && rows.length === 0} pagination={{ pageSize: 10, hideOnSinglePage: true }}
+    <TableCard paging={paging} unit="yêu cầu" testId="reset-requests" loading={loading}>
+    <Table rowKey="id" dataSource={pageItems} loading={loading && rows.length === 0} pagination={false} sticky={{ offsetHeader: stickyHeight }}
       locale={{ emptyText: loadError ? <span style={{ color: palette.textMuted }}>Không tải được danh sách</span> : <EmptyState icon={<KeyRound size={24} />} title="Chưa có yêu cầu đặt lại mật khẩu nào" description="Khi có người quên mật khẩu, yêu cầu sẽ hiện ở đây để bạn xử lý." /> }}
       columns={[
         { title: "Tài khoản", render: (_, item) => <><strong>{nameOf(item)}</strong><div>{item.user.email}</div>{(item.user.emailSendStatus === "FAILED" || item.user.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}</> },
@@ -141,6 +149,7 @@ export default function PasswordResetRequests() {
         { title: "Trạng thái", render: (_, item) => <Chip tone={STATUS_LABEL[item.status].tone}>{STATUS_LABEL[item.status].text}</Chip> },
         { title: "Xử lý", render: (_, item) => actions(item) },
       ]} />
+    </TableCard>
     <Modal title={`Xử lý yêu cầu của ${active?.user.email ?? ""}`} open={!!active} onCancel={() => setActive(null)} footer={null} destroyOnHidden>
       {decision === "approve" ? <>
         <Typography.Paragraph>Hãy xác minh danh tính trước khi tiếp tục. Đặt lại sẽ vô hiệu mật khẩu cũ và đăng xuất các phiên đang mở ngay lập tức.</Typography.Paragraph>
@@ -151,6 +160,5 @@ export default function PasswordResetRequests() {
         <Button danger disabled={!note.trim()} loading={busy} style={{ marginTop: 12 }} onClick={() => active && void resolve(active, "reject", note)}>Từ chối yêu cầu</Button>
       </>}
     </Modal>
-  </Card>
-  </>;
+  </FillHeight>;
 }

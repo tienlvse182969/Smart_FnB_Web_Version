@@ -1,4 +1,6 @@
-import { App, Card, Checkbox, Drawer, Modal, Input, InputNumber, Select, Switch, Table, Tag } from "antd";
+import { App, Card, Checkbox, Drawer, Modal, Input, InputNumber, Pagination, Select, Switch, Table, Tag } from "antd";
+import StickyTop from "../../components/StickyTop";
+import FillHeight from "../../components/FillHeight";
 import { ArrowDown, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { money } from "../../data";
@@ -15,18 +17,19 @@ import OptionPreview from "./OptionPreview";
 import ActionButton from "../../plan/ActionButton";
 import BranchChecklist from "../../components/BranchChecklist";
 import { useWriteGuard } from "../../plan/useReadOnly";
-import { SectionTitle, ToolbarRow } from "../../components/bits";
+import { SectionTitle } from "../../components/bits";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 
 type StatusFilter = "all" | "active" | "off";
+const MENU_PAGE_SIZES = [20, 50, 100] as const;
 
 /**
  * OW-02, OW-04: Owner quản menu toàn chuỗi qua `menuApi` (real). Một giá toàn chuỗi (BR-13); tắt cấp chuỗi thì mọi chi nhánh
  * không bán được (BR-12). Danh mục quản ở màn "Danh mục món".
  */
 /** `embedded`: nằm trong tab của trang "Món & danh mục" (header thuộc trang), chỉ giữ thanh công cụ. */
-export default function MenuTable({ embedded = false }: { embedded?: boolean } = {}) {
+export default function MenuTable({ embedded = false, header, tabs, leadingActions }: { embedded?: boolean; header?: ReactNode; tabs?: ReactNode; leadingActions?: ReactNode } = {}) {
   const { message, modal } = App.useApp();
   const chainId = useAppStore((s) => s.chainId);
   const branches = useAppStore((s) => s.branches);
@@ -41,6 +44,13 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
   const [editing, setEditing] = useState<MenuItem | "new" | null>(null);
   const [excelOpen, setExcelOpen] = useState(false);
   const [assigning, setAssigning] = useState<MenuItem | null>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(MENU_PAGE_SIZES[0]);
+  // Phân trang phía client (BE trả cả danh sách): đổi bộ lọc thì về trang 1; xoá bớt món thì kẹp lại trang cuối.
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(items.length / pageSize)));
+  const pageItems = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => setPage(1), [categoryId, search, status]);
 
   const loadCategories = useCallback(async () => {
     if (!chainId) return;
@@ -103,7 +113,8 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
   };
 
   const actions = (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, ...(embedded ? { marginLeft: "auto" } : {}) }} data-testid="menu-actions">
+      {leadingActions}
       <ActionButton onClick={() => setExcelOpen(true)} icon={<Upload size={15} />}>Nhập Excel</ActionButton>
       <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")}>
         Thêm món
@@ -112,12 +123,13 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
   );
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+    <FillHeight>
+      {/* Tiêu đề trang + tab + bộ lọc cố định ở đầu vùng cuộn; chỉ danh sách món bên dưới cuộn (như màn Đơn hàng). */}
+      <StickyTop testId="menu-sticky-header" onHeight={setStickyHeight}>
+      {header}
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: embedded ? "8px 20px 16px" : 16 } }}>
       {embedded ? (
-        <ToolbarRow
-          sub="Bật/tắt kinh doanh ở cấp chuỗi — chi nhánh không bật lại được món đã tắt."
-          extra={actions}
-        />
+        tabs
       ) : (
         <SectionTitle
           title="Quản lý menu"
@@ -126,7 +138,7 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
         />
       )}
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <Select
           allowClear
           placeholder="Tất cả danh mục"
@@ -146,15 +158,21 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
           ]}
         />
         <Input.Search allowClear placeholder="Tìm theo tên hoặc SKU" style={{ maxWidth: 300 }} onSearch={setSearch} />
+        {embedded && actions}
       </div>
+      </Card>
+      </StickyTop>
 
+      <Card style={{ borderRadius: 14, flex: 1, display: "flex", flexDirection: "column" }} styles={{ body: { padding: 0, flex: 1, display: "flex", flexDirection: "column" } }}>
+      <div style={{ flex: 1 }}>
       <Table<MenuItem>
-        dataSource={items}
+        dataSource={pageItems}
         rowKey="id"
         loading={loading}
         pagination={false}
         size="middle"
         scroll={{ x: 860 }}
+        sticky={{ offsetHeader: stickyHeight }}
         locale={{ emptyText: "Chưa có món nào khớp bộ lọc" }}
         columns={[
           {
@@ -206,6 +224,46 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
         ]}
       />
 
+      </div>
+      {/* Chân bảng dính đáy vùng cuộn: tổng số món (trái) và phân trang (phải) cùng một hàng, nền đặc để dòng cuộn qua không lộ. */}
+      <div
+        data-testid="menu-footer"
+        style={{
+          position: "sticky",
+          bottom: 0,
+          zIndex: 99,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "4px 16px",
+          padding: "8px 16px",
+          background: palette.surface,
+          borderTop: "1px solid var(--ant-color-border-secondary)",
+          borderRadius: "0 0 14px 14px",
+        }}
+      >
+        <span data-testid="menu-total" style={{ fontSize: 13, color: palette.textMuted }}>
+          {loading && items.length === 0 ? "Đang tải…" : `${items.length.toLocaleString("vi-VN")} món`}
+        </span>
+        <Pagination
+          size="small"
+          current={currentPage}
+          pageSize={pageSize}
+          total={items.length}
+          showSizeChanger
+          pageSizeOptions={MENU_PAGE_SIZES.map(String)}
+          showTotal={(total, range) => `${range[0]}–${range[1]} / ${total}`}
+          onChange={(next, size) => {
+            if (size !== pageSize) {
+              setPageSize(size);
+              setPage(1);
+            } else setPage(next);
+          }}
+        />
+      </div>
+      </Card>
+
       <Modal title="Nhập menu từ Excel" open={excelOpen} onCancel={() => setExcelOpen(false)}
         footer={null} width="min(1100px, 95vw)" styles={{ body: { maxHeight: "72vh", overflowY: "auto" } }}>
         <MenuImportForm key={chainId} excel onImported={() => {
@@ -233,7 +291,7 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
           await loadItems();
         }}
       />
-    </Card>
+    </FillHeight>
   );
 }
 

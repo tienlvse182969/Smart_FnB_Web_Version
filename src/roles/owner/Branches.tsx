@@ -266,6 +266,7 @@ function SectionHeader({
 }) {
   return (
     <PageHeader
+      large
       title="Chi nhánh"
       sub={quotaLabel ?? "Mỗi chi nhánh có menu, quầy và nhân viên riêng"}
       extra={

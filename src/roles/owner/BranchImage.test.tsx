@@ -56,6 +56,14 @@ describe("thẻ chi nhánh", () => {
   });
 });
 
+describe("tiêu đề trang Chi nhánh", () => {
+  it("to như dòng chào ở Tổng quan (28px)", () => {
+    mount();
+    const h1 = screen.getByRole("heading", { level: 1, name: "Chi nhánh" });
+    expect(h1.style.fontSize).toBe("28px");
+  });
+});
+
 describe("tiêu đề thẻ chi nhánh", () => {
   it("tên trần được thêm chữ Chi nhánh, tên đã có sẵn không bị lặp", () => {
     act(() => useAppStore.setState({ branches: [{ ...noImage, id: "b3", name: "Q10" }, withImage] as never }));

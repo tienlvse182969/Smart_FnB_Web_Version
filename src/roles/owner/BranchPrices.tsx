@@ -8,6 +8,9 @@ import { branchPricesApi, combosApi, describeApiError, menuApi, showApiError } f
 import { MAX_CELLS_PER_REQUEST, WARNING_TEXT, cellKey, chunkUpdates, priceWarning, validateBranchPrice } from "../../api/modules/branchPrices/rules";
 import MoneyInput from "../../components/MoneyInput";
 import { PageHeader } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import NoBranchState from "./NoBranchState";
 import { money } from "../../data";
 import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
@@ -90,7 +93,7 @@ export default function BranchPrices() {
 
   const cells = useMemo(() => new Map((matrix?.cells ?? []).map((c) => [cellKey(c.type, c.productId, c.branchId), c])), [matrix]);
 
-  const rows: Row[] = useMemo(() => {
+  const sortedProducts: ProductRow[] = useMemo(() => {
     const products = new Map<string, ProductRow>();
     for (const c of matrix?.cells ?? []) {
       const k = `${c.type}:${c.productId}`;
@@ -99,17 +102,21 @@ export default function BranchPrices() {
     const needle = search.trim().toLowerCase();
     const list = [...products.values()].filter((p) => !needle || p.name.toLowerCase().includes(needle));
     list.sort((a, b) => a.category.localeCompare(b.category) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-    const out: Row[] = [];
-    let current = "";
-    for (const p of list) {
-      if (p.category !== current) {
-        current = p.category;
-        out.push({ kind: "group", rowKey: `group:${current}`, name: current });
-      }
-      out.push(p);
-    }
-    return out;
+    return list;
   }, [matrix, categoryOf, search]);
+
+  // Phân trang theo sản phẩm (không tính dòng nhóm); dòng nhóm danh mục được chèn lại cho từng trang.
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems: pageProducts, paging } = useListPaging(sortedProducts, search);
+  const rows: Row[] = [];
+  let currentCategory = "";
+  for (const p of pageProducts) {
+    if (p.category !== currentCategory) {
+      currentCategory = p.category;
+      rows.push({ kind: "group", rowKey: `group:${currentCategory}`, name: currentCategory });
+    }
+    rows.push(p);
+  }
 
   const dirty = drafts.size > 0;
   useUnsavedGuard(dirty);
@@ -324,15 +331,12 @@ export default function BranchPrices() {
   ];
 
   return (
-    <div data-testid="branch-prices">
+    <FillHeight testId="branch-prices">
+      <StickyTop onHeight={setStickyHeight}>
       <PageHeader title="Giá theo chi nhánh" sub="Giá chuỗi là mặc định. Đặt giá riêng cho từng chi nhánh; đổi giá chuỗi không ghi đè giá chi nhánh đã đặt." />
-      {readOnly && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={writeGuard.reason ?? "Doanh nghiệp đang ở chế độ chỉ đọc"} />}
-      {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} message="Không tải được bảng giá" description={error} action={<ActionButton onClick={() => void load()}>Thử lại</ActionButton>} />}
-      {matrix && branches.length === 0 ? (
-        <NoBranchState description="Giá theo chi nhánh cần ít nhất một chi nhánh. Tạo chi nhánh đầu tiên rồi quay lại đặt giá riêng." />
-      ) : (
-      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12, alignItems: "center" }}>
+        {!(matrix && branches.length === 0) && (
+          <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <Input.Search allowClear placeholder="Tìm món hoặc combo" style={{ maxWidth: 260 }} onChange={(e) => setSearch(e.target.value)} />
           <Select
             mode="multiple"
@@ -355,7 +359,7 @@ export default function BranchPrices() {
           </ActionButton>
         </div>
         {dirty && (
-          <div data-testid="price-savebar" style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 12, padding: "8px 12px", borderRadius: 10, background: palette.warning.bg }}>
+          <div data-testid="price-savebar" style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 12, padding: "8px 12px", borderRadius: 10, background: palette.warning.bg }}>
             <b>{drafts.size} ô chưa lưu</b>
             {failed.size > 0 && <span style={{ color: palette.error.text }}>{failed.size} ô lỗi</span>}
             <span style={{ flex: 1 }} />
@@ -367,12 +371,31 @@ export default function BranchPrices() {
             </ActionButton>
           </div>
         )}
+          </Card>
+        )}
+      </StickyTop>
+      {readOnly && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={writeGuard.reason ?? "Doanh nghiệp đang ở chế độ chỉ đọc"} />}
+      {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} message="Không tải được bảng giá" description={error} action={<ActionButton onClick={() => void load()}>Thử lại</ActionButton>} />}
+      {matrix && branches.length === 0 ? (
+        <NoBranchState description="Giá theo chi nhánh cần ít nhất một chi nhánh. Tạo chi nhánh đầu tiên rồi quay lại đặt giá riêng." />
+      ) : (
+        <TableCard
+          paging={paging}
+          unit="sản phẩm"
+          testId="prices"
+          loading={loading}
+          hint={{
+            id: "branch-prices",
+            content: 'Chỉ món và combo có giá riêng theo chi nhánh. Giá cộng thêm của tuỳ chọn, giá topping theo món và phụ thu biến thể là một giá toàn chuỗi. Chi nhánh bị tô nhãn (đóng cửa, tạm ngưng) vẫn có thể đặt giá. Ô "—" là sản phẩm chưa gán cho chi nhánh.',
+          }}
+        >
         <Table<Row>
           rowKey="rowKey"
           loading={loading}
           dataSource={rows}
           columns={columns}
           pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
           size="small"
           scroll={{ x: 350 + branches.length * 190 }}
           rowSelection={{
@@ -384,13 +407,9 @@ export default function BranchPrices() {
           }}
           locale={{ emptyText: error ? "—" : "Chưa có món hoặc combo nào được gán cho chi nhánh" }}
         />
-        <div style={{ fontSize: 12, color: palette.textSubtle, marginTop: 10 }}>
-          Chỉ món và combo có giá riêng theo chi nhánh. Giá cộng thêm của tuỳ chọn, giá topping theo món và phụ thu biến thể là một giá toàn chuỗi. Chi nhánh bị tô nhãn
-          (đóng cửa, tạm ngưng) vẫn có thể đặt giá. Ô "—" là sản phẩm chưa gán cho chi nhánh.
-        </div>
-      </Card>
+        </TableCard>
       )}
-    </div>
+    </FillHeight>
   );
 }
 

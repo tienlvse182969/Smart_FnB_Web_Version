@@ -119,6 +119,8 @@ describe("Brand Manager: danh sách Đơn hàng (GAP-310)", () => {
     expect(within(header).getByTestId("order-filters")).toBeTruthy();
     expect(within(header).queryByTestId("order-table")).toBeNull();
     expect(header.contains(screen.getByTestId("order-table"))).toBe(false);
+    // Tiêu đề cột của bảng cũng dính ngay dưới khối cố định (antd sticky header).
+    expect(screen.getByTestId("order-table").querySelector(".ant-table-sticky-holder")).toBeTruthy();
     // Chân bảng cũng cố định ở đáy vùng cuộn.
     const footer = screen.getByTestId("order-footer");
     expect(footer.style.position).toBe("sticky");
@@ -193,6 +195,8 @@ describe("Brand Manager: chi tiết đơn (GAP-310)", () => {
     expect(get).toHaveBeenCalledWith("c1", "o1");
     expect(branchGet).not.toHaveBeenCalled();
     expect(screen.getByTestId("order-detail-branch").textContent).toBe("CN Một");
+    // Trang chi tiết của Brand Manager cũng dùng tiêu đề to (28px).
+    expect(screen.getByTestId("section-title-large").style.fontSize).toBe("28px");
     // Nút Quay lại nằm bên trái tiêu đề "Đơn số …" (đứng trước trong DOM, cùng một hàng).
     const back = screen.getByTestId("order-detail-back");
     const title = screen.getByText(/^Đơn số /);
