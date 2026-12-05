@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, App, Drawer, Input, InputNumber, Radio, Segmented, Select, Switch, Tag } from "antd";
+import { Alert, App, Input, InputNumber, Radio, Segmented, Select, Switch, Tag } from "antd";
+import FormModal from "../../components/FormModal";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import type { Combo, ComboComponent, ComboOptionRule, MenuCategory, MenuItem } from "../../types";
 import { combosApi, optionsApi, showApiError } from "../../api";
@@ -210,13 +211,18 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
     }));
 
   return (
-    <Drawer
+    <FormModal
       title={isNew ? "Thêm combo" : `Sửa combo · ${existing?.name ?? ""}`}
       open={!!target}
       onClose={requestClose}
       maskClosable={false}
-      styles={{ wrapper: { width: 620 }, body: { padding: 24 } }}
-      data-testid="combo-editor"
+      width={620}
+      testId="combo-editor"
+      footer={
+        <ActionButton type="primary" loading={saving} disabled={problems.length > 0} onClick={() => void save()} data-testid="combo-save">
+        {isNew ? "Thêm combo" : "Lưu combo"}
+      </ActionButton>
+      }
     >
       <Field label="Tên combo">
         <Input value={name} maxLength={MAX_COMBO_NAME} onChange={(e) => setName(e.target.value)} placeholder="VD: Combo Sáng" data-testid="combo-name" />
@@ -407,10 +413,8 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
       {problems.length > 0 && (
         <Alert type="info" showIcon style={{ marginBottom: 12 }} data-testid="combo-problems" message="Cần hoàn thiện trước khi lưu" description={<ul style={{ margin: 0, paddingLeft: 18 }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>} />
       )}
-      <ActionButton type="primary" block loading={saving} disabled={problems.length > 0} onClick={() => void save()} data-testid="combo-save">
-        {isNew ? "Thêm combo" : "Lưu combo"}
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 

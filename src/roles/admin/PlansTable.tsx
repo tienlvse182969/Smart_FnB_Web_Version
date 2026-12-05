@@ -1,4 +1,5 @@
-import { App, Card, Drawer, Input, InputNumber, Switch, Table } from "antd";
+import { App, Card, Input, InputNumber, Switch, Table } from "antd";
+import FormModal from "../../components/FormModal";
 import MoneyInput from "../../components/MoneyInput";
 import { Check, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -224,11 +225,16 @@ function PlanDrawer({
   };
 
   return (
-    <Drawer
+    <FormModal
       title={isNew ? "Thêm gói dịch vụ" : `Sửa gói · ${existing?.name ?? ""}`}
       open={!!plan}
       onClose={onClose}
-      styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}
+      width={420}
+      footer={
+        <ActionButton type="primary" loading={saving} disabled={!valid} onClick={submit}>
+        Lưu gói
+      </ActionButton>
+      }
     >
       <Field label="Tên gói">
         <Input value={name} onChange={(e) => onName(e.target.value)} />
@@ -297,10 +303,7 @@ function PlanDrawer({
         <div style={{ fontSize: 11.5, color: palette.textSubtle }}>Cấp suy từ mã gói (BE chưa lưu cấp). Hai cờ tính năng ở trên là cờ BE lưu trên gói.</div>
       </div>
 
-      <ActionButton type="primary" block loading={saving} disabled={!valid} onClick={submit}>
-        Lưu gói
-      </ActionButton>
-    </Drawer>
+    </FormModal>
   );
 }
 

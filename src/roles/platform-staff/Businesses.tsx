@@ -1,4 +1,5 @@
-import { App, Button, Card, Drawer, Input, Select, Table, Typography } from "antd";
+import { App, Button, Card, Input, Select, Table, Typography } from "antd";
+import FormModal from "../../components/FormModal";
 import { palette } from "../../theme";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { platformStaffApi } from "../../api/platformStaff";
@@ -103,7 +104,8 @@ export default function PlatformBusinesses() {
       { title: "Tài khoản", align: "right", render: (_, row) => `${row.usage.accountCount}/${row.usage.accountLimit ?? row.subscription?.plan.maxAccounts ?? "—"}` },
       { title: "Đơn trong tháng", align: "right", render: (_, row) => row.usage.monthlyOrderCount },
     ]} />
-    <Drawer title={selected?.name ?? "Doanh nghiệp"} open={!!selected} onClose={() => { setSelected(undefined); setBilling(undefined); }} styles={{ wrapper: { width: 480 }, body: { padding: 24 } }}>
+    <FormModal title={selected?.name ?? "Doanh nghiệp"} open={!!selected} onClose={() => { setSelected(undefined); setBilling(undefined); }} width={480}
+    >
       {selected && <>
         <div style={{ marginBottom: 14 }}>{selected.subscription ? <SubscriptionChip state={selected.subscription.state} /> : "Chưa có thuê bao"}</div>
         <Field label="Mã doanh nghiệp">{selected.code}</Field>
@@ -147,6 +149,6 @@ export default function PlatformBusinesses() {
           <div style={{ marginTop: 6 }}><Button size="small" loading={busy} disabled={note.trim().length < 3 || !["PENDING", "NEEDS_REVIEW"].includes(checkout.status)} onClick={() => void support("recheck", checkout.id)}>Kiểm tra lại với PayOS</Button></div>
         </div>) : <Typography.Text type="secondary">Chưa có thanh toán nền tảng.</Typography.Text>}
       </>}
-    </Drawer>
+    </FormModal>
   </Card>;
 }

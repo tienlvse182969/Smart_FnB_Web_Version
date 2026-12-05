@@ -1,4 +1,5 @@
-import { App, Button, Card, Drawer, Input, Select, Table, Tag } from "antd";
+import { App, Button, Card, Input, Select, Table, Tag } from "antd";
+import FormModal from "../../components/FormModal";
 import { KeyRound, Lock, Pencil, Plus, Unlock, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STAFF_ROLE_LABEL, type AccountQuota, type AccountStatus, type StaffEmployee, type StaffInput, type StaffRole } from "../../types";
@@ -424,7 +425,26 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
   const canSave = validateStaffInput(input).length === 0 && !saving;
 
   return (
-    <Drawer title="Thêm nhân viên" open={open} onClose={onClose} styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}>
+    <FormModal title="Thêm nhân viên" open={open} onClose={onClose} width={420}
+      footer={
+        <ActionButton
+        type="primary"
+        loading={saving}
+        disabled={!canSave}
+        data-testid="staff-save"
+        onClick={async () => {
+          setSaving(true);
+          try {
+            await onSubmit({ ...input, firstName: input.firstName.trim(), lastName: input.lastName.trim(), email: email.trim() });
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        Tạo tài khoản
+      </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 18 }}>
         Store Manager tạo tài khoản Cashier và Barista cho chi nhánh mình. Vai trò quyết lúc tạo. Không đặt mật khẩu: nhân viên nhận email đặt mật khẩu.
       </div>
@@ -456,24 +476,8 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
           ))}
         </ul>
       )}
-      <ActionButton
-        type="primary"
-        block
-        loading={saving}
-        disabled={!canSave}
-        data-testid="staff-save"
-        onClick={async () => {
-          setSaving(true);
-          try {
-            await onSubmit({ ...input, firstName: input.firstName.trim(), lastName: input.lastName.trim(), email: email.trim() });
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        Tạo tài khoản
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 
@@ -494,7 +498,28 @@ function EditDrawer({ staff, onClose, onSubmit }: { staff: StaffEmployee | null;
   // BE `fb7cae9` (#63): `PATCH` nhận `phone: null` nên xoá trắng ô số điện thoại là xoá số đã có (cả real lẫn mock).
   const clearsPhone = !!staff && !!staff.phone && !phone.trim();
   return (
-    <Drawer title={staff ? `Sửa · ${staffName(staff)}` : ""} open={!!staff} onClose={onClose} styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}>
+    <FormModal title={staff ? `Sửa · ${staffName(staff)}` : ""} open={!!staff} onClose={onClose} width={420}
+      footer={
+        staff ? (
+          <ActionButton
+            type="primary"
+            loading={saving}
+            disabled={errors.length > 0}
+            data-testid="staff-edit-save"
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await onSubmit({ ...parts, phone: phone.trim() || null });
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            Lưu
+          </ActionButton>
+        ) : null
+      }
+    >
       {staff && (
         <>
           <Field label="Họ và tên">
@@ -521,25 +546,8 @@ function EditDrawer({ staff, onClose, onSubmit }: { staff: StaffEmployee | null;
               ))}
             </ul>
           )}
-          <ActionButton
-            type="primary"
-            block
-            loading={saving}
-            disabled={errors.length > 0}
-            data-testid="staff-edit-save"
-            onClick={async () => {
-              setSaving(true);
-              try {
-                await onSubmit({ ...parts, phone: phone.trim() || null });
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            Lưu
-          </ActionButton>
         </>
       )}
-    </Drawer>
+    </FormModal>
   );
 }

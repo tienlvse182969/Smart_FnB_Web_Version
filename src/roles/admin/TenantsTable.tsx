@@ -1,4 +1,5 @@
-import { App, Card, Drawer, Input, InputNumber, Modal, Progress, Select, Table } from "antd";
+import { App, Card, Input, InputNumber, Modal, Progress, Select, Table } from "antd";
+import FormModal from "../../components/FormModal";
 import { Ban, CalendarClock, KeyRound, Layers, Play, Receipt, Repeat, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Business, Paginated, ServicePlan } from "../../types";
@@ -101,14 +102,14 @@ export default function TenantsTable() {
         ]}
       />
 
-      <Drawer
+      <FormModal
         title={selected?.name ?? ""}
         open={!!selected}
         onClose={() => setOpenId(null)}
-        styles={{ wrapper: { width: 460 }, body: { padding: 24 } }}
-      >
+        width={460}
+    >
         {selected && <Detail business={selected} onDialog={setDialog} />}
-      </Drawer>
+      </FormModal>
 
       {selected?.subscription && (
         <>

@@ -1,4 +1,5 @@
-import { Alert, App, Button, Drawer, Empty, Input, Space, Spin, Switch, Tabs } from "antd";
+import { Alert, App, Button, Empty, Input, Space, Spin, Switch, Tabs } from "antd";
+import FormModal from "../../components/FormModal";
 import { useCallback, useEffect, useState } from "react";
 import { branchApi, describeApiError, showApiError } from "../../api";
 import type { ApiBranchDetail, ApiOperatingHour, ApiSpecialHour } from "../../types";
@@ -133,7 +134,8 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
   };
 
   return (
-    <Drawer title={detail ? `Quản lý · ${detail.name}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden size={720}>
+    <FormModal title={detail ? `Quản lý · ${detail.name}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden width={720}
+    >
       {loading && <div style={{ padding: 40, textAlign: "center" }}><Spin /><div style={{ marginTop: 8, color: palette.textMuted }}>Đang tải chi tiết chi nhánh…</div></div>}
       {error && <Alert type="error" showIcon message="Không tải được chi nhánh" description={error} action={<Button onClick={() => void load()}>Thử lại</Button>} />}
       {!loading && !error && detail && <Tabs items={([
@@ -165,6 +167,6 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
         </div> },
         { key: "archive", label: "Lưu trữ", children: <Alert type="warning" showIcon message="Lưu trữ chi nhánh" description="Thao tác này ngừng hoạt động chi nhánh và giải phóng hạn mức của gói." action={<ActionButton danger data-testid="branch-archive" onClick={archive}>Lưu trữ chi nhánh</ActionButton>} /> },
       ]).filter((tab) => SHOWN_TABS.includes(tab.key))} />}
-    </Drawer>
+    </FormModal>
   );
 }

@@ -213,7 +213,7 @@ describe("trình soạn combo", () => {
       </AntApp>,
     );
     fireEvent.change(screen.getByTestId("combo-name"), { target: { value: "Dở dang" } });
-    fireEvent.click(document.querySelector(".ant-drawer-close") as HTMLElement);
+    fireEvent.click(document.querySelector(".ant-modal-close") as HTMLElement);
     await waitFor(() => expect(document.body.textContent).toMatch(/Còn thay đổi chưa lưu/));
     fireEvent.click(screen.getByRole("button", { name: "Ở lại" }));
     expect(onClose).not.toHaveBeenCalled();

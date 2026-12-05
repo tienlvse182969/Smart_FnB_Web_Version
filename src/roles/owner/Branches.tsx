@@ -1,4 +1,5 @@
-import { Alert, App, Button, Card, Checkbox, Drawer, Dropdown, Input, Select, Spin, type MenuProps } from "antd";
+import { Alert, App, Button, Card, Checkbox, Dropdown, Input, Select, Spin, type MenuProps } from "antd";
+import FormModal from "../../components/FormModal";
 import { MapPin, MoreHorizontal, Plus, Store, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -335,11 +336,36 @@ function BranchDrawer({
   const savedImageUrl = absoluteLogoUrl(apiBranch?.imageUrl) ?? null;
 
   return (
-    <Drawer
+    <FormModal
       title={isNew ? "Thêm chi nhánh" : `Sửa chi nhánh · ${existing?.name}`}
       open={!!branch}
       onClose={onClose}
-      styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}
+      width={420}
+      footer={
+        <ActionButton
+        type="primary"
+        loading={saving}
+       
+        disabled={!nameBody || !addressLine1.trim() || !city}
+        onClick={() =>
+          onSave({
+            name: labelled ? `${BRANCH_LABEL} ${nameBody}` : nameBody,
+            addressLine1: addressLine1.trim(),
+            ward: ward.trim(),
+            city,
+            phone: phone.trim(),
+            openTime,
+            closeTime,
+            status: isNew ? undefined : status,
+            imageFile,
+            ...(!isNew && removeImage && !imageFile ? { removeImage: true } : {}),
+            ...(isNew ? { assignWholeMenu } : {}),
+          })
+        }
+      >
+        {isNew ? "Tạo chi nhánh" : "Lưu thay đổi"}
+      </ActionButton>
+      }
     >
       <Field label="Tên chi nhánh">
         <Input
@@ -434,31 +460,8 @@ function BranchDrawer({
           />
         </Field>
       )}
-      <ActionButton
-        type="primary"
-        block
-        loading={saving}
-        style={{ marginTop: 8 }}
-        disabled={!nameBody || !addressLine1.trim() || !city}
-        onClick={() =>
-          onSave({
-            name: labelled ? `${BRANCH_LABEL} ${nameBody}` : nameBody,
-            addressLine1: addressLine1.trim(),
-            ward: ward.trim(),
-            city,
-            phone: phone.trim(),
-            openTime,
-            closeTime,
-            status: isNew ? undefined : status,
-            imageFile,
-            ...(!isNew && removeImage && !imageFile ? { removeImage: true } : {}),
-            ...(isNew ? { assignWholeMenu } : {}),
-          })
-        }
-      >
-        {isNew ? "Tạo chi nhánh" : "Lưu thay đổi"}
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 

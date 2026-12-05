@@ -1,5 +1,6 @@
 import WorkQueue from "../platform-staff/WorkQueue";
-import { Alert, App, Card, Drawer, Input, Modal, Select, Table } from "antd";
+import { Alert, App, Card, Input, Modal, Select, Table } from "antd";
+import FormModal from "../../components/FormModal";
 
 import { CheckCircle2, X } from "lucide-react";
 
@@ -257,11 +258,24 @@ export default function SignupRequests() {
         ]}
       />}
 
-      <Drawer
+      <FormModal
         title={detail?.businessName ?? "Chi tiết hồ sơ"}
         open={!!openId}
         onClose={() => setOpenId(null)}
-        styles={{ wrapper: { width: 460 }, body: { padding: 24 } }}
+        width={460}
+        cancelText="Đóng"
+        footer={
+          detail?.status === "PENDING" ? (
+            <>
+              <ActionButton danger icon={<X size={15} />} onClick={() => setRejecting(true)}>
+                Từ chối
+              </ActionButton>
+              <ActionButton type="primary" icon={<CheckCircle2 size={15} />} onClick={() => setApproving(true)}>
+                Duyệt
+              </ActionButton>
+            </>
+          ) : null
+        }
       >
         {detail && (
           <>
@@ -324,29 +338,9 @@ export default function SignupRequests() {
             </div>}
             {detail.supportActions.length > 0 && <div style={{ marginTop: 20 }}><strong>Lịch sử hỗ trợ</strong>{detail.supportActions.map((entry) => <div key={entry.id} style={{ padding: "8px 0", borderBottom: `1px solid ${palette.line}`, fontSize: 12 }}>{formatDateTime(entry.createdAt)} · {entry.actor.email}<br />{entry.note}</div>)}</div>}
 
-            {detail.status === "PENDING" && (
-              <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
-                <ActionButton
-                  type="primary"
-                  block
-                  icon={<CheckCircle2 size={15} />}
-                  onClick={() => setApproving(true)}
-                >
-                  Duyệt
-                </ActionButton>
-                <ActionButton
-                  block
-                  danger
-                  icon={<X size={15} />}
-                  onClick={() => setRejecting(true)}
-                >
-                  Từ chối
-                </ActionButton>
-              </div>
-            )}
           </>
         )}
-      </Drawer>
+      </FormModal>
 
       {detail && (
         <ApproveModal

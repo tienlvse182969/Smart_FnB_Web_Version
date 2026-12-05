@@ -1,4 +1,5 @@
-import { App, Card, Drawer, Input, Select, Table, Tabs, Tag } from "antd";
+import { App, Card, Input, Select, Table, Tabs, Tag } from "antd";
+import FormModal from "../../components/FormModal";
 import { KeyRound, Lock, Plus, Unlock, UserCog, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AccountStatus, StaffInvitationInput, ManagerAccount, ManagerPage, StaffAccount } from "../../types";
@@ -398,8 +399,10 @@ function AddAccountDrawer({ open, branches, onClose, onSave }: {
     finally { inFlight.current = false; setSaving(false); }
   };
   return (
-    <Drawer title="Mời Store Manager qua email" open={open} onClose={() => { if (!saving) onClose(); }} maskClosable={!saving} closable={!saving} styles={{ wrapper: { width: 420, maxWidth: "100vw" }, body: { padding: 24 } }}>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <FormModal title="Mời Store Manager qua email" open={open} onClose={() => { if (!saving) onClose(); }} maskClosable={!saving} closable={!saving} width={420}
+      footer={<ActionButton htmlType="submit" form="owner-invite-form" type="primary" loading={saving} disabled={!valid || saving} data-testid="owner-invite-submit">Gửi lời mời</ActionButton>}
+    >
+      <form id="owner-invite-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <Field label="Họ tên"><Input aria-label="Họ tên" data-testid="owner-invite-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Email nhận lời mời">
           <Input aria-label="Email nhận lời mời" type="email" data-testid="owner-invite-email" value={email} maxLength={255} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched(true)} status={touched && !emailValid ? "error" : undefined} aria-describedby="owner-invite-email-help" autoComplete="email" />
@@ -407,9 +410,8 @@ function AddAccountDrawer({ open, branches, onClose, onSave }: {
         </Field>
         <Field label="Chi nhánh được gán"><Select aria-label="Chi nhánh được gán" value={branchId} onChange={setBranchId} style={{ width: "100%" }} options={branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
         <p style={{ color: palette.textMuted }}>Tài khoản chưa đăng nhập được cho tới khi nhân viên đặt mật khẩu. Lời mời đang chờ vẫn tính vào hạn mức gói.</p>
-        <ActionButton htmlType="submit" type="primary" block loading={saving} disabled={!valid || saving} data-testid="owner-invite-submit">Gửi lời mời</ActionButton>
       </form>
-    </Drawer>
+    </FormModal>
   );
 }
 
@@ -424,7 +426,16 @@ function LegacyEmailDrawer({ target, onClose, onSave }: { target: { id: string; 
   const [saving, setSaving] = useState(false);
   const reset = () => { setEmail(""); setReason(""); };
   return (
-    <Drawer title={`Chuyển sang đăng nhập email: ${target?.name ?? ""}`} open={!!target} onClose={() => { reset(); onClose(); }} styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}>
+    <FormModal title={`Chuyển sang đăng nhập email: ${target?.name ?? ""}`} open={!!target} onClose={() => { reset(); onClose(); }} width={420}
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={() => {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { message.error("Nhập email hợp lệ"); return; }
+        if (reason.trim().length < 3) { message.error("Nhập lý do ít nhất 3 ký tự"); return; }
+        setSaving(true);
+        void onSave(email, reason.trim()).then((ok) => { if (ok) reset(); }).finally(() => setSaving(false));
+      }}>Gửi link đặt mật khẩu</ActionButton>
+      }
+    >
       <p style={{ color: palette.textMuted, marginTop: 0 }}>Tài khoản <b>{target?.login}</b> được tạo trước khi có đăng nhập bằng email nên không nhận được link đặt mật khẩu. Nhập email thật của Store Manager: mật khẩu cũ và mọi phiên bị thu hồi, hệ thống gửi link đặt mật khẩu dùng một lần (24 giờ) tới email này.</p>
       <Field label="Email của Store Manager">
         <Input data-testid="legacy-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
@@ -432,13 +443,8 @@ function LegacyEmailDrawer({ target, onClose, onSave }: { target: { id: string; 
       <Field label="Lý do (bắt buộc)">
         <Input.TextArea data-testid="legacy-reason" rows={2} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
       </Field>
-      <ActionButton type="primary" block loading={saving} onClick={() => {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { message.error("Nhập email hợp lệ"); return; }
-        if (reason.trim().length < 3) { message.error("Nhập lý do ít nhất 3 ký tự"); return; }
-        setSaving(true);
-        void onSave(email, reason.trim()).then((ok) => { if (ok) reset(); }).finally(() => setSaving(false));
-      }}>Gửi link đặt mật khẩu</ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 

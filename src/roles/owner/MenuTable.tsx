@@ -1,4 +1,5 @@
-import { App, Card, Checkbox, Drawer, Modal, Input, InputNumber, Pagination, Select, Switch, Table, Tag } from "antd";
+import { App, Card, Checkbox, Modal, Input, InputNumber, Pagination, Select, Switch, Table, Tag } from "antd";
+import FormModal from "../../components/FormModal";
 import StickyTop from "../../components/StickyTop";
 import FillHeight from "../../components/FillHeight";
 import { ArrowDown, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
@@ -344,15 +345,19 @@ function AssignDrawer({
   };
 
   return (
-    <Drawer title={item ? `Gán chi nhánh · ${item.name}` : ""} open={!!item} onClose={onClose} styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}>
+    <FormModal title={item ? `Gán chi nhánh · ${item.name}` : ""} open={!!item} onClose={onClose} width={420}
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={save}>
+        Lưu chi nhánh bán món
+      </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 14 }}>
         Chọn các chi nhánh bán món này. Chi nhánh bỏ chọn sẽ ngừng bán; chi nhánh mới chọn do Store Manager bật "còn bán" mỗi ngày.
       </div>
       <BranchChecklist branches={branches} value={selected} onChange={setSelected} testId="item-branches" />
-      <ActionButton type="primary" block style={{ marginTop: 20 }} loading={saving} onClick={save}>
-        Lưu chi nhánh bán món
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 
@@ -567,11 +572,16 @@ function ItemDrawer({
   };
 
   return (
-    <Drawer
+    <FormModal
       title={isNew ? "Thêm món" : `Sửa món · ${existing?.name ?? ""}`}
       open={!!item}
       onClose={requestClose}
-      styles={{ wrapper: { width: 440 }, body: { padding: 24 } }}
+      width={440}
+      footer={
+        <ActionButton type="primary" loading={saving} disabled={!valid} onClick={save} data-testid="item-save">
+        {isNew ? "Thêm món" : "Lưu món"}
+      </ActionButton>
+      }
     >
       <Field label="Danh mục">
         <Select
@@ -635,10 +645,8 @@ function ItemDrawer({
       <Field label="Xem trước tại POS">
         <OptionPreview itemName={name.trim()} itemPrice={price ?? 0} groups={groupIds.flatMap((id) => allGroups.find((g) => g.id === id) ?? [])} />
       </Field>
-      <ActionButton type="primary" block style={{ marginTop: 8 }} loading={saving} disabled={!valid} onClick={save} data-testid="item-save">
-        {isNew ? "Thêm món" : "Lưu món"}
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 

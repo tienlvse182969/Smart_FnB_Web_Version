@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, App, Card, Checkbox, Drawer, Select, Table } from "antd";
+import { Alert, App, Card, Checkbox, Select, Table } from "antd";
+import FormModal from "../../components/FormModal";
 import { ImageOff, Layers, Pencil, Plus, Store, Trash2 } from "lucide-react";
 import type { Combo, MenuCategory, MenuItem } from "../../types";
 import { combosApi, describeApiError, menuApi, showApiError } from "../../api";
@@ -280,7 +281,13 @@ function BranchesDrawer({
   };
 
   return (
-    <Drawer title={combo ? `Gán chi nhánh · ${combo.name}` : ""} open={!!combo} onClose={requestClose} styles={{ wrapper: { width: 460 }, body: { padding: 24 } }} data-testid="combo-branches-drawer">
+    <FormModal title={combo ? `Gán chi nhánh · ${combo.name}` : ""} open={!!combo} onClose={requestClose} width={460} testId="combo-branches-drawer"
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={() => void save()} data-testid="combo-branches-save">
+        Lưu chi nhánh bán combo
+      </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 14 }}>
         Chọn các chi nhánh bán combo này. Chi nhánh bỏ chọn ngừng bán; giá riêng đã đặt cho chi nhánh được giữ.
       </div>
@@ -299,10 +306,8 @@ function BranchesDrawer({
           ) : null;
         }}
       />
-      <ActionButton type="primary" block style={{ marginTop: 20 }} loading={saving} onClick={() => void save()} data-testid="combo-branches-save">
-        Lưu chi nhánh bán combo
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 
