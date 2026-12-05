@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { App as AntApp } from "antd";
 import { mockControl } from "../../api/mock/control";
 import { setScenario } from "../../api/mock/scenario";
@@ -45,21 +45,16 @@ const mount = (status: PlanInfo["status"]) => {
     </AntApp>,
   );
 };
-const tab = async (name: string) => {
-  const el = await screen.findByRole("tab", { name });
-  fireEvent.click(el);
-};
 
 describe("BranchOperations (Owner) — chế độ chỉ đọc (quyết định 97)", () => {
-  it("gói hoạt động: nút Lưu giờ, Lưu ngày đặc biệt, Lưu trữ mở", async () => {
+  it("gói hoạt động: nút Lưu giờ mở; chỉ còn tab Giờ hoạt động (Ngày đặc biệt, Lưu trữ tạm ẩn)", async () => {
     mount("active");
     await waitFor(() => expect(screen.getByTestId("hour-save-1")).toBeTruthy());
     expect((screen.getByTestId("hour-save-1") as HTMLButtonElement).disabled).toBe(false);
-    await tab("Ngày đặc biệt");
-    expect((screen.getByTestId("special-save") as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.queryByRole("tab", { name: "Khu vực" })).toBeNull();
-    await tab("Lưu trữ");
-    expect((screen.getByTestId("branch-archive") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("tab", { name: "Giờ hoạt động" })).toBeTruthy();
+    for (const hidden of ["Ngày đặc biệt", "Lưu trữ", "Khu vực"]) expect(screen.queryByRole("tab", { name: hidden })).toBeNull();
+    expect(screen.queryByTestId("special-save")).toBeNull();
+    expect(screen.queryByTestId("branch-archive")).toBeNull();
   });
 
   it("gói EXPIRED: mọi nút ghi khoá kèm tooltip chỉ đọc; không có thông báo lỗi", async () => {
@@ -68,10 +63,6 @@ describe("BranchOperations (Owner) — chế độ chỉ đọc (quyết định
     const save = screen.getByTestId("hour-save-1") as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect(save.closest('[data-testid="action-guard"]')).toBeTruthy();
-    await tab("Ngày đặc biệt");
-    expect((screen.getByTestId("special-save") as HTMLButtonElement).disabled).toBe(true);
-    await tab("Lưu trữ");
-    expect((screen.getByTestId("branch-archive") as HTMLButtonElement).disabled).toBe(true);
     expect(document.querySelectorAll(".ant-message-notice")).toHaveLength(0);
   });
 

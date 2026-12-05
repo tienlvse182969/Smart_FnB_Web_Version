@@ -13,6 +13,9 @@ const weekRows = (saved: ApiOperatingHour[]) => DAYS.map((_, dayOfWeek) => saved
 
 type Props = { branchId: string | null; onClose: () => void; onArchived: () => Promise<void> };
 
+/** Tab đang hiện. "special" (ngày đặc biệt) và "archive" (lưu trữ) tạm ẩn vì chưa dùng; thêm key vào đây để hiện lại. */
+const SHOWN_TABS = ["hours"];
+
 export default function BranchOperations({ branchId, onClose, onArchived }: Props) {
   const { message, modal } = App.useApp();
   const [detail, setDetail] = useState<ApiBranchDetail | null>(null);
@@ -133,7 +136,7 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
     <Drawer title={detail ? `Quản lý · ${detail.name}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden size={720}>
       {loading && <div style={{ padding: 40, textAlign: "center" }}><Spin /><div style={{ marginTop: 8, color: palette.textMuted }}>Đang tải chi tiết chi nhánh…</div></div>}
       {error && <Alert type="error" showIcon message="Không tải được chi nhánh" description={error} action={<Button onClick={() => void load()}>Thử lại</Button>} />}
-      {!loading && !error && detail && <Tabs items={[
+      {!loading && !error && detail && <Tabs items={([
         { key: "hours", label: "Giờ hoạt động", children: <div>
           <p style={{ color: palette.textMuted }}>Đặt lịch riêng cho từng ngày. Ngày đóng cửa sẽ không cần giờ mở và đóng.</p>
           {hours.map((hour) => <div key={hour.dayOfWeek} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "10px 0", borderBottom: "1px solid var(--ant-color-border)" }}>
@@ -161,7 +164,7 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
           </div>)}
         </div> },
         { key: "archive", label: "Lưu trữ", children: <Alert type="warning" showIcon message="Lưu trữ chi nhánh" description="Thao tác này ngừng hoạt động chi nhánh và giải phóng hạn mức của gói." action={<ActionButton danger data-testid="branch-archive" onClick={archive}>Lưu trữ chi nhánh</ActionButton>} /> },
-      ]} />}
+      ]).filter((tab) => SHOWN_TABS.includes(tab.key))} />}
     </Drawer>
   );
 }
