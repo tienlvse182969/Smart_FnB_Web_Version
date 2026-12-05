@@ -152,6 +152,7 @@ export const ownerRoutes: RouteDef[] = [
   { path: "branches", label: "Chi nhánh", icon: <Store size={18} />, code: "OW-01", element: <Branches /> },
   { path: "orders", label: "Đơn hàng", icon: <ClipboardList size={18} />, code: "GAP-310", element: <OrderSearch scope="chain" /> },
   { path: "orders/:orderId", label: "Chi tiết đơn", icon: <Receipt size={18} />, code: "GAP-310", nav: false, element: <OrderDetail scope="chain" /> },
+  { path: "menu/import", label: "Nhập từ ảnh", group: "menu", tag: "AI", icon: <ScanLine size={18} />, code: "OW-12", element: <MenuImport /> },
   { path: "menu", label: "Món & danh mục", group: "menu", icon: <UtensilsCrossed size={18} />, code: "OW-02 · OW-04", element: <MenuHub /> },
   {
     // Route cũ (Danh mục món) giữ nguyên, chuyển sang tab Danh mục của trang gộp.
@@ -166,7 +167,6 @@ export const ownerRoutes: RouteDef[] = [
   { path: "menu/extras", label: "Topping", group: "menu", icon: <CirclePlus size={18} />, code: "OW-15", element: <ExtrasLibrary /> },
   { path: "menu/combos", label: "Combo", group: "menu", icon: <Layers size={18} />, code: "OW-14 · OW-04", element: <CombosPage /> },
   { path: "menu/prices", label: "Giá theo chi nhánh", group: "menu", icon: <Tags size={18} />, code: "OW-16", element: <BranchPrices /> },
-  { path: "menu/import", label: "Nhập từ ảnh", group: "menu", tag: "AI", icon: <ScanLine size={18} />, code: "OW-12", element: <MenuImport /> },
   { path: "accounts", label: "Tài khoản quản lý", group: "staff", icon: <UserCog size={18} />, code: "OW-05", element: <ManagerAccounts /> },
   { path: "password-reset-requests", label: "Yêu cầu đặt lại mật khẩu", group: "staff", icon: <KeyRound size={18} />, code: "OW-05", element: <PasswordResetRequests /> },
   { path: "branding", label: "Nhận diện", group: "brand", icon: <Palette size={18} />, code: "OW-07", element: <Branding /> },

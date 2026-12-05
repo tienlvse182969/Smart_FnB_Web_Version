@@ -1,5 +1,5 @@
 import { App, Checkbox, Input, InputNumber, Modal, Select, Switch, Table, Tag } from "antd";
-import { ArrowDown, ArrowUp, Pencil, Plus, Sliders, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Pencil, Plus, Sliders, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BranchOptionState, OptionGroup, OptionItem } from "../../types";
 import { optionsApi, showApiError } from "../../api";
@@ -157,6 +157,19 @@ export default function OptionGroups() {
           expandable={{
             expandedRowKeys: expanded,
             onExpandedRowsChange: (keys) => setExpanded(keys.map(String)),
+            // mũi tên xuống = mở xem chi tiết nhóm, mũi tên lên = thu lại (thay cho ô dấu +/− mặc định)
+            expandIcon: ({ expanded: open, onExpand, record }) => (
+              <button
+                type="button"
+                data-testid={`group-expand-${record.code}`}
+                aria-label={`${open ? "Thu gọn" : "Xem chi tiết"} nhóm ${record.name}`}
+                aria-expanded={open}
+                onClick={(e) => onExpand(record, e)}
+                style={{ all: "unset", cursor: "pointer", display: "inline-grid", placeItems: "center", width: 24, height: 24, borderRadius: 6, color: palette.textMuted }}
+              >
+                {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+            ),
             expandedRowRender: (g) => (
               <GroupDetail
                 group={g}
