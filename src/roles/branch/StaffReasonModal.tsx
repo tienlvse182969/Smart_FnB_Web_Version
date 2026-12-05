@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Input, Modal } from "antd";
 import { STAFF_REASON_MAX, validateStaffReason } from "../../api/modules/account/staffRules";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 
 interface Props {
   open: boolean;
@@ -75,7 +76,7 @@ export default function StaffReasonModal({ open, busy, kind, staffName, email, r
       ]}
     >
       <div data-testid="confirm-staff" style={{ fontSize: 13.5, lineHeight: 1.7, marginBottom: 12 }}>
-        <b>{staffName}</b> · {roleLabel} · chi nhánh <b>{branchName}</b> ({email})
+        <b>{staffName}</b> · {roleLabel} · <b>{branchTitle(branchName)}</b> ({email})
         <br />
         {kind === "lock" && "Các phiên đang đăng nhập bị thu hồi. Tài khoản vẫn tính vào hạn mức gói."}
         {kind === "unlock" && "Mở lại tài khoản đã kích hoạt. Lời mời đang chờ không thể được kích hoạt bằng thao tác này."}

@@ -2,9 +2,11 @@ import { App, Card, Checkbox, Grid, Modal, Input, InputNumber, Pagination, Selec
 import FormModal from "../../components/FormModal";
 import StickyTop from "../../components/StickyTop";
 import FillHeight from "../../components/FillHeight";
+import BusinessSwitchLabel from "../../components/BusinessSwitchLabel";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { money } from "../../data";
+import { branchTitle } from "../../lib/branchTitle";
 import type { MenuCategory, MenuExtra, MenuItem, MenuItemInput, MenuItemPatch, OptionGroup } from "../../types";
 import { describeApiError, extrasApi, menuApi, optionsApi, showApiError } from "../../api";
 import { ApiError } from "../../api/http/errors";
@@ -193,7 +195,7 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
           { title: "Danh mục", dataIndex: "categoryName" },
           { title: "Giá", dataIndex: "price", align: "right", render: (v: number) => money(v) },
           {
-            title: "Có mặt tại",
+            title: "Chi nhánh áp dụng",
             render: (_, r) => (
               <span data-testid="presence">
                 {r.enabledBranchCount}/{branches.length} chi nhánh
@@ -201,10 +203,13 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
             ),
           },
           {
-            title: "Bật",
+            title: "Kinh doanh",
             dataIndex: "isActive",
-            align: "center",
-            render: (a: boolean, r) => <Switch checked={a} size="small" disabled={writeGuard.disabled} onChange={(c) => toggleChain(r, c)} />,
+            render: (a: boolean, r) => (
+              <BusinessSwitchLabel checked={a}>
+                <Switch checked={a} size="small" disabled={writeGuard.disabled} onChange={(c) => toggleChain(r, c)} />
+              </BusinessSwitchLabel>
+            ),
           },
           {
             title: "",
@@ -212,7 +217,7 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
             render: (_, r) => (
               <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                 <ActionButton size="small" icon={<Store size={14} />} onClick={() => setAssigning(r)}>
-                  Gán chi nhánh
+                  Áp dụng chi nhánh
                 </ActionButton>
                 <ActionButton size="small" icon={<Pencil size={14} />} onClick={() => setEditing(r)}>
                   Sửa
@@ -346,7 +351,7 @@ function AssignDrawer({
   };
 
   return (
-    <FormModal title={item ? `Gán chi nhánh · ${item.name}` : ""} open={!!item} onClose={onClose} width={420}
+    <FormModal title={item ? `Áp dụng chi nhánh · ${item.name}` : ""} open={!!item} onClose={onClose} width={420}
       footer={
         <ActionButton type="primary" loading={saving} onClick={save}>
         Lưu chi nhánh bán món
@@ -748,7 +753,7 @@ function ItemDrawer({
                   imageUrl: imagePreview || imageUrl.trim() || null,
                   prepMinutes: prep,
                   noBatch,
-                  branches: isNew ? { chosen: branches.filter((b) => branchIds.includes(b.id)).map((b) => b.name), total: branches.length } : null,
+                  branches: isNew ? { chosen: branches.filter((b) => branchIds.includes(b.id)).map((b) => branchTitle(b.name)), total: branches.length } : null,
                   enabledBranchCount: existing?.enabledBranchCount ?? null,
                   groups,
                   extras: extras.links,

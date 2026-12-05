@@ -7,6 +7,7 @@ import type { PriceCell, PriceMatrix, PriceProductType, PriceUpdate } from "../.
 import { branchPricesApi, combosApi, describeApiError, menuApi, showApiError } from "../../api";
 import { MAX_CELLS_PER_REQUEST, WARNING_TEXT, cellKey, chunkUpdates, priceWarning, validateBranchPrice } from "../../api/modules/branchPrices/rules";
 import MoneyInput from "../../components/MoneyInput";
+import ProductThumb from "../../components/ProductThumb";
 import { PageHeader } from "../../components/bits";
 import FillHeight from "../../components/FillHeight";
 import StickyTop from "../../components/StickyTop";
@@ -14,6 +15,7 @@ import TableCard, { useListPaging } from "../../components/ListPaging";
 import NoBranchState from "./NoBranchState";
 import { money } from "../../data";
 import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
+import { branchTitle } from "../../lib/branchTitle";
 import ActionButton from "../../plan/ActionButton";
 import { useWriteGuard } from "../../plan/useReadOnly";
 import { useAppStore } from "../../store";
@@ -36,6 +38,8 @@ interface GroupRow {
 type Row = ProductRow | GroupRow;
 
 const STATUS_LABEL: Record<string, string> = { closed: "Đóng cửa", suspended: "Tạm ngưng" };
+/** Tên nhóm riêng của mọi combo trong bảng giá (không xếp combo vào danh mục món). */
+const COMBO_GROUP = "Combo";
 
 /**
  * OW-16 (mục 29, BR-84, BR-85): bảng giá theo chi nhánh — hàng là món và combo (nhóm theo danh mục), cột là chi nhánh. Ô chưa đặt giá riêng hiện mờ
@@ -51,6 +55,7 @@ export default function BranchPrices() {
 
   const [matrix, setMatrix] = useState<PriceMatrix | null>(null);
   const [categoryOf, setCategoryOf] = useState<Map<string, string>>(new Map());
+  const [imageOf, setImageOf] = useState<Map<string, string | null>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -69,16 +74,23 @@ export default function BranchPrices() {
       const data = await branchPricesApi.getMatrix(chainId);
       setMatrix(data);
       setError(null);
-      // Danh mục chỉ để nhóm hàng: lỗi tải thì vẫn hiện bảng, không nhóm.
+      // Danh mục (để nhóm hàng) và ảnh món/combo: lỗi tải thì vẫn hiện bảng, không nhóm, không ảnh.
       try {
         const [items, combos, cats] = await Promise.all([menuApi.listItems(chainId), combosApi.listCombos(chainId), menuApi.listCategories(chainId)]);
         const names = new Map(cats.map((c) => [c.id, c.name]));
         const map = new Map<string, string>();
-        for (const i of items) map.set(`ITEM:${i.id}`, i.categoryName || names.get(i.categoryId) || "Khác");
-        for (const c of combos) map.set(`COMBO:${c.id}`, names.get(c.categoryId) ?? "Combo");
+        const images = new Map<string, string | null>();
+        for (const i of items) {
+          map.set(`ITEM:${i.id}`, i.categoryName || names.get(i.categoryId) || "Khác");
+          images.set(`ITEM:${i.id}`, i.imageUrl);
+        }
+        // combo không nhóm theo danh mục món mà gom vào một nhóm riêng "Combo" (luôn đứng cuối bảng)
+        for (const c of combos) images.set(`COMBO:${c.id}`, c.imageUrl);
         setCategoryOf(map);
+        setImageOf(images);
       } catch {
         setCategoryOf(new Map());
+        setImageOf(new Map());
       }
     } catch (err) {
       setError(describeApiError(err));
@@ -97,11 +109,13 @@ export default function BranchPrices() {
     const products = new Map<string, ProductRow>();
     for (const c of matrix?.cells ?? []) {
       const k = `${c.type}:${c.productId}`;
-      if (!products.has(k)) products.set(k, { kind: "product", rowKey: k, type: c.type, productId: c.productId, name: c.name, category: categoryOf.get(k) ?? (c.type === "COMBO" ? "Combo" : "Khác"), chainPrice: c.chainPrice });
+      if (!products.has(k)) products.set(k, { kind: "product", rowKey: k, type: c.type, productId: c.productId, name: c.name, category: c.type === "COMBO" ? COMBO_GROUP : (categoryOf.get(k) ?? "Khác"), chainPrice: c.chainPrice });
     }
     const needle = search.trim().toLowerCase();
     const list = [...products.values()].filter((p) => !needle || p.name.toLowerCase().includes(needle));
-    list.sort((a, b) => a.category.localeCompare(b.category) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+    // món theo danh mục trước, nhóm "Combo" xuống cuối
+    const comboLast = (p: ProductRow) => (p.type === "COMBO" ? 1 : 0);
+    list.sort((a, b) => comboLast(a) - comboLast(b) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
     return list;
   }, [matrix, categoryOf, search]);
 
@@ -292,15 +306,18 @@ export default function BranchPrices() {
       title: "Món / combo",
       key: "name",
       fixed: "left",
-      width: 240,
+      width: 280,
       onCell: (row) => (row.kind === "group" ? { colSpan: total } : {}),
       render: (_, row) =>
         row.kind === "group" ? (
           <b style={{ color: palette.textMuted }}>{row.name}</b>
         ) : (
-          <div>
-            <div style={{ fontWeight: 600 }}>{row.name}</div>
-            <div style={{ fontSize: 11.5, color: palette.textSubtle }}>{row.type === "COMBO" ? "Combo" : "Món"}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <ProductThumb url={imageOf.get(row.rowKey)} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{row.name}</div>
+              <div style={{ fontSize: 11.5, color: palette.textSubtle }}>{row.type === "COMBO" ? "Combo" : "Món"}</div>
+            </div>
           </div>
         ),
     },
@@ -315,7 +332,7 @@ export default function BranchPrices() {
     ...branches.map((b) => ({
       title: (
         <div>
-          {b.name}
+          {branchTitle(b.name)}
           {statusOf(b.id) && (
             <Tag style={{ marginLeft: 6 }} color="default">
               {statusOf(b.id)}
@@ -345,7 +362,7 @@ export default function BranchPrices() {
             style={{ minWidth: 220 }}
             value={bulkBranches}
             onChange={setBulkBranches}
-            options={branches.map((b) => ({ value: b.id, label: b.name }))}
+            options={branches.map((b) => ({ value: b.id, label: branchTitle(b.name) }))}
             disabled={readOnly}
           />
           <span style={{ width: 150 }}>

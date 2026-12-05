@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Checkbox } from "antd";
 import { palette } from "../theme";
+import { branchTitle } from "../lib/branchTitle";
 
 export interface ChecklistBranch {
   id: string;
@@ -52,7 +53,7 @@ export default function BranchChecklist({
         return (
           <div key={b.id}>
             <Checkbox data-testid={`${testId}-${b.id}`} checked={checked} onChange={(e) => toggle(b.id, e.target.checked)}>
-              {b.name}
+              {branchTitle(b.name)}
               {b.address && <div style={{ fontSize: 12, color: palette.textSubtle }}>{b.address}</div>}
             </Checkbox>
             {extra?.(b, checked)}

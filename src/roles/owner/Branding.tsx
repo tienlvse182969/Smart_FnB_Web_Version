@@ -352,22 +352,6 @@ export default function Branding() {
             </button>
           </Card>
 
-          {/* Bill in */}
-          <Card size="small" style={{ borderRadius: 12 }} styles={{ body: { padding: 14 } }}>
-            <div style={{ fontSize: 12, color: palette.textMuted, marginBottom: 8 }}>Đầu bill in</div>
-            <div style={{ border: "1px dashed var(--ant-color-border)", borderRadius: 8, padding: 12, background: palette.surface }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: `2px solid ${surfaceColor}`, paddingBottom: 8, marginBottom: 8 }}>
-                <LogoDot logoUrl={shownLogo} small />
-                <span style={{ fontSize: 12.5, fontWeight: 700 }}>{displayName || "Tên chuỗi"}</span>
-              </div>
-              <div style={{ fontSize: 11.5, color: palette.textMuted, lineHeight: 1.8 }}>
-                Bill HD-000123
-                <br />
-                Chi nhánh mẫu · 12:30
-              </div>
-            </div>
-          </Card>
-
           {/* Phiếu số — chỉ logo và thanh tiêu đề đổi màu, trạng thái giữ màu ngữ nghĩa */}
           <Card size="small" style={{ borderRadius: 12, overflow: "hidden" }} styles={{ body: { padding: 0 } }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", background: surfaceColor }}>
@@ -392,13 +376,12 @@ export default function Branding() {
   );
 }
 
-function LogoDot({ logoUrl, small }: { logoUrl?: string; small?: boolean }) {
-  const size = small ? 22 : 28;
+function LogoDot({ logoUrl }: { logoUrl?: string }) {
   return (
     <div
       style={{
-        width: size,
-        height: size,
+        width: 28,
+        height: 28,
         borderRadius: 7,
         background: palette.surface,
         display: "grid",

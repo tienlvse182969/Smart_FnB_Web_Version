@@ -7,6 +7,7 @@ import type { ApiBranchDetail } from "../../types";
 import { SectionTitle } from "../../components/bits";
 import { inkAlpha, palette } from "../../theme";
 import { absoluteLogoUrl } from "../../api/modules/branding/mapper";
+import { branchTitle } from "../../lib/branchTitle";
 
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE: "Đang hoạt động",
@@ -18,9 +19,6 @@ const DAY_LABEL = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "
 
 /** Tuần bắt đầu từ thứ 2: dayOfWeek 1 (thứ 2) đứng đầu, 0 (chủ nhật) xuống cuối. */
 const mondayFirst = (dayOfWeek: number) => (dayOfWeek + 6) % 7;
-
-/** Luôn có chữ "Chi nhánh" ở đầu tên, không lặp nếu tên đã có sẵn (giống thẻ chi nhánh bên Brand Manager). */
-const branchTitle = (name: string) => (/^chi nhánh(\s+|$)/i.test(name.trim()) ? name.trim() : `Chi nhánh ${name.trim()}`);
 
 const PHOTO_HEIGHT = 320;
 

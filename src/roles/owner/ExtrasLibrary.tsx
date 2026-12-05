@@ -8,6 +8,7 @@ import ImageUploadField from "../../components/ImageUploadField";
 import MoneyInput from "../../components/MoneyInput";
 import { EmptyState, PageHeader } from "../../components/bits";
 import FillHeight from "../../components/FillHeight";
+import BusinessSwitchLabel from "../../components/BusinessSwitchLabel";
 import StickyTop from "../../components/StickyTop";
 import TableCard, { useListPaging } from "../../components/ListPaging";
 import { money } from "../../data";
@@ -147,8 +148,8 @@ export default function ExtrasLibrary() {
             {
               title: "Kinh doanh",
               dataIndex: "isActive",
-              align: "center",
               render: (active: boolean, row) => (
+                <BusinessSwitchLabel checked={active}>
                 <ActionSwitch
                   size="small"
                   checked={active}
@@ -157,6 +158,7 @@ export default function ExtrasLibrary() {
                   aria-label={`Kinh doanh topping ${row.name}`}
                   onChange={(checked) => (checked ? void turnOn(row) : confirmTurnOff(row))}
                 />
+                </BusinessSwitchLabel>
               ),
             },
             {

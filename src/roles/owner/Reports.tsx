@@ -25,6 +25,7 @@ import { usePlan } from "../../plan/usePlan"
 import ReportChart, { seriesColor } from "../../components/ReportChart"
 import { branchPricesApi } from "../../api"
 import { palette } from "../../theme"
+import { branchTitle } from "../../lib/branchTitle";
 import { bucketLabel } from "../branch/reportFilters"
 import { formatDateTime } from "../../lib/reportFormat"
 import type { ReportCancellations } from "../../types"
@@ -143,7 +144,7 @@ export default function Reports() {
       detail: compareSeries
         ? label + " · " + trend.data!.series.map((s) => {
             const point = s.points[i]
-            return s.branch.name + ": " + (metric === "orders" ? formatCount(point?.orderCount ?? 0) + " đơn" : formatVnd(parseAmount(point?.netRevenue ?? point?.revenue)))
+            return branchTitle(s.branch.name) + ": " + (metric === "orders" ? formatCount(point?.orderCount ?? 0) + " đơn" : formatVnd(parseAmount(point?.netRevenue ?? point?.revenue)))
           }).join(" · ")
         : label +
           " · " +
@@ -157,7 +158,7 @@ export default function Reports() {
   const series = compareSeries
     ? trend.data!.series.map((s) => ({
         key: s.branch.id,
-        name: s.branch.name,
+        name: branchTitle(s.branch.name),
         values: (trend.data?.buckets ?? []).map((_, i) => {
           const point = s.points[i]
           return metric === "orders" ? point?.orderCount ?? 0 : parseAmount(point?.netRevenue ?? point?.revenue)
@@ -181,7 +182,7 @@ export default function Reports() {
   const scopeLabel =
     branchId === ALL_BRANCHES
       ? `Toàn bộ ${branches.length} chi nhánh`
-      : (branches.find((b) => b.id === branchId)?.name ?? "Chi nhánh")
+      : branchTitle(branches.find((b) => b.id === branchId)?.name || "Chi nhánh")
 
   return (
     <div>
@@ -267,7 +268,7 @@ export default function Reports() {
                 : []),
               ...branches.map((b) => ({
                 value: b.id,
-                label: `${b.name} · ${b.code}`,
+                label: `${branchTitle(b.name)} · ${b.code}`,
               })),
             ]}
           />
@@ -513,7 +514,7 @@ function BranchRanking({
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8 }}>
               <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(row.branch.id) }} />
               <Button type="link" style={{ padding: 0, height: "auto" }} onClick={() => onPick(row.branch.id)}>
-                {row.branch.name}
+                {branchTitle(row.branch.name)}
               </Button>
               <b>{formatVnd(row.revenue)}</b>
               <span style={{ color: palette.textMuted, fontSize: 12.5 }}>
@@ -557,7 +558,7 @@ function CancellationsSection({ data }: { data?: ReportCancellations }) {
         scroll={{ x: 760 }}
         dataSource={data.items}
         columns={[
-          { title: "Chi nhánh", render: (_, row) => row.branch.name },
+          { title: "Chi nhánh", render: (_, row) => branchTitle(row.branch.name) },
           { title: "Mã đơn", dataIndex: "orderCode" },
           { title: "Thời điểm huỷ", dataIndex: "cancelledAt", render: (v: string | null) => formatDateTime(v) },
           { title: "Tổng tiền", dataIndex: "totalAmount", align: "right", render: (v: string) => formatVnd(v) },

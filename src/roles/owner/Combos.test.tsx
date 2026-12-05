@@ -402,7 +402,7 @@ describe("danh sách combo và gán chi nhánh", () => {
     const assign = vi.spyOn(combosApi, "setComboBranches");
     render(<AntApp><CombosPage /></AntApp>);
     await waitFor(() => expect(screen.getByText("Combo Sáng")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: /Gán chi nhánh/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Áp dụng chi nhánh/ }));
     const drawer = await screen.findByTestId("combo-branches-drawer");
     // Chi nhánh 1 đã bán: món "Trà đào" chưa gán cho b1 → có cảnh báo.
     await waitFor(() => expect(within(drawer).getByTestId("combo-gap-b1").textContent).toMatch(/Trà đào/));

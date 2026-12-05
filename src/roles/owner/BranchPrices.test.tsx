@@ -130,7 +130,7 @@ describe("bảng giá theo chi nhánh", () => {
       fireEvent.click(row.querySelector("input[type=checkbox]")!);
     }
     fireEvent.mouseDown(within(document.body).getAllByRole("combobox")[0]);
-    for (const branch of ["Quận 1", "Quận 3"]) {
+    for (const branch of ["Chi nhánh Quận 1", "Chi nhánh Quận 3"]) {
       const matches = await screen.findAllByText(branch, { selector: ".ant-select-item-option-content" });
       fireEvent.click(matches[matches.length - 1]);
     }
