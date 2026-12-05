@@ -8,7 +8,8 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { describeApiError, managerReportApi } from "../../api";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
 import { SectionTitle, StatCard } from "../../components/bits";
-import { RANGE_PRESETS, changeRatio, describeRange, formatCount, formatDateTime, formatVnd, formatVndCompact, type RangePreset } from "../../lib/reportFormat";
+import GreetingTitle from "../../components/GreetingTitle";
+import { RANGE_PRESETS, changeRatio, describeRange, describeRangeFull, formatCount, formatDateTime, formatVnd, formatVndCompact, type RangePreset } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 import type { ManagerReport, ManagerReportCancelledOrder, ManagerReportCashDay, ManagerReportCashDrawer, ManagerReportCombo, ManagerReportItem, ManagerReportPayment, ManagerReportTopping } from "../../types";
@@ -175,9 +176,10 @@ export default function ManagerDashboard() {
 
   return (
     <div data-testid="manager-report">
+      <GreetingTitle />
       <SectionTitle
         title="Báo cáo chi nhánh"
-        sub={`${data?.branchName ?? "Chi nhánh"} · ${describeRange({ from: filters.from, to: filters.to })} · giờ Việt Nam`}
+        sub={`${data?.branchName ?? "Chi nhánh"} · ${describeRangeFull({ from: filters.from, to: filters.to })}`}
         extra={
           <Button icon={<RefreshCw size={15} />} onClick={() => setNonce((n) => n + 1)} loading={loading && !!data} data-testid="report-refresh">
             Làm mới
@@ -241,7 +243,7 @@ export default function ManagerDashboard() {
               <Row gutter={[16, 16]}>
                 <Col xs={24} sm={12} xl={6}>
                   <div data-testid="report-kpi-revenue" style={{ height: "100%" }}>
-                    <StatCard
+                    <StatCard large
                       label="Doanh thu (sau hoàn tiền)"
                       value={formatVnd(data.summary.revenue)}
                       icon={<Banknote size={18} />}
@@ -253,17 +255,17 @@ export default function ManagerDashboard() {
                 </Col>
                 <Col xs={12} sm={12} xl={4}>
                   <div data-testid="report-kpi-orders" style={{ height: "100%" }}>
-                    <StatCard label="Số đơn" value={formatCount(data.summary.orderCount)} icon={<ReceiptText size={18} />} delta={delta(data.summary.orderCount, prev?.orderCount)} hint="đã thanh toán" />
+                    <StatCard large label="Số đơn" value={formatCount(data.summary.orderCount)} icon={<ReceiptText size={18} />} delta={delta(data.summary.orderCount, prev?.orderCount)} hint="đã thanh toán" />
                   </div>
                 </Col>
                 <Col xs={12} sm={12} xl={5}>
                   <div data-testid="report-kpi-avg" style={{ height: "100%" }}>
-                    <StatCard label="Giá trị đơn trung bình" value={formatVnd(data.summary.averageOrderValue)} icon={<Wallet size={18} />} delta={delta(data.summary.averageOrderValue, prev?.averageOrderValue)} hint="đơn hoàn tất" />
+                    <StatCard large label="Giá trị đơn trung bình" value={formatVnd(data.summary.averageOrderValue)} icon={<Wallet size={18} />} delta={delta(data.summary.averageOrderValue, prev?.averageOrderValue)} hint="đơn hoàn tất" />
                   </div>
                 </Col>
                 <Col xs={12} sm={12} xl={5}>
                   <div data-testid="report-kpi-refund" style={{ height: "100%" }}>
-                    <StatCard
+                    <StatCard large
                       label="Đã trừ hoàn tiền"
                       value={formatVnd(data.summary.refundAmount)}
                       icon={<Wallet size={18} />}
@@ -279,7 +281,7 @@ export default function ManagerDashboard() {
                 </Col>
                 <Col xs={12} sm={12} xl={4}>
                   <div data-testid="report-kpi-prep" style={{ height: "100%" }}>
-                    <StatCard
+                    <StatCard large
                       label="Thời gian pha TB"
                       value={<span style={{ fontSize: 22 }}>{formatPrepTime(data.preparation.averageSeconds)}</span>}
                       icon={<Clock size={18} />}

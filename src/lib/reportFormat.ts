@@ -150,3 +150,9 @@ export function describeRange(range: DateRange): string {
   if (range.from === range.to) return formatDate(range.to);
   return `${formatDayLabel(range.from)} – ${formatDate(range.to)}`;
 }
+
+/** Như `describeRange` nhưng cả hai đầu đều có năm: `29/11/2026 – 05/12/2026` (phụ đề đầu trang Tổng quan). */
+export function describeRangeFull(range: DateRange): string {
+  if (range.from === range.to) return formatDate(range.to);
+  return `${formatDate(range.from)} – ${formatDate(range.to)}`;
+}

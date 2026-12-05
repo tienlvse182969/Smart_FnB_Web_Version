@@ -1,6 +1,6 @@
 import { Button, Card } from "antd";
 import { Hammer } from "lucide-react";
-import { createContext, useContext, type ReactNode } from "react";
+import { cloneElement, createContext, isValidElement, useContext, type ReactNode } from "react";
 import { palette, onBrandAlpha } from "../theme";
 
 export const page: React.CSSProperties = { padding: 24 };
@@ -238,6 +238,7 @@ export function StatCard({
   icon,
   emphasis,
   delta,
+  large,
 }: {
   label: string;
   value: ReactNode;
@@ -246,10 +247,12 @@ export function StatCard({
   emphasis?: boolean;
   /** Tuỳ chọn: so với kỳ trước, hiện dưới con số. */
   delta?: StatDelta;
+  /** Tiêu đề và biểu tượng to hơn: dùng cho hàng thẻ đầu trang Tổng quan. */
+  large?: boolean;
 }) {
   return (
     <Card
-      styles={{ body: { padding: 18 } }}
+      styles={{ body: { padding: large ? 20 : 18 } }}
       style={{
         borderRadius: 14,
         background: emphasis ? palette.brandPrimary : palette.surface,
@@ -261,14 +264,24 @@ export function StatCard({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span
           style={{
-            fontSize: 12.5,
+            fontSize: large ? 16 : 12.5,
+            fontWeight: large ? 600 : undefined,
             color: emphasis ? onBrandAlpha(60) : palette.textMuted,
           }}
         >
           {label}
         </span>
         {icon && (
-          <span style={{ color: emphasis ? onBrandAlpha(75) : palette.textSubtle }}>{icon}</span>
+          <span
+            style={{
+              display: "inline-flex",
+              flexShrink: 0,
+              marginLeft: 8,
+              color: emphasis ? onBrandAlpha(75) : palette.textSubtle,
+            }}
+          >
+            {large && isValidElement<{ size?: number }>(icon) ? cloneElement(icon, { size: 28 }) : icon}
+          </span>
         )}
       </div>
       <div style={{ fontSize: 27, fontWeight: 700, marginTop: 10, letterSpacing: -0.5 }}>
