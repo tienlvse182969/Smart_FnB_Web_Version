@@ -8,7 +8,9 @@ import ActionButton from "../../plan/ActionButton";
 
 const DAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const weekRows = (saved: ApiOperatingHour[]) => DAYS.map((_, dayOfWeek) => saved.find((hour) => hour.dayOfWeek === dayOfWeek) ?? {
+/** Thứ tự hiển thị: tuần bắt đầu từ thứ 2, chủ nhật (dayOfWeek 0) cuối tuần. dayOfWeek gửi BE giữ nguyên. */
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const weekRows = (saved: ApiOperatingHour[]) => WEEK_ORDER.map((dayOfWeek) => saved.find((hour) => hour.dayOfWeek === dayOfWeek) ?? {
   dayOfWeek, isClosed: true, openTime: null, closeTime: null,
 });
 
