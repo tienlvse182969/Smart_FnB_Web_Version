@@ -1,8 +1,8 @@
-import { App, Card, Checkbox, Modal, Input, InputNumber, Pagination, Select, Switch, Table, Tag } from "antd";
+import { App, Card, Checkbox, Grid, Modal, Input, InputNumber, Pagination, Select, Steps, Switch, Table, Tag } from "antd";
 import FormModal from "../../components/FormModal";
 import StickyTop from "../../components/StickyTop";
 import FillHeight from "../../components/FillHeight";
-import { ArrowDown, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { money } from "../../data";
 import type { MenuCategory, MenuExtra, MenuItem, MenuItemInput, MenuItemPatch, OptionGroup } from "../../types";
@@ -14,7 +14,8 @@ import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import { modeOf } from "../../api/flags";
 import BranchPriceNote from "./BranchPriceNote";
 import ItemExtrasEditor, { itemExtrasKey, itemExtrasProblem, type ItemExtrasValue } from "./ItemExtrasEditor";
-import OptionPreview from "./OptionPreview";
+import PosItemPreview from "./PosItemPreview";
+import ItemReview from "./ItemReview";
 import ActionButton from "../../plan/ActionButton";
 import BranchChecklist from "../../components/BranchChecklist";
 import { useWriteGuard } from "../../plan/useReadOnly";
@@ -390,6 +391,8 @@ function ItemDrawer({
   const [prep, setPrep] = useState<number | null>(null);
   const [branchIds, setBranchIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // Bước đang soạn của trình thêm/sửa món (0: thông tin, 1: ảnh & bán, 2: tuỳ chọn & topping).
+  const [step, setStep] = useState(0);
   // Tuỳ chọn món (OW-03): nhóm gắn vào món lấy từ `optionsApi`.
   const [allGroups, setAllGroups] = useState<OptionGroup[]>([]);
   const [groupIds, setGroupIds] = useState<string[]>([]);
@@ -445,6 +448,8 @@ function ItemDrawer({
     setNoBatch(existing ? !existing.allowBatching : false);
     // Tạo mới: mặc định chọn sẵn mọi chi nhánh và gửi branchIds tường minh.
     setBranchIds(branches.map((b) => b.id));
+    setStep(0);
+    setExtrasServerError(null);
   }, [item]);
 
   useEffect(() => {
@@ -474,8 +479,10 @@ function ItemDrawer({
     setName(value);
   };
 
-  const valid =
-    !!categoryId && !!name.trim() && price !== null && Number.isInteger(price) && price >= 0 && (!isNew || branchIds.length > 0) && !itemExtrasProblem(extras);
+  const infoValid = !!categoryId && !!name.trim() && price !== null && Number.isInteger(price) && price >= 0;
+  const sellValid = !isNew || branchIds.length > 0;
+  const extrasValid = !itemExtrasProblem(extras);
+  const valid = infoValid && sellValid && extrasValid;
 
   /** Gắn nhóm tuỳ chọn cho món bằng MỘT lệnh `setItemGroups`, chỉ khi danh sách đổi. Cờ "không gom món" đi cùng lệnh lưu món (`allowBatching`). */
   const saveItemOptions = async (itemId: string, created: boolean) => {
@@ -571,81 +578,208 @@ function ItemDrawer({
     }
   };
 
+  // Trình từng bước: bên trái Brand Manager thiết lập, bên phải xem trước thẻ món + bảng tuỳ chọn tại POS.
+  const steps = [
+    { title: "Thông tin món", description: "Danh mục, tên, giá", ok: infoValid },
+    { title: "Ảnh & bán", description: isNew ? "Ảnh, pha chế, chi nhánh" : "Ảnh, pha chế", ok: sellValid },
+    { title: "Tuỳ chọn & topping", description: "Bảng chọn khi gọi món", ok: extrasValid },
+    { title: "Xem lại", description: "Tổng kết trước khi lưu", ok: true },
+  ];
+  const lastStep = steps.length - 1;
+  // Món mới: chỉ sang bước sau khi các bước trước hợp lệ. Sửa món: nhảy tự do giữa các bước và lưu ở bước nào cũng được.
+  const reachable = (target: number) => steps.slice(0, target).every((s) => s.ok);
+  const goTo = (target: number) => {
+    if (target < 0 || target > lastStep || !reachable(target)) return;
+    setStep(target);
+  };
+  const screens = Grid.useBreakpoint();
+  const wide = !!screens.lg;
+  const groups = groupIds.flatMap((id) => allGroups.find((g) => g.id === id) ?? []);
+  const categoryName = categories.find((c) => c.id === categoryId)?.name ?? null;
+  const extrasProblem = itemExtrasProblem(extras);
+  // Chỗ còn thiếu, hiện ở bước Xem lại (cùng điều kiện với `valid`).
+  const problems = [
+    !categoryId && "chưa chọn danh mục",
+    !name.trim() && "chưa nhập tên món",
+    (price === null || !Number.isInteger(price) || price < 0) && "giá chưa hợp lệ",
+    !sellValid && "chưa chọn chi nhánh bán",
+    extrasProblem && `topping: ${extrasProblem}`,
+  ].filter((p): p is string => !!p);
+
   return (
     <FormModal
-      title={isNew ? "Thêm món" : `Sửa món · ${existing?.name ?? ""}`}
+      title={<span data-testid="item-modal-title" style={{ fontSize: 20, fontWeight: 700 }}>{isNew ? "Thêm món" : `Sửa món · ${existing?.name ?? ""}`}</span>}
       open={!!item}
       onClose={requestClose}
-      width={440}
+      width={1080}
+      testId="item-modal"
+      // Màn rộng: cột thiết lập và cột xem trước cuộn riêng; màn hẹp xếp chồng nên cuộn chung cả thân.
+      scrollBody={!wide}
       footer={
-        <ActionButton type="primary" loading={saving} disabled={!valid} onClick={save} data-testid="item-save">
-        {isNew ? "Thêm món" : "Lưu món"}
-      </ActionButton>
+        <>
+          {step > 0 && (
+            <ActionButton icon={<ArrowLeft size={15} />} onClick={() => goTo(step - 1)} data-testid="item-back">
+              Quay lại
+            </ActionButton>
+          )}
+          {step < lastStep && (
+            <ActionButton type={isNew ? "primary" : "default"} disabled={!steps[step].ok} onClick={() => goTo(step + 1)} data-testid="item-next">
+              Tiếp theo <ArrowRight size={15} />
+            </ActionButton>
+          )}
+          {(!isNew || step === lastStep) && (
+            <ActionButton type="primary" loading={saving} disabled={!valid} onClick={save} data-testid="item-save">
+              {isNew ? "Thêm món" : "Lưu món"}
+            </ActionButton>
+          )}
+        </>
       }
     >
-      <Field label="Danh mục">
-        <Select
-          style={{ width: "100%" }}
-          value={categoryId}
-          onChange={setCategoryId}
-          placeholder={categories.length ? "Chọn danh mục" : "Chưa có danh mục — tạo ở màn Danh mục món"}
-          options={categories.map((c) => ({ value: c.id, label: c.isActive ? c.name : `${c.name} (đang ẩn)` }))}
-        />
-      </Field>
-      <Field label="Tên món">
-        <Input value={name} maxLength={150} onChange={(e) => onName(e.target.value)} placeholder="VD: Trà sữa trân châu" />
-      </Field>
-      {/* SKU do hệ thống tự sinh từ tên món khi tạo; chỉ hiện để tra cứu khi sửa. */}
-      {existing && (
-        <Field label="SKU (hệ thống tự tạo)">
-          <Input value={existing.sku} disabled />
-        </Field>
-      )}
-      <Field label="Giá (₫, số nguyên)">
-        <MoneyInput value={price} onChange={setPrice} />
-        {existing && <BranchPriceNote type="ITEM" productId={existing.id} chainPrice={existing.price} />}
-      </Field>
-      <Field label="Mô tả">
-        <Input.TextArea value={description} maxLength={2000} rows={2} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
-      <Field label="Ảnh món">
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <Thumb url={imagePreview || imageUrl.trim() || null} size={56} />
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", border: `1px solid ${palette.textSubtle}`, borderRadius: 8, cursor: "pointer" }}>
-            <Upload size={15} /> {imageFile ? "Đổi ảnh" : "Tải ảnh từ máy"}
-            <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => { chooseImage(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
-          {imageFile && <ActionButton size="small" onClick={() => setImageFile(null)}>Bỏ chọn</ActionButton>}
-        </div>
-        <div style={{ fontSize: 12, color: palette.textSubtle, marginTop: 6 }}>JPEG, PNG hoặc WebP · tối đa 5 MB. Ảnh được tải lên khi bấm Lưu món.</div>
-        <Input value={imageUrl} maxLength={500} disabled={!!imageFile} onChange={(e) => setImageUrl(e.target.value)} placeholder="Hoặc dán URL ảnh https://…" style={{ marginTop: 8 }} />
-      </Field>
-      <Field label="Thời gian pha (phút, tuỳ chọn)">
-        <InputNumber value={prep} onChange={setPrep} style={{ width: "100%" }} min={0} max={1440} precision={0} />
-      </Field>
-      {isNew && (
-        <Field label="Chi nhánh bán món">
-          <BranchChecklist branches={branches.map(({ id, name }) => ({ id, name }))} value={branchIds} onChange={setBranchIds} gap={8} testId="new-item-branches" />
-        </Field>
-      )}
-      <Field label="Tuỳ chọn món">
-        <ItemOptions allGroups={allGroups} groupIds={groupIds} onGroups={setGroupIds} noBatch={noBatch} onNoBatch={setNoBatch} />
-      </Field>
-      <Field label="Topping">
-        <ItemExtrasEditor
-          library={extraLibrary}
-          value={extras}
-          onChange={(next) => {
-            setExtras(next);
-            setExtrasServerError(null);
-          }}
-          serverError={extrasServerError}
-        />
-      </Field>
-      <Field label="Xem trước tại POS">
-        <OptionPreview itemName={name.trim()} itemPrice={price ?? 0} groups={groupIds.flatMap((id) => allGroups.find((g) => g.id === id) ?? [])} />
-      </Field>
+      <div
+        style={
+          wide
+            ? { flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr) 380px", gap: 0 }
+            : { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 28 }
+        }
+      >
+        <div style={wide ? { minHeight: 0, display: "flex", flexDirection: "column", paddingRight: 24 } : undefined}>
+          <Steps
+            size="small"
+            current={step}
+            onChange={goTo}
+            data-testid="item-steps"
+            style={{ marginBottom: 22, flexShrink: 0 }}
+            items={steps.map((s, i) => ({
+              title: s.title,
+              content: s.description,
+              disabled: !reachable(i),
+              status: i === step ? "process" : i < step ? (s.ok ? "finish" : "error") : "wait",
+            }))}
+          />
 
+          {/* Các bước giữ cố định ở đầu cột; chỉ phần ô nhập bên dưới cuộn. */}
+          <div data-testid="item-setup-scroll" style={wide ? { flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 8 } : undefined}>
+            {step === 0 && (
+              <div data-testid="item-step-info">
+                <Field label="Danh mục">
+                  <Select
+                    style={{ width: "100%" }}
+                    value={categoryId}
+                    onChange={setCategoryId}
+                    placeholder={categories.length ? "Chọn danh mục" : "Chưa có danh mục — tạo ở tab Danh mục"}
+                    options={categories.map((c) => ({ value: c.id, label: c.isActive ? c.name : `${c.name} (đang ẩn)` }))}
+                  />
+                </Field>
+                <Field label="Tên món">
+                  <Input value={name} maxLength={150} onChange={(e) => onName(e.target.value)} placeholder="VD: Trà sữa trân châu" />
+                </Field>
+                {/* SKU do hệ thống tự sinh từ tên món khi tạo; chỉ hiện để tra cứu khi sửa. */}
+                {existing && (
+                  <Field label="SKU (hệ thống tự tạo)">
+                    <Input value={existing.sku} disabled />
+                  </Field>
+                )}
+                <Field label="Giá (₫, số nguyên)">
+                  <MoneyInput value={price} onChange={setPrice} />
+                  {existing && <BranchPriceNote type="ITEM" productId={existing.id} chainPrice={existing.price} />}
+                </Field>
+                <Field label="Mô tả (tuỳ chọn)">
+                  <Input.TextArea value={description} maxLength={2000} rows={3} onChange={(e) => setDescription(e.target.value)} />
+                </Field>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div data-testid="item-step-sell">
+                <Field label="Ảnh món">
+                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <Thumb url={imagePreview || imageUrl.trim() || null} size={56} />
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", border: `1px solid ${palette.textSubtle}`, borderRadius: 8, cursor: "pointer" }}>
+                      <Upload size={15} /> {imageFile ? "Đổi ảnh" : "Tải ảnh từ máy"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => { chooseImage(e.target.files?.[0]); e.target.value = ""; }} />
+                    </label>
+                    {imageFile && <ActionButton size="small" onClick={() => setImageFile(null)}>Bỏ chọn</ActionButton>}
+                  </div>
+                  <div style={{ fontSize: 12, color: palette.textSubtle, marginTop: 6 }}>JPEG, PNG hoặc WebP · tối đa 5 MB · nên dùng ảnh vuông (thẻ món ở POS cắt ảnh vuông). Ảnh được tải lên khi lưu món.</div>
+                  <Input value={imageUrl} maxLength={500} disabled={!!imageFile} onChange={(e) => setImageUrl(e.target.value)} placeholder="Hoặc dán URL ảnh https://…" style={{ marginTop: 8 }} />
+                </Field>
+                <Field label="Thời gian pha (phút, tuỳ chọn)">
+                  <InputNumber value={prep} onChange={setPrep} style={{ width: "100%" }} min={0} max={1440} precision={0} />
+                </Field>
+                {isNew && (
+                  <Field label="Chi nhánh bán món">
+                    <BranchChecklist branches={branches.map(({ id, name }) => ({ id, name }))} value={branchIds} onChange={setBranchIds} gap={8} testId="new-item-branches" />
+                    {!sellValid && <div style={{ fontSize: 12, color: palette.error.text, marginTop: 6 }}>Chọn ít nhất một chi nhánh bán món.</div>}
+                  </Field>
+                )}
+              </div>
+            )}
+
+            {step === 2 && (
+              <div data-testid="item-step-options">
+                <Field label="Tuỳ chọn món">
+                  <ItemOptions allGroups={allGroups} groupIds={groupIds} onGroups={setGroupIds} noBatch={noBatch} onNoBatch={setNoBatch} />
+                </Field>
+                <Field label="Topping">
+                  <ItemExtrasEditor
+                    library={extraLibrary}
+                    value={extras}
+                    onChange={(next) => {
+                      setExtras(next);
+                      setExtrasServerError(null);
+                    }}
+                    serverError={extrasServerError}
+                  />
+                </Field>
+              </div>
+            )}
+
+            {step === 3 && (
+              <ItemReview
+                onEdit={goTo}
+                saveLabel={isNew ? "Thêm món" : "Lưu món"}
+                data={{
+                  isNew,
+                  categoryName,
+                  name: name.trim(),
+                  sku: existing?.sku ?? null,
+                  price,
+                  description: description.trim(),
+                  imageUrl: imagePreview || imageUrl.trim() || null,
+                  prepMinutes: prep,
+                  noBatch,
+                  branches: isNew ? { chosen: branches.filter((b) => branchIds.includes(b.id)).map((b) => b.name), total: branches.length } : null,
+                  enabledBranchCount: existing?.enabledBranchCount ?? null,
+                  groups,
+                  extras: extras.links,
+                  problems,
+                }}
+              />
+            )}
+          </div>
+        </div>
+
+        <div
+          data-testid="item-preview-scroll"
+          style={
+            wide
+              ? { minHeight: 0, overflowY: "auto", paddingLeft: 24, paddingRight: 8, borderLeft: `1px solid ${palette.lineSubtle}` }
+              : { paddingTop: 20, borderTop: `1px solid ${palette.lineSubtle}` }
+          }
+        >
+          <PosItemPreview
+            name={name.trim()}
+            price={price}
+            description={description.trim()}
+            imageUrl={imagePreview || imageUrl.trim() || null}
+            categoryName={categoryName}
+            isNew={isNew}
+            discontinued={!!existing && !existing.isActive}
+            groups={groups}
+            extras={extras.links}
+          />
+        </div>
+      </div>
     </FormModal>
   );
 }

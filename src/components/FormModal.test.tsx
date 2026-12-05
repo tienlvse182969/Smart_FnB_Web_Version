@@ -29,4 +29,12 @@ describe("FormModal", () => {
     expect(document.querySelector(".ant-modal-footer")).toBeNull();
     expect(screen.getByText("nội dung")).toBeTruthy();
   });
+
+  it("scrollBody={false}: thân cao cố định, không tự cuộn để nội dung chia vùng cuộn riêng", () => {
+    render(<AntApp><FormModal open onClose={() => undefined} title="Thêm món" scrollBody={false} footer={<Button>Lưu</Button>}><div>hai cột</div></FormModal></AntApp>);
+    const body = document.querySelector(".ant-modal-body") as HTMLElement;
+    expect(body.style.overflow).toBe("hidden");
+    expect(body.style.height).toMatch(/100vh/);
+    expect(body.style.maxHeight).toBe("");
+  });
 });
