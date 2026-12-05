@@ -160,7 +160,7 @@ export default function Branches() {
     const chainId = useAppStore.getState().chainId;
     if (!chainId) return;
     modal.confirm({
-      title: `Gán toàn bộ menu cho ${b.name}?`,
+      title: `Gán toàn bộ menu cho ${branchTitle(b.name)}?`,
       content:
         "Mọi món và combo của chuỗi sẽ được bán ở chi nhánh này. Món đã gán giữ nguyên giá riêng; Store Manager vẫn bật/tắt “còn bán” mỗi ngày. Muốn bỏ bớt món nào thì bỏ chọn ở màn Menu toàn chuỗi.",
       okText: "Gán toàn bộ",
@@ -170,8 +170,8 @@ export default function Branches() {
           const r = await menuApi.assignWholeMenu(chainId, b.id);
           message.success(
             r.addedItems + r.addedCombos === 0
-              ? `${b.name} đã bán đủ ${r.items} món và ${r.combos} combo của chuỗi.`
-              : `Đã gán thêm ${r.addedItems} món và ${r.addedCombos} combo cho ${b.name} (đang bán ${r.items} món, ${r.combos} combo).`,
+              ? `${branchTitle(b.name)} đã bán đủ ${r.items} món và ${r.combos} combo của chuỗi.`
+              : `Đã gán thêm ${r.addedItems} món và ${r.addedCombos} combo cho ${branchTitle(b.name)} (đang bán ${r.items} món, ${r.combos} combo).`,
           );
           await useAppStore.getState().loadMenu();
         } catch (err) {
@@ -337,7 +337,7 @@ function BranchDrawer({
 
   return (
     <FormModal
-      title={isNew ? "Thêm chi nhánh" : `Sửa chi nhánh · ${existing?.name}`}
+      title={isNew ? "Thêm chi nhánh" : `Sửa · ${branchTitle(existing?.name ?? "")}`}
       open={!!branch}
       onClose={onClose}
       width={420}

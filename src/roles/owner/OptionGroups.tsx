@@ -17,6 +17,7 @@ import { useDirtyGuard } from "../../lib/dirtyGuard";
 import { formatVnd } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 
 const ruleText = (g: OptionGroup): string =>
   g.isRequired
@@ -347,7 +348,7 @@ function GroupDetail({
       {caps.branchStates ? (
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
           <span style={{ fontSize: 12.5, color: palette.textMuted }}>Xem còn bán tại chi nhánh:</span>
-          <Select allowClear placeholder="Chọn chi nhánh" size="small" style={{ width: 200 }} value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
+          <Select allowClear placeholder="Chọn chi nhánh" size="small" style={{ width: 200 }} value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: branchTitle(b.name) }))} />
           <span style={{ fontSize: 12, color: palette.textSubtle }}>Chỉ xem — Store Manager bật/tắt tại chi nhánh (giai đoạn 5)</span>
         </div>
       ) : (

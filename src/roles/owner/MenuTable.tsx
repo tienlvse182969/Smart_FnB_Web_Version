@@ -6,6 +6,7 @@ import BusinessSwitchLabel from "../../components/BusinessSwitchLabel";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { money } from "../../data";
+import { branchTitle } from "../../lib/branchTitle";
 import type { MenuCategory, MenuExtra, MenuItem, MenuItemInput, MenuItemPatch, OptionGroup } from "../../types";
 import { describeApiError, extrasApi, menuApi, optionsApi, showApiError } from "../../api";
 import { ApiError } from "../../api/http/errors";
@@ -752,7 +753,7 @@ function ItemDrawer({
                   imageUrl: imagePreview || imageUrl.trim() || null,
                   prepMinutes: prep,
                   noBatch,
-                  branches: isNew ? { chosen: branches.filter((b) => branchIds.includes(b.id)).map((b) => b.name), total: branches.length } : null,
+                  branches: isNew ? { chosen: branches.filter((b) => branchIds.includes(b.id)).map((b) => branchTitle(b.name)), total: branches.length } : null,
                   enabledBranchCount: existing?.enabledBranchCount ?? null,
                   groups,
                   extras: extras.links,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { branchApi, describeApiError, showApiError } from "../../api";
 import type { ApiBranchDetail, ApiOperatingHour, ApiSpecialHour } from "../../types";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 import ActionButton from "../../plan/ActionButton";
 
 const DAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
@@ -124,7 +125,7 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
   const archive = () => {
     if (!branchId || !detail) return;
     modal.confirm({
-      title: `Lưu trữ chi nhánh “${detail.name}”?`,
+      title: `Lưu trữ “${branchTitle(detail.name)}”?`,
       content: "Chi nhánh sẽ ngừng hoạt động và nhường lại hạn mức gói. Không thể lưu trữ khi còn lượt bàn đang mở.",
       okText: "Lưu trữ", okButtonProps: { danger: true }, cancelText: "Huỷ",
       onOk: () => run(async () => {
@@ -136,7 +137,7 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
   };
 
   return (
-    <FormModal title={detail ? `Quản lý · ${detail.name}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden width={720}
+    <FormModal title={detail ? `Quản lý · ${branchTitle(detail.name)}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden width={720}
     >
       {loading && <div style={{ padding: 40, textAlign: "center" }}><Spin /><div style={{ marginTop: 8, color: palette.textMuted }}>Đang tải chi tiết chi nhánh…</div></div>}
       {error && <Alert type="error" showIcon message="Không tải được chi nhánh" description={error} action={<Button onClick={() => void load()}>Thử lại</Button>} />}

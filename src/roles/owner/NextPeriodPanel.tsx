@@ -6,6 +6,7 @@ import { supportNextPeriodApi, type KeepCandidates, type NextDraft, type NextInv
 import { formatDateVN, formatVnd } from "../../lib/reportFormat";
 import { addonViolation, computeLimits, maxExtraBranches, maxPacks, packSize, sellsAccountPacks, type PricingPlan } from "../../lib/subscriptionPricing";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 import type { ServicePlan } from "../../types";
 
 export interface NextPeriodAdapter {
@@ -280,7 +281,7 @@ export default function NextPeriodPanel({ adapter, catalog, requireNote = false,
               <div>
                 <b>Chi nhánh được giữ: {keepBranchIds.length}/{limits.branchLimit}</b>
                 {keepBranchIds.length > limits.branchLimit && <Tag color="red" style={{ marginLeft: 8 }}>Bỏ bớt {keepBranchIds.length - limits.branchLimit}</Tag>}
-                <Checkbox.Group style={{ display: "grid", marginTop: 6 }} value={keepBranchIds} onChange={(values) => setKeepBranchIds(values as string[])} options={candidates.branches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }))} />
+                <Checkbox.Group style={{ display: "grid", marginTop: 6 }} value={keepBranchIds} onChange={(values) => setKeepBranchIds(values as string[])} options={candidates.branches.map((b) => ({ value: b.id, label: `${branchTitle(b.name)} (${b.code})` }))} />
               </div>
             )}
             {keep.accountNeeded && (
@@ -293,7 +294,7 @@ export default function NextPeriodPanel({ adapter, catalog, requireNote = false,
               type="warning"
               showIcon
               data-testid="keep-summary"
-              message={`Từ ${startsAt}: ${keep.suspendedBranches.length ? `chi nhánh ${keep.suspendedBranches.map((b) => b.name).join(", ")} tạm ngưng` : "không chi nhánh nào tạm ngưng"}, ${keep.lockedAccounts.length} tài khoản bị khoá${keep.followers.length ? ` (gồm ${keep.followers.length} tài khoản thuộc chi nhánh tạm ngưng)` : ""}. Dữ liệu giữ nguyên; mở lại được khi còn hạn mức.`}
+              message={`Từ ${startsAt}: ${keep.suspendedBranches.length ? `${keep.suspendedBranches.map((b) => branchTitle(b.name)).join(", ")} tạm ngưng` : "không chi nhánh nào tạm ngưng"}, ${keep.lockedAccounts.length} tài khoản bị khoá${keep.followers.length ? ` (gồm ${keep.followers.length} tài khoản thuộc chi nhánh tạm ngưng)` : ""}. Dữ liệu giữ nguyên; mở lại được khi còn hạn mức.`}
             />
           </div>
         )}

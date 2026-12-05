@@ -85,10 +85,10 @@ describe("Gán toàn bộ menu cho một chi nhánh", () => {
     fireEvent.click(screen.getByTestId("branch-menu-b3"));
     fireEvent.click(await screen.findByTestId("branch-assign-menu-b3"));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toMatch(/Gán toàn bộ menu cho Thủ Đức\?/);
+    expect(dialog.textContent).toMatch(/Gán toàn bộ menu cho Chi nhánh Thủ Đức\?/);
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Gán toàn bộ" })));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("c1", "b3"));
-    await waitFor(() => expect(document.body.textContent).toMatch(/Đã gán thêm 24 món và 3 combo cho Thủ Đức/));
+    await waitFor(() => expect(document.body.textContent).toMatch(/Đã gán thêm 24 món và 3 combo cho Chi nhánh Thủ Đức/));
   });
 
   it("form tạo chi nhánh mặc định bán toàn bộ menu và gửi cờ cho store", async () => {

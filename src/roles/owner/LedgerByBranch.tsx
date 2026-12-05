@@ -6,6 +6,7 @@ import { describeApiError, ledgerApi } from "../../api";
 import { SectionTitle } from "../../components/bits";
 import { formatVnd, type DateRange } from "../../lib/reportFormat";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 import type { LedgerBranchSummary, LedgerSummary } from "../../types";
 import { LedgerPanel, SummaryRow } from "../branch/TransactionLedger";
 
@@ -55,7 +56,7 @@ export default function LedgerByBranch({ chainId, range }: { chainId: string | u
     (_v, row) => formatVnd(pick(row.summary));
 
   const columns: ColumnsType<LedgerBranchSummary> = [
-    { title: "Chi nhánh", key: "branch", render: (_v, r) => `${r.name} · ${r.code}` },
+    { title: "Chi nhánh", key: "branch", render: (_v, r) => `${branchTitle(r.name)} · ${r.code}` },
     { title: "Thu tiền mặt", key: "cashIn", align: "right", render: money((s) => s.cashCollected) },
     { title: "Thu QR", key: "qrIn", align: "right", render: money((s) => s.qrCollected) },
     { title: "Chi tiền mặt", key: "cashOut", align: "right", render: money((s) => s.cashRefunded) },

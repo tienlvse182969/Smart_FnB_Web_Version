@@ -15,6 +15,7 @@ import StickyTop from "../../components/StickyTop";
 import TableCard, { useListPaging } from "../../components/ListPaging";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 import StaffReasonModal from "../branch/StaffReasonModal";
 
 const PAGE_SIZE = 20;
@@ -52,7 +53,10 @@ export default function ManagerAccounts() {
   const [reasonBusy, setReasonBusy] = useState(false);
   const reasonInFlight = useRef(false);
 
-  const branchName = (id?: string) => branches.find((b) => b.id === id)?.name ?? id ?? "—";
+  const branchName = (id?: string) => {
+    const name = branches.find((b) => b.id === id)?.name;
+    return name ? branchTitle(name) : (id ?? "—");
+  };
 
   const loadManagers = useCallback(async () => {
     if (!tenantId) return;
@@ -142,7 +146,7 @@ export default function ManagerAccounts() {
       title: `Chuyển ${m.name} sang ${branchName(branchId)}?`,
       content: (
         <div data-testid="confirm-transfer" style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-          <b>{m.name}</b>: từ <b>{m.branchName}</b> sang <b>{branchName(branchId)}</b>. Phiên đang đăng nhập bị thu hồi, {m.name} phải đăng nhập lại.
+          <b>{m.name}</b>: từ <b>{m.branchName ? branchTitle(m.branchName) : "—"}</b> sang <b>{branchName(branchId)}</b>. Phiên đang đăng nhập bị thu hồi, {m.name} phải đăng nhập lại.
         </div>
       ),
       okText: "Chuyển chi nhánh",
@@ -246,7 +250,7 @@ export default function ManagerAccounts() {
                             style={{ width: 190 }}
                             disabled={writeGuard.disabled}
                             onChange={(v) => confirmTransfer(r, v)}
-                            options={branches.map((b) => ({ value: b.id, label: b.name }))}
+                            options={branches.map((b) => ({ value: b.id, label: branchTitle(b.name) }))}
                           />
                         ),
                       },
@@ -298,7 +302,7 @@ export default function ManagerAccounts() {
                         ),
                       },
                       { title: "Vai trò", dataIndex: "role", render: (r: string) => <Tag>{STAFF_ROLE_VI[r] ?? r}</Tag> },
-                      { title: "Chi nhánh", dataIndex: "branchName" },
+                      { title: "Chi nhánh", dataIndex: "branchName", render: (v: string) => (v ? branchTitle(v) : "—") },
                       {
                         title: "Trạng thái",
                         dataIndex: "status",
@@ -404,7 +408,7 @@ function AddAccountDrawer({ open, branches, onClose, onSave }: {
           <Input aria-label="Email nhận lời mời" type="email" data-testid="owner-invite-email" value={email} maxLength={255} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched(true)} status={touched && !emailValid ? "error" : undefined} aria-describedby="owner-invite-email-help" autoComplete="email" />
           <div id="owner-invite-email-help" role={touched && !emailValid ? "alert" : undefined} style={{ fontSize: 12, marginTop: 4, color: touched && !emailValid ? palette.error.text : palette.textMuted }}>{touched && !emailValid ? "Nhập email hợp lệ." : "Nhân viên nhận link đặt mật khẩu dùng một lần, hiệu lực 24 giờ."}</div>
         </Field>
-        <Field label="Chi nhánh được gán"><Select aria-label="Chi nhánh được gán" value={branchId} onChange={setBranchId} style={{ width: "100%" }} options={branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
+        <Field label="Chi nhánh được gán"><Select aria-label="Chi nhánh được gán" value={branchId} onChange={setBranchId} style={{ width: "100%" }} options={branches.map((b) => ({ value: b.id, label: branchTitle(b.name) }))} /></Field>
         <p style={{ color: palette.textMuted }}>Tài khoản chưa đăng nhập được cho tới khi nhân viên đặt mật khẩu. Lời mời đang chờ vẫn tính vào hạn mức gói.</p>
       </form>
     </FormModal>

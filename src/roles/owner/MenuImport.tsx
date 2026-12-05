@@ -32,6 +32,7 @@ import { useSearchParams } from "react-router-dom"
 import { API_BASE_URL } from "../../config"
 import MoneyInput from "../../components/MoneyInput"
 import { money } from "../../data"
+import { branchTitle } from "../../lib/branchTitle";
 import { useAppStore } from "../../store"
 import { palette } from "../../theme"
 import { PageHeader } from "../../components/bits"
@@ -548,7 +549,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                               }
                               options={branches.map((branch) => ({
                                 value: branch.id,
-                                label: branch.name,
+                                label: branchTitle(branch.name),
                               }))}
                               popupRender={(menu) => (
                                 <>
