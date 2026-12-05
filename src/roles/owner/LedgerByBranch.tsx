@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, Drawer, Table } from "antd";
+import { Alert, Button, Card, Table } from "antd";
+import FormModal from "../../components/FormModal";
 import type { ColumnsType } from "antd/es/table";
 import { describeApiError, ledgerApi } from "../../api";
 import { SectionTitle } from "../../components/bits";
@@ -100,7 +101,8 @@ export default function LedgerByBranch({ chainId, range }: { chainId: string | u
         scroll={{ x: 760 }}
         locale={{ emptyText: <span style={{ color: palette.textMuted }}>{error ? "Không tải được sổ giao dịch" : "Không có giao dịch trong khoảng ngày này"}</span> }}
       />
-      <Drawer open={open !== null} onClose={() => setOpen(null)} width={960} destroyOnHidden title={open ? `Sổ giao dịch — ${open.name}` : ""}>
+      <FormModal open={open !== null} onClose={() => setOpen(null)} width={960} destroyOnHidden title={open ? `Sổ giao dịch — ${open.name}` : ""}
+    >
         {open && (
           <LedgerPanel
             branchId={open.branchId}
@@ -108,7 +110,7 @@ export default function LedgerByBranch({ chainId, range }: { chainId: string | u
             orderLink={(e) => (e.orderId ? `/brand-manager/orders/${e.orderId}` : null)}
           />
         )}
-      </Drawer>
+      </FormModal>
     </Card>
   );
 }

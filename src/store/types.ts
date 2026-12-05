@@ -27,6 +27,15 @@ export interface BranchFormData {
   closeTime?: string;
   /** Chỉ khi tạo: bán ngay toàn bộ menu và combo của chuỗi ở chi nhánh mới. */
   assignWholeMenu?: boolean;
+  /** Ảnh mới chọn từ máy; tải lên sau khi chi nhánh đã lưu. */
+  imageFile?: File | null;
+  /** Chỉ khi sửa: xoá ảnh hiện tại (bỏ qua nếu đã chọn `imageFile`). */
+  removeImage?: boolean;
+}
+
+/** Kết quả lưu chi nhánh: chi nhánh luôn đã lưu; `imageError` có mặt khi riêng bước tải/xoá ảnh bị lỗi. */
+export interface BranchSaveResult {
+  imageError?: unknown;
 }
 
 export type AppState = AuthSlice &

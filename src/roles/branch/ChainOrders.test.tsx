@@ -95,9 +95,49 @@ describe("Brand Manager: danh sách Đơn hàng (GAP-310)", () => {
     expect(list).toHaveBeenCalledWith("c1", expect.objectContaining({ page: 1, limit: 20 }));
     expect(branchList).not.toHaveBeenCalled();
     expect(screen.getByText("Chi nhánh", { selector: "th" })).toBeTruthy();
+    // Brand Manager gọi cột này là "STT đơn", không phải "Số gọi".
+    expect(screen.getByText("STT đơn", { selector: "th" })).toBeTruthy();
+    expect(screen.queryByText("Số gọi", { selector: "th" })).toBeNull();
+    expect((screen.getByTestId("order-call") as HTMLInputElement).placeholder).toBe("STT đơn");
     expect([...document.querySelectorAll('[data-testid="order-branch"]')].map((n) => n.textContent)).toEqual(["CN Một", "CN Hai"]);
     expect(screen.getByTestId("order-total").textContent).toContain("2 đơn");
     expect(screen.getByText("Đơn hàng")).toBeTruthy();
+  });
+
+  it("tiêu đề và bộ lọc cố định ở đầu khi cuộn; bảng đơn nằm ngoài khối cố định", async () => {
+    vi.spyOn(orderApi, "listChainOrders").mockResolvedValue(mapOrderPage({ items: [rawOrder()], total: 1, page: 1, limit: 20 }, { page: 1, limit: 20 }));
+    mountList();
+    await waitFor(() => expect(rows().length).toBe(1));
+    const header = screen.getByTestId("order-sticky-header");
+    expect(header.style.position).toBe("sticky");
+    expect(header.style.top).toBe("0px");
+    expect(within(header).getByText("Đơn hàng")).toBeTruthy();
+    // Tiêu đề lớn như dòng chào ở Tổng quan; dòng mô tả không còn chữ "Chỉ xem".
+    expect(within(header).getByTestId("section-title-large").style.fontSize).toBe("28px");
+    expect(header.textContent).not.toMatch(/Chỉ xem/);
+    expect(within(header).getByText(/^Đơn quầy của mọi chi nhánh/).textContent).toMatch(/hình thức thanh toán\.$/);
+    expect(within(header).getByTestId("order-filters")).toBeTruthy();
+    expect(within(header).queryByTestId("order-table")).toBeNull();
+    expect(header.contains(screen.getByTestId("order-table"))).toBe(false);
+    // Tiêu đề cột của bảng cũng dính ngay dưới khối cố định (antd sticky header).
+    expect(screen.getByTestId("order-table").querySelector(".ant-table-sticky-holder")).toBeTruthy();
+    // Chân bảng cũng cố định ở đáy vùng cuộn.
+    const footer = screen.getByTestId("order-footer");
+    expect(footer.style.position).toBe("sticky");
+    expect(footer.style.bottom).toBe("0px");
+    const pager = footer.querySelector(".ant-pagination") as HTMLElement;
+    const total = within(footer).getByTestId("order-total");
+    expect(pager).not.toBeNull();
+    // Gọn: phân trang cỡ nhỏ để chân bảng cố định không chiếm nhiều chỗ.
+    expect(pager.className).toMatch(/ant-pagination-(mini|sm|small)/);
+    // Tổng số đơn (trái) và phân trang (phải) cùng một hàng: con trực tiếp của chân bảng, tổng đứng trước.
+    expect(total.parentElement).toBe(footer);
+    expect(pager.parentElement).toBe(footer);
+    expect(footer.style.display).toBe("flex");
+    expect(total.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Lời nhắc đơn chờ thanh toán không còn nằm ở chân bảng mà là bong bóng gắn vào nút Bộ lọc.
+    expect(within(footer).queryByTestId("order-awaiting-hidden")).toBeNull();
+    expect(await screen.findByTestId("order-awaiting-hint")).toBeTruthy();
   });
 
   it("bộ chọn chi nhánh: Tất cả + từng chi nhánh, đổi thì gọi lại với branchId và ghi lên URL", async () => {
@@ -155,6 +195,16 @@ describe("Brand Manager: chi tiết đơn (GAP-310)", () => {
     expect(get).toHaveBeenCalledWith("c1", "o1");
     expect(branchGet).not.toHaveBeenCalled();
     expect(screen.getByTestId("order-detail-branch").textContent).toBe("CN Một");
+    // Trang chi tiết của Brand Manager cũng dùng tiêu đề to (28px).
+    expect(screen.getByTestId("section-title-large").style.fontSize).toBe("28px");
+    // Nút Quay lại nằm bên trái tiêu đề "Đơn số …" (đứng trước trong DOM, cùng một hàng).
+    const back = screen.getByTestId("order-detail-back");
+    const title = screen.getByText(/^Đơn số /);
+    expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(back.parentElement).toBe(title.parentElement?.parentElement);
+    // Nhãn số thứ tự đơn trong trang chi tiết cũng là "STT đơn" ở vai trò Brand Manager.
+    expect(screen.getByText("STT đơn")).toBeTruthy();
+    expect(screen.queryByText("Số gọi")).toBeNull();
   });
 
   it("chỉ xem: khoản chuyển khoản đang chờ KHÔNG có nút Xác nhận thủ công, không có nút hoàn tiền", async () => {

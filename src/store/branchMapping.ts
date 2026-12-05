@@ -1,4 +1,5 @@
 /** Ánh xạ chi nhánh giữa hình dạng backend và hình dạng UI đang dùng. */
+import { absoluteLogoUrl } from "../api/modules/branding/mapper";
 import type { ApiBranch, ApiBranchStatus, Branch, BranchStatus } from "../types";
 
 const UI_STATUS: Record<ApiBranchStatus, BranchStatus> = {
@@ -48,5 +49,6 @@ export function toUiBranch(branch: ApiBranch): Branch {
     openTime: "",
     closeTime: "",
     status: UI_STATUS[branch.status],
+    imageUrl: absoluteLogoUrl(branch.imageUrl) ?? null,
   };
 }

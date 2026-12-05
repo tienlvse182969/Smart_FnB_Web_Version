@@ -53,6 +53,12 @@ export const branchReal: BranchApi = {
   createBranch,
   updateBranch,
   updateBranchStatus,
+  uploadBranchImage(branchId, file) {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ApiBranch>(`/branches/${branchId}/image`, { method: "POST", body: form });
+  },
+  removeBranchImage: (branchId) => request<ApiBranch>(`/branches/${branchId}/image`, { method: "DELETE" }),
   async archiveBranch(branchId) {
     await request(`/branches/${branchId}`, { method: "DELETE" });
   },

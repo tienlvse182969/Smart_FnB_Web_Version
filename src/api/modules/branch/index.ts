@@ -30,6 +30,10 @@ export interface BranchApi {
   createBranch(chainId: string, input: CreateBranchInput): Promise<ApiBranch>;
   updateBranch(branchId: string, input: UpdateBranchInput): Promise<ApiBranch>;
   updateBranchStatus(branchId: string, status: ApiBranchStatus): Promise<ApiBranch>;
+  /** `POST /branches/:id/image` (multipart `file`, JPEG/PNG/WebP ≤ 5 MB): đặt hoặc thay ảnh đại diện. */
+  uploadBranchImage(branchId: string, file: File): Promise<ApiBranch>;
+  /** `DELETE /branches/:id/image`: xoá ảnh đại diện. */
+  removeBranchImage(branchId: string): Promise<ApiBranch>;
   archiveBranch(branchId: string): Promise<void>;
   listOperatingHours(branchId: string): Promise<ApiOperatingHour[]>;
   saveOperatingHour(branchId: string, dayOfWeek: number, input: ApiHourInput): Promise<ApiOperatingHour>;

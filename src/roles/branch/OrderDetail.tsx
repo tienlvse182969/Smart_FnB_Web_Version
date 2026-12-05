@@ -290,21 +290,20 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
     }
   };
 
+  // Nút Quay lại nằm bên trái tiêu đề; nhãn "trực tiếp" (nếu có) vẫn ở bên phải.
   const backButton = (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-      {realtimeOn && <RealtimeBadge {...realtime} />}
-      <Button icon={<ArrowLeft size={15} />} onClick={back} data-testid="order-detail-back">
-        Quay lại
-      </Button>
-    </span>
+    <Button icon={<ArrowLeft size={15} />} onClick={back} data-testid="order-detail-back">
+      Quay lại
+    </Button>
   );
+  const realtimeBadge = realtimeOn ? <RealtimeBadge {...realtime} /> : undefined;
 
   if (!isChain && !branchId) return <Alert type="warning" showIcon message="Tài khoản chưa được gán chi nhánh nào" />;
 
   if (error?.kind === "notfound") {
     return (
       <>
-        <SectionTitle title="Chi tiết đơn" extra={backButton} />
+        <SectionTitle large={isChain} title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
         <Alert
           data-testid="order-detail-notfound"
           type="warning"
@@ -323,7 +322,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
   if (error?.kind === "other") {
     return (
       <>
-        <SectionTitle title="Chi tiết đơn" extra={backButton} />
+        <SectionTitle large={isChain} title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
         <Alert
           data-testid="order-detail-error"
           type="error"
@@ -342,7 +341,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
   if (!order) {
     return (
       <>
-        <SectionTitle title="Chi tiết đơn" extra={backButton} />
+        <SectionTitle large={isChain} title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
         <Card loading={loading} style={{ borderRadius: 14 }} />
       </>
     );
@@ -397,10 +396,10 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
 
   return (
     <div data-testid="order-detail">
-      <SectionTitle title={`Đơn số ${order.callNumber ?? "—"}`} sub={order.orderCode} extra={backButton} />
+      <SectionTitle large={isChain} title={`Đơn số ${order.callNumber ?? "—"}`} sub={order.orderCode} leading={backButton} extra={realtimeBadge} />
       <Card style={{ borderRadius: 14, marginBottom: 16 }}>
         <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small">
-          <Descriptions.Item label="Số gọi">
+          <Descriptions.Item label={isChain ? "STT đơn" : "Số gọi"}>
             <b data-testid="order-detail-call">{order.callNumber ?? "—"}</b>
           </Descriptions.Item>
           <Descriptions.Item label="Mã đơn">

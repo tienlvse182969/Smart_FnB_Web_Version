@@ -3,7 +3,7 @@ import type { ApiBranch, Branch } from "../../types";
 import { branchApi } from "../../api";
 import { broadcast } from "../broadcast";
 import { toApiStatus } from "../branchMapping";
-import type { BranchFormData, SliceCreator } from "../types";
+import type { BranchFormData, BranchSaveResult, SliceCreator } from "../types";
 
 export interface BranchSlice {
   /** Chi nhánh thật, nguyên dạng backend trả về. */
@@ -14,8 +14,9 @@ export interface BranchSlice {
   currentBranchId: string | null;
 
   switchBranch: (branchId: string) => Promise<void>;
-  createBranch: (data: BranchFormData) => Promise<void>;
-  updateBranch: (id: string, data: Partial<BranchFormData> & { status?: "open" | "closed" | "suspended" }) => Promise<void>;
+  /** Chi nhánh luôn được lưu trước; lỗi riêng của ảnh trả về ở `imageError` để nơi gọi báo mà không mất chi nhánh vừa tạo. */
+  createBranch: (data: BranchFormData) => Promise<BranchSaveResult>;
+  updateBranch: (id: string, data: Partial<BranchFormData> & { status?: "open" | "closed" | "suspended" }) => Promise<BranchSaveResult>;
 }
 
 export const createBranchSlice: SliceCreator<BranchSlice> = (set, get) => ({
@@ -36,7 +37,7 @@ export const createBranchSlice: SliceCreator<BranchSlice> = (set, get) => ({
     const { chainId } = get();
     if (!chainId) throw new Error("Chưa xác định được chuỗi nhà hàng");
 
-    await branchApi.createBranch(chainId, {
+    const created = await branchApi.createBranch(chainId, {
       ...(data.code ? { code: data.code } : {}),
       name: data.name,
       addressLine1: data.addressLine1,
@@ -48,8 +49,18 @@ export const createBranchSlice: SliceCreator<BranchSlice> = (set, get) => ({
       ...(data.assignWholeMenu ? { assignWholeMenu: true } : {}),
     });
 
+    const result: BranchSaveResult = {};
+    if (data.imageFile) {
+      try {
+        await branchApi.uploadBranchImage(created.id, data.imageFile);
+      } catch (err) {
+        result.imageError = err;
+      }
+    }
+
     await get().loadScope();
     broadcast.send({ type: "REFETCH_ALL" });
+    return result;
   },
 
   updateBranch: async (id, data) => {
@@ -65,7 +76,16 @@ export const createBranchSlice: SliceCreator<BranchSlice> = (set, get) => ({
     if (Object.keys(patch).length) await branchApi.updateBranch(id, patch);
     if (status) await branchApi.updateBranchStatus(id, toApiStatus(status));
 
+    const result: BranchSaveResult = {};
+    try {
+      if (data.imageFile) await branchApi.uploadBranchImage(id, data.imageFile);
+      else if (data.removeImage) await branchApi.removeBranchImage(id);
+    } catch (err) {
+      result.imageError = err;
+    }
+
     await get().loadScope();
     broadcast.send({ type: "REFETCH_ALL" });
+    return result;
   },
 });

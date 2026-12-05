@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatVnd, formatVndCompact, parseAmount } from "./reportFormat";
+import { describeRangeFull, formatCount, formatVnd, formatVndCompact, parseAmount } from "./reportFormat";
 
 describe("parseAmount — backend trả lẫn chuỗi thập phân và chuỗi nguyên", () => {
   it('đọc "995000.00" (báo cáo) và "250000" (thanh toán)', () => {
@@ -41,5 +41,14 @@ describe("định dạng", () => {
   it("formatCount chịu NaN", () => {
     expect(formatCount(NaN)).toBe("0");
     expect(formatCount(1234)).toBe((1234).toLocaleString("vi-VN"));
+  });
+});
+
+describe("describeRangeFull — phụ đề khoảng ngày có năm ở cả hai đầu", () => {
+  it("nhiều ngày: 29/11/2026 – 05/12/2026", () => {
+    expect(describeRangeFull({ from: "2026-11-29", to: "2026-12-05" })).toBe("29/11/2026 – 05/12/2026");
+  });
+  it("một ngày: chỉ hiện ngày đó, có năm", () => {
+    expect(describeRangeFull({ from: "2026-12-05", to: "2026-12-05" })).toBe("05/12/2026");
   });
 });

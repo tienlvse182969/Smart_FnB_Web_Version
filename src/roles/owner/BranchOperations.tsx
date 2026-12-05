@@ -1,4 +1,5 @@
-import { Alert, App, Button, Drawer, Empty, Input, Space, Spin, Switch, Tabs } from "antd";
+import { Alert, App, Button, Empty, Input, Space, Spin, Switch, Tabs } from "antd";
+import FormModal from "../../components/FormModal";
 import { useCallback, useEffect, useState } from "react";
 import { branchApi, describeApiError, showApiError } from "../../api";
 import type { ApiBranchDetail, ApiOperatingHour, ApiSpecialHour } from "../../types";
@@ -7,7 +8,9 @@ import ActionButton from "../../plan/ActionButton";
 
 const DAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const weekRows = (saved: ApiOperatingHour[]) => DAYS.map((_, dayOfWeek) => saved.find((hour) => hour.dayOfWeek === dayOfWeek) ?? {
+/** Thứ tự hiển thị: tuần bắt đầu từ thứ 2, chủ nhật (dayOfWeek 0) cuối tuần. dayOfWeek gửi BE giữ nguyên. */
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const weekRows = (saved: ApiOperatingHour[]) => WEEK_ORDER.map((dayOfWeek) => saved.find((hour) => hour.dayOfWeek === dayOfWeek) ?? {
   dayOfWeek, isClosed: true, openTime: null, closeTime: null,
 });
 
@@ -133,7 +136,8 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
   };
 
   return (
-    <Drawer title={detail ? `Quản lý · ${detail.name}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden size={720}>
+    <FormModal title={detail ? `Quản lý · ${detail.name}` : "Quản lý chi nhánh"} open={!!branchId} onClose={onClose} destroyOnHidden width={720}
+    >
       {loading && <div style={{ padding: 40, textAlign: "center" }}><Spin /><div style={{ marginTop: 8, color: palette.textMuted }}>Đang tải chi tiết chi nhánh…</div></div>}
       {error && <Alert type="error" showIcon message="Không tải được chi nhánh" description={error} action={<Button onClick={() => void load()}>Thử lại</Button>} />}
       {!loading && !error && detail && <Tabs items={([
@@ -165,6 +169,6 @@ export default function BranchOperations({ branchId, onClose, onArchived }: Prop
         </div> },
         { key: "archive", label: "Lưu trữ", children: <Alert type="warning" showIcon message="Lưu trữ chi nhánh" description="Thao tác này ngừng hoạt động chi nhánh và giải phóng hạn mức của gói." action={<ActionButton danger data-testid="branch-archive" onClick={archive}>Lưu trữ chi nhánh</ActionButton>} /> },
       ]).filter((tab) => SHOWN_TABS.includes(tab.key))} />}
-    </Drawer>
+    </FormModal>
   );
 }

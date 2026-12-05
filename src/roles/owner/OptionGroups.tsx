@@ -1,4 +1,4 @@
-import { App, Card, Checkbox, Input, InputNumber, Modal, Select, Switch, Table, Tag } from "antd";
+import { App, Checkbox, Input, InputNumber, Modal, Select, Switch, Table, Tag } from "antd";
 import { ArrowDown, ArrowUp, Pencil, Plus, Sliders, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BranchOptionState, OptionGroup, OptionItem } from "../../types";
@@ -9,6 +9,9 @@ import { syncSelectionRule, validateGroupFields, validateOptionFields, type Sele
 import ActionButton from "../../plan/ActionButton";
 import { useWriteGuard } from "../../plan/useReadOnly";
 import { EmptyState, PageHeader } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import MoneyInput from "../../components/MoneyInput";
 import { useDirtyGuard } from "../../lib/dirtyGuard";
 import { formatVnd } from "../../lib/reportFormat";
@@ -36,6 +39,8 @@ export default function OptionGroups() {
   const [groups, setGroups] = useState<OptionGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<OptionGroup | "new" | null>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, offset, paging } = useListPaging(groups);
   const [expanded, setExpanded] = useState<string[]>([]);
   /** Nhóm vừa tạo: mở sẵn ô thêm tuỳ chọn đầu tiên (quyết định 12). */
   const [startAdding, setStartAdding] = useState<string | null>(null);
@@ -108,7 +113,9 @@ export default function OptionGroups() {
   const pendingNote = modeOf("options") === "mock";
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+    <FillHeight>
+      {/* Tiêu đề nằm NGOÀI card và cố định ở đầu vùng cuộn, như màn Đơn hàng. */}
+      <StickyTop onHeight={setStickyHeight}>
       <PageHeader
         title="Tuỳ chọn"
         sub="Nhóm dùng chung cho nhiều món: sửa một lần là đổi cho mọi món đã gắn"
@@ -118,127 +125,134 @@ export default function OptionGroups() {
           </ActionButton>
         }
       />
-      {pendingNote && (
-        <div
-          data-testid="options-pending-note"
-          style={{ fontSize: 12.5, color: palette.warning.text, background: palette.paperSubtle, borderRadius: 8, padding: "8px 12px", marginBottom: 14 }}
-        >
-          Tuỳ chọn đang lưu tạm trên trình duyệt, chờ BE có endpoint (api-contract-plan #12–17). Thay đổi được lưu lại khi tải lại trang; nút xoá dữ liệu mock ở panel mock.
-        </div>
-      )}
-      <Table<OptionGroup>
-        dataSource={groups}
-        rowKey="id"
-        loading={loading}
-        pagination={false}
-        size="middle"
-        scroll={{ x: 760 }}
-        locale={{
-          emptyText: (
-            <EmptyState
-              icon={<Sliders size={24} />}
-              title="Chưa có nhóm tuỳ chọn nào"
-              description="Nhóm tuỳ chọn (đường, đá, size…) dùng chung cho nhiều món."
-              actionNode={<ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")}>Thêm nhóm</ActionButton>}
-            />
-          ),
-        }}
-        expandable={{
-          expandedRowKeys: expanded,
-          onExpandedRowsChange: (keys) => setExpanded(keys.map(String)),
-          expandedRowRender: (g) => (
-            <GroupDetail
-              group={g}
-              usageCount={g.menuItemCount ?? 0}
-              branches={branches}
-              disabled={writeGuard.disabled}
-              startAdding={startAdding === g.id}
-              run={run}
-            />
-          ),
-        }}
-        columns={[
-          {
-            title: "Thứ tự",
-            width: 110,
-            render: (_, r, i) => (
-              <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                <ActionButton size="small" aria-label="Lên" icon={<ArrowUp size={14} />} disabled={i === 0} onClick={() => moveGroup(i, -1)} />
-                <ActionButton size="small" aria-label="Xuống" icon={<ArrowDown size={14} />} disabled={i === groups.length - 1} onClick={() => moveGroup(i, 1)} />
-              </div>
+      </StickyTop>
+      <TableCard paging={paging} unit="nhóm" testId="options" loading={loading}>
+        {pendingNote && (
+          <div
+            data-testid="options-pending-note"
+            style={{ fontSize: 12.5, color: palette.warning.text, background: palette.paperSubtle, borderRadius: 8, padding: "8px 12px", margin: "16px 16px 14px" }}
+          >
+            Tuỳ chọn đang lưu tạm trên trình duyệt, chờ BE có endpoint (api-contract-plan #12–17). Thay đổi được lưu lại khi tải lại trang; nút xoá dữ liệu mock ở panel mock.
+          </div>
+        )}
+        <Table<OptionGroup>
+          dataSource={pageItems}
+          rowKey="id"
+          loading={loading}
+          pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
+          size="middle"
+          scroll={{ x: 760 }}
+          locale={{
+            emptyText: (
+              <EmptyState
+                icon={<Sliders size={24} />}
+                title="Chưa có nhóm tuỳ chọn nào"
+                description="Nhóm tuỳ chọn (đường, đá, size…) dùng chung cho nhiều món."
+                actionNode={<ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")}>Thêm nhóm</ActionButton>}
+              />
             ),
-          },
-          {
-            title: "Nhóm",
-            render: (_, g) => (
-              <div>
-                <div style={{ fontWeight: 600 }}>{g.name}</div>
-                <div style={{ fontSize: 12, color: palette.textSubtle }}>{g.code}</div>
-              </div>
+          }}
+          expandable={{
+            expandedRowKeys: expanded,
+            onExpandedRowsChange: (keys) => setExpanded(keys.map(String)),
+            expandedRowRender: (g) => (
+              <GroupDetail
+                group={g}
+                usageCount={g.menuItemCount ?? 0}
+                branches={branches}
+                disabled={writeGuard.disabled}
+                startAdding={startAdding === g.id}
+                run={run}
+              />
             ),
-          },
-          {
-            title: "Quy tắc chọn",
-            render: (_, g) => (
-              <div>
-                <div>{ruleText(g)}</div>
-                {g.minSelections > 0 && activeCount(g) < g.minSelections && (
-                  <Tag color="error" data-testid={`group-short-${g.code}`} style={{ marginTop: 4 }}>
-                    Không đủ tuỳ chọn để chọn tối thiểu {g.minSelections}
-                  </Tag>
-                )}
-              </div>
-            ),
-          },
-          {
-            title: "Tuỳ chọn",
-            render: (_, g) =>
-              g.options.length === 0 ? (
-                <Tag color="warning" data-testid={`group-empty-${g.code}`}>
-                  Chưa có tuỳ chọn
-                </Tag>
-              ) : (
-                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                  {g.options.map((o) => (
-                    <Tag key={o.id} style={{ opacity: o.isActive ? 1 : 0.45, margin: 0 }}>
-                      {o.name}
-                      {o.priceDelta > 0 ? ` +${formatVnd(o.priceDelta)}` : ""}
-                      {optionsApi.capabilities.isDefault && o.isDefault ? " ★" : ""}
-                    </Tag>
-                  ))}
+          }}
+          columns={[
+            {
+              title: "Thứ tự",
+              width: 110,
+              render: (_, r, pageIndex) => {
+                const i = offset + pageIndex;
+                return (
+                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                    <ActionButton size="small" aria-label="Lên" icon={<ArrowUp size={14} />} disabled={i === 0} onClick={() => moveGroup(i, -1)} />
+                    <ActionButton size="small" aria-label="Xuống" icon={<ArrowDown size={14} />} disabled={i === groups.length - 1} onClick={() => moveGroup(i, 1)} />
+                  </div>
+                );
+              },
+            },
+            {
+              title: "Nhóm",
+              render: (_, g) => (
+                <div>
+                  <div style={{ fontWeight: 600 }}>{g.name}</div>
+                  <div style={{ fontSize: 12, color: palette.textSubtle }}>{g.code}</div>
                 </div>
               ),
-          },
-          { title: "Số món", align: "right", render: (_, g) => g.menuItemCount ?? 0 },
-          {
-            title: "",
-            align: "right",
-            render: (_, g) => (
-              <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                <ActionButton size="small" icon={<Pencil size={14} />} onClick={() => setEditing(g)}>
-                  Sửa
-                </ActionButton>
-                <ActionButton size="small" danger icon={<Trash2 size={14} />} onClick={() => confirmDelete(g)}>
-                  Xoá
-                </ActionButton>
-              </div>
-            ),
-          },
-        ]}
-      />
-      <GroupFormModal
-        target={editing}
-        nextOrder={nextGroupOrder}
-        onClose={() => setEditing(null)}
-        run={run}
-        onCreated={(id) => {
-          setEditing(null);
-          setStartAdding(id);
-          setExpanded((cur) => [...cur.filter((k) => k !== id), id]);
-        }}
-        onUpdated={() => setEditing(null)}
-      />
-    </Card>
+            },
+            {
+              title: "Quy tắc chọn",
+              render: (_, g) => (
+                <div>
+                  <div>{ruleText(g)}</div>
+                  {g.minSelections > 0 && activeCount(g) < g.minSelections && (
+                    <Tag color="error" data-testid={`group-short-${g.code}`} style={{ marginTop: 4 }}>
+                      Không đủ tuỳ chọn để chọn tối thiểu {g.minSelections}
+                    </Tag>
+                  )}
+                </div>
+              ),
+            },
+            {
+              title: "Tuỳ chọn",
+              render: (_, g) =>
+                g.options.length === 0 ? (
+                  <Tag color="warning" data-testid={`group-empty-${g.code}`}>
+                    Chưa có tuỳ chọn
+                  </Tag>
+                ) : (
+                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                    {g.options.map((o) => (
+                      <Tag key={o.id} style={{ opacity: o.isActive ? 1 : 0.45, margin: 0 }}>
+                        {o.name}
+                        {o.priceDelta > 0 ? ` +${formatVnd(o.priceDelta)}` : ""}
+                        {optionsApi.capabilities.isDefault && o.isDefault ? " ★" : ""}
+                      </Tag>
+                    ))}
+                  </div>
+                ),
+            },
+            { title: "Số món", align: "right", render: (_, g) => g.menuItemCount ?? 0 },
+            {
+              title: "",
+              align: "right",
+              render: (_, g) => (
+                <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                  <ActionButton size="small" icon={<Pencil size={14} />} onClick={() => setEditing(g)}>
+                    Sửa
+                  </ActionButton>
+                  <ActionButton size="small" danger icon={<Trash2 size={14} />} onClick={() => confirmDelete(g)}>
+                    Xoá
+                  </ActionButton>
+                </div>
+              ),
+            },
+          ]}
+        />
+        <GroupFormModal
+          target={editing}
+          nextOrder={nextGroupOrder}
+          onClose={() => setEditing(null)}
+          run={run}
+          onCreated={(id) => {
+            setEditing(null);
+            setStartAdding(id);
+            setExpanded((cur) => [...cur.filter((k) => k !== id), id]);
+          }}
+          onUpdated={() => setEditing(null)}
+        />
+      </TableCard>
+    </FillHeight>
   );
 }
 

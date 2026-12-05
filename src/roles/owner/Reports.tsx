@@ -16,6 +16,7 @@ import {
 import { Banknote, Coins, Hourglass, ReceiptText, Undo2, Wallet } from "lucide-react"
 import dayjs from "dayjs"
 import { AccentBadge, PageHeader, SectionTitle, ShareBar, StatCard } from "../../components/bits"
+import GreetingTitle from "../../components/GreetingTitle"
 import NoBranchState from "./NoBranchState"
 import { useAppStore } from "../../store"
 import type { ReportGranularity, RevenueComparison } from "../../types"
@@ -35,7 +36,7 @@ import {
   RANGE_PRESETS,
   changeRatio,
   parseAmount,
-  describeRange,
+  describeRangeFull,
   formatCount,
   formatDayLabel,
   formatVnd,
@@ -118,7 +119,8 @@ export default function Reports() {
   if (!branchId)
     return (
       <div>
-        <PageHeader title="Tổng quan" sub="Báo cáo doanh thu của chuỗi" />
+        <GreetingTitle />
+        <PageHeader large={false} title="Tổng quan" sub="Báo cáo doanh thu của chuỗi" />
         <NoBranchState description="Tạo chi nhánh đầu tiên để bắt đầu bán hàng và xem báo cáo doanh thu." />
       </div>
     )
@@ -183,9 +185,11 @@ export default function Reports() {
 
   return (
     <div>
+      <GreetingTitle />
       <PageHeader
+        large={false}
         title="Tổng quan"
-        sub={`${scopeLabel} · ${describeRange(range)} · giờ Việt Nam`}
+        sub={`${scopeLabel} · ${describeRangeFull(range)}`}
       />
 
       {branches.length > 1 && !canCompare && (
@@ -655,7 +659,7 @@ function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; prev
           key={tile.key}
           data-testid={`report-kpi-${tile.key}`}
         >
-          <StatCard
+          <StatCard large
             label={tile.label}
             value={tile.value}
             hint={tile.hint}

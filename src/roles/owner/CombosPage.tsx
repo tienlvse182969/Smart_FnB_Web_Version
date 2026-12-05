@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, App, Card, Checkbox, Drawer, Select, Table } from "antd";
+import { Alert, App, Card, Checkbox, Select, Table } from "antd";
+import FormModal from "../../components/FormModal";
 import { ImageOff, Layers, Pencil, Plus, Store, Trash2 } from "lucide-react";
 import type { Combo, MenuCategory, MenuItem } from "../../types";
 import { combosApi, describeApiError, menuApi, showApiError } from "../../api";
 import { branchGapReasons } from "../../api/modules/combos/rules";
 import { EmptyState, PageHeader } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { money } from "../../data";
 import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import ActionButton, { ActionSwitch } from "../../plan/ActionButton";
@@ -30,6 +34,7 @@ export default function CombosPage() {
   const [error, setError] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [stickyHeight, setStickyHeight] = useState(0);
   const [editing, setEditing] = useState<Combo | "new" | null>(null);
   const [assigning, setAssigning] = useState<Combo | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -96,22 +101,17 @@ export default function CombosPage() {
 
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "—";
 
+  const { pageItems, paging } = useListPaging(shown, categoryId + "|" + status);
+
   return (
-    <div data-testid="combos-page">
+    <FillHeight testId="combos-page">
+      <StickyTop onHeight={setStickyHeight}>
       <PageHeader
         title="Combo"
         sub="Bộ món bán theo giá riêng. Mỗi thành phần là món cố định hoặc nhóm biến thể để khách chọn đúng một món."
-        extra={
-          <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")} data-testid="combo-add">
-            Thêm combo
-          </ActionButton>
-        }
       />
-      {error && (
-        <Alert type="error" showIcon style={{ marginBottom: 16 }} message="Không tải được danh sách combo" description={error} action={<ActionButton onClick={() => void load()}>Thử lại</ActionButton>} />
-      )}
-      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <Select allowClear placeholder="Tất cả danh mục" style={{ width: 200 }} value={categoryId} onChange={setCategoryId} options={categories.map((c) => ({ value: c.id, label: c.name }))} />
           <Select<StatusFilter>
             style={{ width: 160 }}
@@ -123,12 +123,25 @@ export default function CombosPage() {
               { value: "off", label: "Đã tắt" },
             ]}
           />
+          {/* nút thêm nằm cùng dòng bộ lọc, đẩy sang phải */}
+          <div style={{ marginLeft: "auto" }}>
+            <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")} data-testid="combo-add">
+              Thêm combo
+            </ActionButton>
+          </div>
         </div>
+      </Card>
+      </StickyTop>
+      {error && (
+        <Alert type="error" showIcon style={{ marginBottom: 16 }} message="Không tải được danh sách combo" description={error} action={<ActionButton onClick={() => void load()}>Thử lại</ActionButton>} />
+      )}
+      <TableCard paging={paging} unit="combo" testId="combos" loading={loading}>
         <Table<Combo>
           rowKey="id"
           loading={loading}
-          dataSource={shown}
+          dataSource={pageItems}
           pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
           scroll={{ x: 820 }}
           locale={{
             emptyText: error ? "—" : combos.length ? "Không có combo khớp bộ lọc" : (
@@ -192,7 +205,7 @@ export default function CombosPage() {
             },
           ]}
         />
-      </Card>
+      </TableCard>
 
       <ComboEditor
         target={editing}
@@ -216,7 +229,7 @@ export default function CombosPage() {
           await load();
         }}
       />
-    </div>
+    </FillHeight>
   );
 }
 
@@ -269,7 +282,13 @@ function BranchesDrawer({
   };
 
   return (
-    <Drawer title={combo ? `Gán chi nhánh · ${combo.name}` : ""} open={!!combo} onClose={requestClose} styles={{ wrapper: { width: 460 }, body: { padding: 24 } }} data-testid="combo-branches-drawer">
+    <FormModal title={combo ? `Gán chi nhánh · ${combo.name}` : ""} open={!!combo} onClose={requestClose} width={460} testId="combo-branches-drawer"
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={() => void save()} data-testid="combo-branches-save">
+        Lưu chi nhánh bán combo
+      </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 14 }}>
         Chọn các chi nhánh bán combo này. Chi nhánh bỏ chọn ngừng bán; giá riêng đã đặt cho chi nhánh được giữ.
       </div>
@@ -288,10 +307,8 @@ function BranchesDrawer({
           ) : null;
         }}
       />
-      <ActionButton type="primary" block style={{ marginTop: 20 }} loading={saving} onClick={() => void save()} data-testid="combo-branches-save">
-        Lưu chi nhánh bán combo
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 

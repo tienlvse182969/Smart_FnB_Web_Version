@@ -16,6 +16,8 @@ export type Branch = {
   /** Giờ đóng cửa dạng "HH:MM". */
   closeTime: string;
   status: BranchStatus;
+  /** Ảnh đại diện chi nhánh (URL tuyệt đối); chưa có thì rỗng. */
+  imageUrl?: string | null;
 };
 
 
@@ -49,6 +51,8 @@ export interface ApiBranch {
   country: string | null;
   timezone: string | null;
   status: ApiBranchStatus;
+  /** Đường dẫn tương đối `/uploads/branches/…` (hoặc URL ngoài); thiếu/null = chưa có ảnh (BE cũ không trả trường này). */
+  imageUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   chain: ApiChainRef;

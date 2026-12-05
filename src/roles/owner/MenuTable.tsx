@@ -1,5 +1,8 @@
-import { App, Card, Checkbox, Drawer, Modal, Input, InputNumber, Select, Switch, Table, Tag } from "antd";
-import { ArrowDown, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
+import { App, Card, Checkbox, Grid, Modal, Input, InputNumber, Pagination, Select, Steps, Switch, Table, Tag } from "antd";
+import FormModal from "../../components/FormModal";
+import StickyTop from "../../components/StickyTop";
+import FillHeight from "../../components/FillHeight";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImageOff, Pencil, Plus, Store, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { money } from "../../data";
 import type { MenuCategory, MenuExtra, MenuItem, MenuItemInput, MenuItemPatch, OptionGroup } from "../../types";
@@ -11,22 +14,24 @@ import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import { modeOf } from "../../api/flags";
 import BranchPriceNote from "./BranchPriceNote";
 import ItemExtrasEditor, { itemExtrasKey, itemExtrasProblem, type ItemExtrasValue } from "./ItemExtrasEditor";
-import OptionPreview from "./OptionPreview";
+import PosItemPreview from "./PosItemPreview";
+import ItemReview from "./ItemReview";
 import ActionButton from "../../plan/ActionButton";
 import BranchChecklist from "../../components/BranchChecklist";
 import { useWriteGuard } from "../../plan/useReadOnly";
-import { SectionTitle, ToolbarRow } from "../../components/bits";
+import { SectionTitle } from "../../components/bits";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 
 type StatusFilter = "all" | "active" | "off";
+const MENU_PAGE_SIZES = [20, 50, 100] as const;
 
 /**
  * OW-02, OW-04: Owner quản menu toàn chuỗi qua `menuApi` (real). Một giá toàn chuỗi (BR-13); tắt cấp chuỗi thì mọi chi nhánh
  * không bán được (BR-12). Danh mục quản ở màn "Danh mục món".
  */
 /** `embedded`: nằm trong tab của trang "Món & danh mục" (header thuộc trang), chỉ giữ thanh công cụ. */
-export default function MenuTable({ embedded = false }: { embedded?: boolean } = {}) {
+export default function MenuTable({ embedded = false, header, tabs, leadingActions }: { embedded?: boolean; header?: ReactNode; tabs?: ReactNode; leadingActions?: ReactNode } = {}) {
   const { message, modal } = App.useApp();
   const chainId = useAppStore((s) => s.chainId);
   const branches = useAppStore((s) => s.branches);
@@ -41,6 +46,13 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
   const [editing, setEditing] = useState<MenuItem | "new" | null>(null);
   const [excelOpen, setExcelOpen] = useState(false);
   const [assigning, setAssigning] = useState<MenuItem | null>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(MENU_PAGE_SIZES[0]);
+  // Phân trang phía client (BE trả cả danh sách): đổi bộ lọc thì về trang 1; xoá bớt món thì kẹp lại trang cuối.
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(items.length / pageSize)));
+  const pageItems = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => setPage(1), [categoryId, search, status]);
 
   const loadCategories = useCallback(async () => {
     if (!chainId) return;
@@ -103,7 +115,8 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
   };
 
   const actions = (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, ...(embedded ? { marginLeft: "auto" } : {}) }} data-testid="menu-actions">
+      {leadingActions}
       <ActionButton onClick={() => setExcelOpen(true)} icon={<Upload size={15} />}>Nhập Excel</ActionButton>
       <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")}>
         Thêm món
@@ -112,12 +125,13 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
   );
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+    <FillHeight>
+      {/* Tiêu đề trang + tab + bộ lọc cố định ở đầu vùng cuộn; chỉ danh sách món bên dưới cuộn (như màn Đơn hàng). */}
+      <StickyTop testId="menu-sticky-header" onHeight={setStickyHeight}>
+      {header}
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: embedded ? "8px 20px 16px" : 16 } }}>
       {embedded ? (
-        <ToolbarRow
-          sub="Bật/tắt kinh doanh ở cấp chuỗi — chi nhánh không bật lại được món đã tắt."
-          extra={actions}
-        />
+        tabs
       ) : (
         <SectionTitle
           title="Quản lý menu"
@@ -126,7 +140,7 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
         />
       )}
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <Select
           allowClear
           placeholder="Tất cả danh mục"
@@ -146,15 +160,21 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
           ]}
         />
         <Input.Search allowClear placeholder="Tìm theo tên hoặc SKU" style={{ maxWidth: 300 }} onSearch={setSearch} />
+        {embedded && actions}
       </div>
+      </Card>
+      </StickyTop>
 
+      <Card style={{ borderRadius: 14, flex: 1, display: "flex", flexDirection: "column" }} styles={{ body: { padding: 0, flex: 1, display: "flex", flexDirection: "column" } }}>
+      <div style={{ flex: 1 }}>
       <Table<MenuItem>
-        dataSource={items}
+        dataSource={pageItems}
         rowKey="id"
         loading={loading}
         pagination={false}
         size="middle"
         scroll={{ x: 860 }}
+        sticky={{ offsetHeader: stickyHeight }}
         locale={{ emptyText: "Chưa có món nào khớp bộ lọc" }}
         columns={[
           {
@@ -206,6 +226,46 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
         ]}
       />
 
+      </div>
+      {/* Chân bảng dính đáy vùng cuộn: tổng số món (trái) và phân trang (phải) cùng một hàng, nền đặc để dòng cuộn qua không lộ. */}
+      <div
+        data-testid="menu-footer"
+        style={{
+          position: "sticky",
+          bottom: 0,
+          zIndex: 99,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "4px 16px",
+          padding: "8px 16px",
+          background: palette.surface,
+          borderTop: "1px solid var(--ant-color-border-secondary)",
+          borderRadius: "0 0 14px 14px",
+        }}
+      >
+        <span data-testid="menu-total" style={{ fontSize: 13, color: palette.textMuted }}>
+          {loading && items.length === 0 ? "Đang tải…" : `${items.length.toLocaleString("vi-VN")} món`}
+        </span>
+        <Pagination
+          size="small"
+          current={currentPage}
+          pageSize={pageSize}
+          total={items.length}
+          showSizeChanger
+          pageSizeOptions={MENU_PAGE_SIZES.map(String)}
+          showTotal={(total, range) => `${range[0]}–${range[1]} / ${total}`}
+          onChange={(next, size) => {
+            if (size !== pageSize) {
+              setPageSize(size);
+              setPage(1);
+            } else setPage(next);
+          }}
+        />
+      </div>
+      </Card>
+
       <Modal title="Nhập menu từ Excel" open={excelOpen} onCancel={() => setExcelOpen(false)}
         footer={null} width="min(1100px, 95vw)" styles={{ body: { maxHeight: "72vh", overflowY: "auto" } }}>
         <MenuImportForm key={chainId} excel onImported={() => {
@@ -233,7 +293,7 @@ export default function MenuTable({ embedded = false }: { embedded?: boolean } =
           await loadItems();
         }}
       />
-    </Card>
+    </FillHeight>
   );
 }
 
@@ -286,15 +346,19 @@ function AssignDrawer({
   };
 
   return (
-    <Drawer title={item ? `Gán chi nhánh · ${item.name}` : ""} open={!!item} onClose={onClose} styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}>
+    <FormModal title={item ? `Gán chi nhánh · ${item.name}` : ""} open={!!item} onClose={onClose} width={420}
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={save}>
+        Lưu chi nhánh bán món
+      </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 14 }}>
         Chọn các chi nhánh bán món này. Chi nhánh bỏ chọn sẽ ngừng bán; chi nhánh mới chọn do Store Manager bật "còn bán" mỗi ngày.
       </div>
       <BranchChecklist branches={branches} value={selected} onChange={setSelected} testId="item-branches" />
-      <ActionButton type="primary" block style={{ marginTop: 20 }} loading={saving} onClick={save}>
-        Lưu chi nhánh bán món
-      </ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 
@@ -327,6 +391,8 @@ function ItemDrawer({
   const [prep, setPrep] = useState<number | null>(null);
   const [branchIds, setBranchIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // Bước đang soạn của trình thêm/sửa món (0: thông tin, 1: ảnh & bán, 2: tuỳ chọn & topping).
+  const [step, setStep] = useState(0);
   // Tuỳ chọn món (OW-03): nhóm gắn vào món lấy từ `optionsApi`.
   const [allGroups, setAllGroups] = useState<OptionGroup[]>([]);
   const [groupIds, setGroupIds] = useState<string[]>([]);
@@ -382,6 +448,8 @@ function ItemDrawer({
     setNoBatch(existing ? !existing.allowBatching : false);
     // Tạo mới: mặc định chọn sẵn mọi chi nhánh và gửi branchIds tường minh.
     setBranchIds(branches.map((b) => b.id));
+    setStep(0);
+    setExtrasServerError(null);
   }, [item]);
 
   useEffect(() => {
@@ -411,8 +479,10 @@ function ItemDrawer({
     setName(value);
   };
 
-  const valid =
-    !!categoryId && !!name.trim() && price !== null && Number.isInteger(price) && price >= 0 && (!isNew || branchIds.length > 0) && !itemExtrasProblem(extras);
+  const infoValid = !!categoryId && !!name.trim() && price !== null && Number.isInteger(price) && price >= 0;
+  const sellValid = !isNew || branchIds.length > 0;
+  const extrasValid = !itemExtrasProblem(extras);
+  const valid = infoValid && sellValid && extrasValid;
 
   /** Gắn nhóm tuỳ chọn cho món bằng MỘT lệnh `setItemGroups`, chỉ khi danh sách đổi. Cờ "không gom món" đi cùng lệnh lưu món (`allowBatching`). */
   const saveItemOptions = async (itemId: string, created: boolean) => {
@@ -508,79 +578,209 @@ function ItemDrawer({
     }
   };
 
+  // Trình từng bước: bên trái Brand Manager thiết lập, bên phải xem trước thẻ món + bảng tuỳ chọn tại POS.
+  const steps = [
+    { title: "Thông tin món", description: "Danh mục, tên, giá", ok: infoValid },
+    { title: "Ảnh & bán", description: isNew ? "Ảnh, pha chế, chi nhánh" : "Ảnh, pha chế", ok: sellValid },
+    { title: "Tuỳ chọn & topping", description: "Bảng chọn khi gọi món", ok: extrasValid },
+    { title: "Xem lại", description: "Tổng kết trước khi lưu", ok: true },
+  ];
+  const lastStep = steps.length - 1;
+  // Món mới: chỉ sang bước sau khi các bước trước hợp lệ. Sửa món: nhảy tự do giữa các bước và lưu ở bước nào cũng được.
+  const reachable = (target: number) => steps.slice(0, target).every((s) => s.ok);
+  const goTo = (target: number) => {
+    if (target < 0 || target > lastStep || !reachable(target)) return;
+    setStep(target);
+  };
+  const screens = Grid.useBreakpoint();
+  const wide = !!screens.lg;
+  const groups = groupIds.flatMap((id) => allGroups.find((g) => g.id === id) ?? []);
+  const categoryName = categories.find((c) => c.id === categoryId)?.name ?? null;
+  const extrasProblem = itemExtrasProblem(extras);
+  // Chỗ còn thiếu, hiện ở bước Xem lại (cùng điều kiện với `valid`).
+  const problems = [
+    !categoryId && "chưa chọn danh mục",
+    !name.trim() && "chưa nhập tên món",
+    (price === null || !Number.isInteger(price) || price < 0) && "giá chưa hợp lệ",
+    !sellValid && "chưa chọn chi nhánh bán",
+    extrasProblem && `topping: ${extrasProblem}`,
+  ].filter((p): p is string => !!p);
+
   return (
-    <Drawer
-      title={isNew ? "Thêm món" : `Sửa món · ${existing?.name ?? ""}`}
+    <FormModal
+      title={<span data-testid="item-modal-title" style={{ fontSize: 20, fontWeight: 700 }}>{isNew ? "Thêm món" : `Sửa món · ${existing?.name ?? ""}`}</span>}
       open={!!item}
       onClose={requestClose}
-      styles={{ wrapper: { width: 440 }, body: { padding: 24 } }}
+      width={1080}
+      testId="item-modal"
+      // Màn rộng: cột thiết lập và cột xem trước cuộn riêng; màn hẹp xếp chồng nên cuộn chung cả thân.
+      scrollBody={!wide}
+      footer={
+        <>
+          {step > 0 && (
+            <ActionButton icon={<ArrowLeft size={15} />} onClick={() => goTo(step - 1)} data-testid="item-back">
+              Quay lại
+            </ActionButton>
+          )}
+          {step < lastStep && (
+            <ActionButton type={isNew ? "primary" : "default"} disabled={!steps[step].ok} onClick={() => goTo(step + 1)} data-testid="item-next">
+              Tiếp theo <ArrowRight size={15} />
+            </ActionButton>
+          )}
+          {(!isNew || step === lastStep) && (
+            <ActionButton type="primary" loading={saving} disabled={!valid} onClick={save} data-testid="item-save">
+              {isNew ? "Thêm món" : "Lưu món"}
+            </ActionButton>
+          )}
+        </>
+      }
     >
-      <Field label="Danh mục">
-        <Select
-          style={{ width: "100%" }}
-          value={categoryId}
-          onChange={setCategoryId}
-          placeholder={categories.length ? "Chọn danh mục" : "Chưa có danh mục — tạo ở màn Danh mục món"}
-          options={categories.map((c) => ({ value: c.id, label: c.isActive ? c.name : `${c.name} (đang ẩn)` }))}
-        />
-      </Field>
-      <Field label="Tên món">
-        <Input value={name} maxLength={150} onChange={(e) => onName(e.target.value)} placeholder="VD: Trà sữa trân châu" />
-      </Field>
-      {/* SKU do hệ thống tự sinh từ tên món khi tạo; chỉ hiện để tra cứu khi sửa. */}
-      {existing && (
-        <Field label="SKU (hệ thống tự tạo)">
-          <Input value={existing.sku} disabled />
-        </Field>
-      )}
-      <Field label="Giá (₫, số nguyên)">
-        <MoneyInput value={price} onChange={setPrice} />
-        {existing && <BranchPriceNote type="ITEM" productId={existing.id} chainPrice={existing.price} />}
-      </Field>
-      <Field label="Mô tả">
-        <Input.TextArea value={description} maxLength={2000} rows={2} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
-      <Field label="Ảnh món">
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <Thumb url={imagePreview || imageUrl.trim() || null} size={56} />
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", border: `1px solid ${palette.textSubtle}`, borderRadius: 8, cursor: "pointer" }}>
-            <Upload size={15} /> {imageFile ? "Đổi ảnh" : "Tải ảnh từ máy"}
-            <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => { chooseImage(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
-          {imageFile && <ActionButton size="small" onClick={() => setImageFile(null)}>Bỏ chọn</ActionButton>}
+      <div
+        style={
+          wide
+            ? { flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr) 380px", gap: 0 }
+            : { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 28 }
+        }
+      >
+        <div style={wide ? { minHeight: 0, display: "flex", flexDirection: "column", paddingRight: 24 } : undefined}>
+          <Steps
+            size="small"
+            current={step}
+            onChange={goTo}
+            data-testid="item-steps"
+            style={{ marginBottom: 22, flexShrink: 0 }}
+            items={steps.map((s, i) => ({
+              title: s.title,
+              content: s.description,
+              disabled: !reachable(i),
+              status: i === step ? "process" : i < step ? (s.ok ? "finish" : "error") : "wait",
+            }))}
+          />
+
+          {/* Các bước giữ cố định ở đầu cột; chỉ phần ô nhập bên dưới cuộn. */}
+          <div data-testid="item-setup-scroll" style={wide ? { flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 8 } : undefined}>
+            {step === 0 && (
+              <div data-testid="item-step-info">
+                <Field label="Danh mục">
+                  <Select
+                    style={{ width: "100%" }}
+                    value={categoryId}
+                    onChange={setCategoryId}
+                    placeholder={categories.length ? "Chọn danh mục" : "Chưa có danh mục — tạo ở tab Danh mục"}
+                    options={categories.map((c) => ({ value: c.id, label: c.isActive ? c.name : `${c.name} (đang ẩn)` }))}
+                  />
+                </Field>
+                <Field label="Tên món">
+                  <Input value={name} maxLength={150} onChange={(e) => onName(e.target.value)} placeholder="VD: Trà sữa trân châu" />
+                </Field>
+                {/* SKU do hệ thống tự sinh từ tên món khi tạo; chỉ hiện để tra cứu khi sửa. */}
+                {existing && (
+                  <Field label="SKU (hệ thống tự tạo)">
+                    <Input value={existing.sku} disabled />
+                  </Field>
+                )}
+                <Field label="Giá (₫, số nguyên)">
+                  <MoneyInput value={price} onChange={setPrice} />
+                  {existing && <BranchPriceNote type="ITEM" productId={existing.id} chainPrice={existing.price} />}
+                </Field>
+                <Field label="Mô tả (tuỳ chọn)">
+                  <Input.TextArea value={description} maxLength={2000} rows={3} onChange={(e) => setDescription(e.target.value)} />
+                </Field>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div data-testid="item-step-sell">
+                <Field label="Ảnh món">
+                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <Thumb url={imagePreview || imageUrl.trim() || null} size={56} />
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 12px", border: `1px solid ${palette.textSubtle}`, borderRadius: 8, cursor: "pointer" }}>
+                      <Upload size={15} /> {imageFile ? "Đổi ảnh" : "Tải ảnh từ máy"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} onChange={(e) => { chooseImage(e.target.files?.[0]); e.target.value = ""; }} />
+                    </label>
+                    {imageFile && <ActionButton size="small" onClick={() => setImageFile(null)}>Bỏ chọn</ActionButton>}
+                  </div>
+                  <div style={{ fontSize: 12, color: palette.textSubtle, marginTop: 6 }}>JPEG, PNG hoặc WebP · tối đa 5 MB · nên dùng ảnh vuông (thẻ món ở POS cắt ảnh vuông). Ảnh được tải lên khi lưu món.</div>
+                  <Input value={imageUrl} maxLength={500} disabled={!!imageFile} onChange={(e) => setImageUrl(e.target.value)} placeholder="Hoặc dán URL ảnh https://…" style={{ marginTop: 8 }} />
+                </Field>
+                <Field label="Thời gian pha (phút, tuỳ chọn)">
+                  <InputNumber value={prep} onChange={setPrep} style={{ width: "100%" }} min={0} max={1440} precision={0} />
+                </Field>
+                {isNew && (
+                  <Field label="Chi nhánh bán món">
+                    <BranchChecklist branches={branches.map(({ id, name }) => ({ id, name }))} value={branchIds} onChange={setBranchIds} gap={8} testId="new-item-branches" />
+                    {!sellValid && <div style={{ fontSize: 12, color: palette.error.text, marginTop: 6 }}>Chọn ít nhất một chi nhánh bán món.</div>}
+                  </Field>
+                )}
+              </div>
+            )}
+
+            {step === 2 && (
+              <div data-testid="item-step-options">
+                <Field label="Tuỳ chọn món">
+                  <ItemOptions allGroups={allGroups} groupIds={groupIds} onGroups={setGroupIds} noBatch={noBatch} onNoBatch={setNoBatch} />
+                </Field>
+                <Field label="Topping">
+                  <ItemExtrasEditor
+                    library={extraLibrary}
+                    value={extras}
+                    onChange={(next) => {
+                      setExtras(next);
+                      setExtrasServerError(null);
+                    }}
+                    serverError={extrasServerError}
+                  />
+                </Field>
+              </div>
+            )}
+
+            {step === 3 && (
+              <ItemReview
+                onEdit={goTo}
+                saveLabel={isNew ? "Thêm món" : "Lưu món"}
+                data={{
+                  isNew,
+                  categoryName,
+                  name: name.trim(),
+                  sku: existing?.sku ?? null,
+                  price,
+                  description: description.trim(),
+                  imageUrl: imagePreview || imageUrl.trim() || null,
+                  prepMinutes: prep,
+                  noBatch,
+                  branches: isNew ? { chosen: branches.filter((b) => branchIds.includes(b.id)).map((b) => b.name), total: branches.length } : null,
+                  enabledBranchCount: existing?.enabledBranchCount ?? null,
+                  groups,
+                  extras: extras.links,
+                  problems,
+                }}
+              />
+            )}
+          </div>
         </div>
-        <div style={{ fontSize: 12, color: palette.textSubtle, marginTop: 6 }}>JPEG, PNG hoặc WebP · tối đa 5 MB. Ảnh được tải lên khi bấm Lưu món.</div>
-        <Input value={imageUrl} maxLength={500} disabled={!!imageFile} onChange={(e) => setImageUrl(e.target.value)} placeholder="Hoặc dán URL ảnh https://…" style={{ marginTop: 8 }} />
-      </Field>
-      <Field label="Thời gian pha (phút, tuỳ chọn)">
-        <InputNumber value={prep} onChange={setPrep} style={{ width: "100%" }} min={0} max={1440} precision={0} />
-      </Field>
-      {isNew && (
-        <Field label="Chi nhánh bán món">
-          <BranchChecklist branches={branches.map(({ id, name }) => ({ id, name }))} value={branchIds} onChange={setBranchIds} gap={8} testId="new-item-branches" />
-        </Field>
-      )}
-      <Field label="Tuỳ chọn món">
-        <ItemOptions allGroups={allGroups} groupIds={groupIds} onGroups={setGroupIds} noBatch={noBatch} onNoBatch={setNoBatch} />
-      </Field>
-      <Field label="Topping">
-        <ItemExtrasEditor
-          library={extraLibrary}
-          value={extras}
-          onChange={(next) => {
-            setExtras(next);
-            setExtrasServerError(null);
-          }}
-          serverError={extrasServerError}
-        />
-      </Field>
-      <Field label="Xem trước tại POS">
-        <OptionPreview itemName={name.trim()} itemPrice={price ?? 0} groups={groupIds.flatMap((id) => allGroups.find((g) => g.id === id) ?? [])} />
-      </Field>
-      <ActionButton type="primary" block style={{ marginTop: 8 }} loading={saving} disabled={!valid} onClick={save} data-testid="item-save">
-        {isNew ? "Thêm món" : "Lưu món"}
-      </ActionButton>
-    </Drawer>
+
+        <div
+          data-testid="item-preview-scroll"
+          style={
+            wide
+              ? { minHeight: 0, overflowY: "auto", paddingLeft: 24, paddingRight: 8, borderLeft: `1px solid ${palette.lineSubtle}` }
+              : { paddingTop: 20, borderTop: `1px solid ${palette.lineSubtle}` }
+          }
+        >
+          <PosItemPreview
+            name={name.trim()}
+            price={price}
+            description={description.trim()}
+            imageUrl={imagePreview || imageUrl.trim() || null}
+            categoryName={categoryName}
+            isNew={isNew}
+            discontinued={!!existing && !existing.isActive}
+            groups={groups}
+            extras={extras.links}
+          />
+        </div>
+      </div>
+    </FormModal>
   );
 }
 

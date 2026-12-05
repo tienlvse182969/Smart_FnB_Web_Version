@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, App, Card, Input, Modal, Table } from "antd";
+import { Alert, App, Input, Modal, Table } from "antd";
 import { CirclePlus, Image as ImageIcon, Pencil, Plus } from "lucide-react";
 import type { MenuExtra } from "../../types";
 import { describeApiError, extrasApi, showApiError } from "../../api";
@@ -7,6 +7,9 @@ import { MAX_EXTRA_NAME, validateExtra } from "../../api/modules/extras/rules";
 import ImageUploadField from "../../components/ImageUploadField";
 import MoneyInput from "../../components/MoneyInput";
 import { EmptyState, PageHeader } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { money } from "../../data";
 import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
 import ActionButton, { ActionSwitch } from "../../plan/ActionButton";
@@ -25,6 +28,8 @@ export default function ExtrasLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<MenuExtra | "new" | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, paging } = useListPaging(rows);
 
   const load = useCallback(async () => {
     if (!chainId) return;
@@ -84,7 +89,8 @@ export default function ExtrasLibrary() {
   const names = useMemo(() => rows.map((r) => ({ id: r.id, name: r.name })), [rows]);
 
   return (
-    <div data-testid="extras-library">
+    <FillHeight testId="extras-library">
+      <StickyTop onHeight={setStickyHeight}>
       <PageHeader
         title="Topping"
         sub="Thư viện topping của chuỗi. Gắn vào từng món ở khung Sửa món để đặt giá cộng thêm và số phần tối đa."
@@ -94,6 +100,7 @@ export default function ExtrasLibrary() {
           </ActionButton>
         }
       />
+      </StickyTop>
       {error && (
         <Alert
           type="error"
@@ -104,12 +111,19 @@ export default function ExtrasLibrary() {
           action={<ActionButton onClick={() => void load()}>Thử lại</ActionButton>}
         />
       )}
-      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+      <TableCard
+        paging={paging}
+        unit="topping"
+        testId="extras"
+        loading={loading}
+        hint={{ id: "extras", content: "Máy chủ không xoá topping: Tắt để ngừng bán. Đổi giá mặc định chỉ áp cho lần gắn sau, giá đã gắn theo từng món giữ nguyên." }}
+      >
         <Table<MenuExtra>
           rowKey="id"
           loading={loading}
-          dataSource={rows}
+          dataSource={pageItems}
           pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
           locale={{
             emptyText: error ? "—" : (
               <EmptyState
@@ -156,10 +170,7 @@ export default function ExtrasLibrary() {
             },
           ]}
         />
-        <div style={{ fontSize: 12, color: palette.textSubtle, marginTop: 12 }}>
-          Máy chủ không xoá topping: Tắt để ngừng bán. Đổi giá mặc định chỉ áp cho lần gắn sau, giá đã gắn theo từng món giữ nguyên.
-        </div>
-      </Card>
+      </TableCard>
       <ExtraModal
         target={editing}
         existingNames={names}
@@ -170,7 +181,7 @@ export default function ExtrasLibrary() {
           await load();
         }}
       />
-    </div>
+    </FillHeight>
   );
 }
 

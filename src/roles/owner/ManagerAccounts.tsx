@@ -1,4 +1,5 @@
-import { App, Card, Drawer, Input, Select, Table, Tabs, Tag } from "antd";
+import { App, Card, Input, Select, Table, Tabs, Tag } from "antd";
+import FormModal from "../../components/FormModal";
 import { KeyRound, Lock, Plus, Unlock, UserCog, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AccountStatus, StaffInvitationInput, ManagerAccount, ManagerPage, StaffAccount } from "../../types";
@@ -6,8 +7,12 @@ import { formatDateTime } from "../../lib/reportFormat";
 import { accountApi, showApiError } from "../../api";
 import ActionButton from "../../plan/ActionButton";
 import RemoveAccountModal from "../../components/RemoveAccountModal";
+import AccountIdentity from "../../components/AccountIdentity";
 import { useWriteGuard } from "../../plan/useReadOnly";
-import { AccentBadge, EmptyState, PageHeader } from "../../components/bits";
+import { EmptyState, PageHeader } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 import StaffReasonModal from "../branch/StaffReasonModal";
@@ -35,6 +40,11 @@ export default function ManagerAccounts() {
   const [data, setData] = useState<ManagerPage>({ items: [], pagination: { page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 } });
   const [loading, setLoading] = useState(false);
   const [staff, setStaff] = useState<StaffAccount[]>([]);
+  const [tab, setTab] = useState<"managers" | "staff">("managers");
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const staffPaging = useListPaging(staff);
+  // Danh sách Store Manager phân trang ở BE (PAGE_SIZE cố định): chân bảng chỉ đổi trang.
+  const managerPaging = { total: data.pagination.total, current: data.pagination.page, pageSize: PAGE_SIZE, onChange: (next: number) => setPage(next) };
   const [adding, setAdding] = useState(false);
   const [legacyTarget, setLegacyTarget] = useState<{ id: string; name: string; login: string } | null>(null);
 
@@ -146,225 +156,217 @@ export default function ManagerAccounts() {
   };
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+    <FillHeight>
+      {/* Tiêu đề nằm NGOÀI card, cố định cùng tab và bộ lọc ở đầu vùng cuộn, như màn Đơn hàng. */}
+      <StickyTop onHeight={setStickyHeight}>
       <PageHeader
         title="Tài khoản quản lý"
         sub="Mời Store Manager qua email; xem danh sách Thu ngân và Pha chế của các chi nhánh"
-        extra={
-          <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="create-manager" onClick={() => setAdding(true)}>
-            Mời Store Manager
-          </ActionButton>
-        }
       />
-      <Tabs
-        items={[
-          {
-            key: "managers",
-            label: <span>Store Manager <AccentBadge>{data.pagination.total}</AccentBadge></span>,
-            children: (
-              <>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-                  <Input.Search
-                    allowClear
-                    placeholder="Tìm theo tên, mã hoặc tài khoản"
-                    style={{ maxWidth: 300 }}
-                    onSearch={(v) => {
-                      setPage(1);
-                      setSearch(v);
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: "8px 20px 16px" } }}>
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => setTab(key === "staff" ? "staff" : "managers")}
+          tabBarStyle={{ marginBottom: tab === "managers" ? 12 : 0 }}
+          items={[
+            { key: "managers", label: "Quản lý cửa hàng" },
+            { key: "staff", label: "Thu ngân & Pha chế" },
+          ]}
+        />
+        {tab === "managers" && (
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                    <Input.Search
+                      allowClear
+                      placeholder="Tìm theo tên, mã hoặc tài khoản"
+                      style={{ maxWidth: 300 }}
+                      onSearch={(v) => {
+                        setPage(1);
+                        setSearch(v);
+                      }}
+                    />
+                    <Select<AccountStatus | "all">
+                      style={{ width: 170 }}
+                      value={status ?? "all"}
+                      onChange={(v) => {
+                        setPage(1);
+                        setStatus(v === "all" ? undefined : v);
+                      }}
+                      options={[{ value: "all", label: "Mọi trạng thái" }, ...(Object.keys(STATUS_LABEL) as AccountStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
+                    />
+                    {/* nút mời nằm cùng dòng tìm kiếm/bộ lọc, đẩy sang phải */}
+                    <div style={{ marginLeft: "auto" }}>
+                      <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="create-manager" onClick={() => setAdding(true)}>
+                        Mời Store Manager
+                      </ActionButton>
+                    </div>
+          </div>
+        )}
+      </Card>
+      </StickyTop>
+      {tab === "managers" ? (
+        <TableCard paging={managerPaging} fixedSize unit="Store Manager" testId="managers" loading={loading}>
+                  <Table<ManagerAccount>
+                    dataSource={data.items}
+                    sticky={{ offsetHeader: stickyHeight }}
+                    rowKey="id"
+                    loading={loading}
+                    size="middle"
+                    scroll={{ x: 860 }}
+                    locale={{
+                      emptyText:
+                        search || status ? (
+                          "Chưa có Store Manager nào khớp"
+                        ) : (
+                          <EmptyState
+                            icon={<UserCog size={24} />}
+                            title="Chưa có Store Manager nào"
+                            description="Mời Store Manager qua email để họ quản lý từng chi nhánh."
+                            actionNode={<ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" onClick={() => setAdding(true)}>Mời Store Manager</ActionButton>}
+                          />
+                        ),
                     }}
+                    pagination={false}
+                    columns={[
+                      {
+                        title: "Tài khoản",
+                        dataIndex: "name",
+                        render: (v: string, r) => (
+                          <AccountIdentity name={v} email={r.email}>
+                            {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
+                          </AccountIdentity>
+                        ),
+                      },
+                      {
+                        title: "Chi nhánh được gán",
+                        dataIndex: "branchId",
+                        render: (id: string, r) => (
+                          <Select
+                            value={id}
+                            size="small"
+                            style={{ width: 190 }}
+                            disabled={writeGuard.disabled}
+                            onChange={(v) => confirmTransfer(r, v)}
+                            options={branches.map((b) => ({ value: b.id, label: b.name }))}
+                          />
+                        ),
+                      },
+                      {
+                        title: "Trạng thái",
+                        dataIndex: "status",
+                        render: (s: AccountStatus, r) => (
+                          <span
+                            style={{
+                              background: s === "ACTIVE" ? palette.success.bg : s === "SUSPENDED" ? palette.error.bg : palette.paperSubtle,
+                              color: s === "ACTIVE" ? palette.success.text : s === "SUSPENDED" ? palette.error.text : palette.textMuted,
+                              padding: "3px 10px",
+                              borderRadius: 999,
+                              fontSize: 12,
+                              fontWeight: 500,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {r.invitationState === "CANCELLED" ? "Đã huỷ lời mời" : r.invitationState === "PENDING" ? "Chờ kích hoạt" : STATUS_LABEL[s]}
+                          </span>
+                        ),
+                      },
+                      { title: "Đăng nhập gần nhất", dataIndex: "lastLoginAt", render: (v: string | null) => (v ? formatDateTime(v) : "Chưa từng") },
+                      {
+                        title: "",
+                        key: "act",
+                        align: "right",
+                        render: (_, r) => actions(r),
+                      },
+                    ]}
                   />
-                  <Select<AccountStatus | "all">
-                    style={{ width: 170 }}
-                    value={status ?? "all"}
-                    onChange={(v) => {
-                      setPage(1);
-                      setStatus(v === "all" ? undefined : v);
-                    }}
-                    options={[{ value: "all", label: "Mọi trạng thái" }, ...(Object.keys(STATUS_LABEL) as AccountStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
+        </TableCard>
+      ) : (
+        <TableCard paging={staffPaging.paging} unit="tài khoản" testId="staff">
+                  <Table<StaffAccount>
+                    dataSource={staffPaging.pageItems}
+                    sticky={{ offsetHeader: stickyHeight }}
+                    rowKey="id"
+                    pagination={false}
+                    size="middle"
+                    columns={[
+                      {
+                        title: "Tài khoản",
+                        dataIndex: "name",
+                        render: (v, r) => (
+                          <AccountIdentity name={v} email={r.email}>
+                            {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
+                          </AccountIdentity>
+                        ),
+                      },
+                      { title: "Vai trò", dataIndex: "role", render: (r: string) => <Tag>{STAFF_ROLE_VI[r] ?? r}</Tag> },
+                      { title: "Chi nhánh", dataIndex: "branchName" },
+                      {
+                        title: "Trạng thái",
+                        dataIndex: "status",
+                        render: (s: AccountStatus, r) => <Tag color={s === "ACTIVE" ? "green" : undefined}>{r.invitationState === "CANCELLED" ? "Đã huỷ lời mời" : r.invitationState === "PENDING" ? "Chờ kích hoạt" : STATUS_LABEL[s]}</Tag>,
+                      },
+                    ]}
                   />
-                </div>
-                <Table<ManagerAccount>
-                  dataSource={data.items}
-                  rowKey="id"
-                  loading={loading}
-                  size="middle"
-                  scroll={{ x: 860 }}
-                  locale={{
-                    emptyText:
-                      search || status ? (
-                        "Chưa có Store Manager nào khớp"
-                      ) : (
-                        <EmptyState
-                          icon={<UserCog size={24} />}
-                          title="Chưa có Store Manager nào"
-                          description="Mời Store Manager qua email để họ quản lý từng chi nhánh."
-                          actionNode={<ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" onClick={() => setAdding(true)}>Mời Store Manager</ActionButton>}
-                        />
-                      ),
-                  }}
-                  pagination={{
-                    current: data.pagination.page,
-                    pageSize: PAGE_SIZE,
-                    total: data.pagination.total,
-                    showSizeChanger: false,
-                    hideOnSinglePage: true,
-                    onChange: setPage,
-                  }}
-                  columns={[
-                    {
-                      title: "Tài khoản",
-                      dataIndex: "name",
-                      render: (v: string, r) => (
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{v}</div>
-                          <div style={{ fontSize: 12, color: palette.textSubtle }}>
-                            {r.email}
-                          </div>
-                          {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
-                        </div>
-                      ),
-                    },
-                    {
-                      title: "Chi nhánh được gán",
-                      dataIndex: "branchId",
-                      render: (id: string, r) => (
-                        <Select
-                          value={id}
-                          size="small"
-                          style={{ width: 190 }}
-                          disabled={writeGuard.disabled}
-                          onChange={(v) => confirmTransfer(r, v)}
-                          options={branches.map((b) => ({ value: b.id, label: b.name }))}
-                        />
-                      ),
-                    },
-                    {
-                      title: "Trạng thái",
-                      dataIndex: "status",
-                      render: (s: AccountStatus, r) => (
-                        <span
-                          style={{
-                            background: s === "ACTIVE" ? palette.success.bg : s === "SUSPENDED" ? palette.error.bg : palette.paperSubtle,
-                            color: s === "ACTIVE" ? palette.success.text : s === "SUSPENDED" ? palette.error.text : palette.textMuted,
-                            padding: "3px 10px",
-                            borderRadius: 999,
-                            fontSize: 12,
-                            fontWeight: 500,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {r.invitationState === "CANCELLED" ? "Đã huỷ lời mời" : r.invitationState === "PENDING" ? "Chờ kích hoạt" : STATUS_LABEL[s]}
-                        </span>
-                      ),
-                    },
-                    { title: "Đăng nhập gần nhất", dataIndex: "lastLoginAt", render: (v: string | null) => (v ? formatDateTime(v) : "Chưa từng") },
-                    {
-                      title: "",
-                      key: "act",
-                      align: "right",
-                      render: (_, r) => actions(r),
-                    },
-                  ]}
-                />
-              </>
-            ),
-          },
-          {
-            key: "staff",
-            label: <span>Thu ngân &amp; Pha chế <AccentBadge>{staff.length}</AccentBadge></span>,
-            children: (
-              <>
-                <Table<StaffAccount>
-                  dataSource={staff}
-                  rowKey="id"
-                  pagination={false}
-                  size="middle"
-                  columns={[
-                    {
-                      title: "Tài khoản",
-                      dataIndex: "name",
-                      render: (v, r) => (
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{v}</div>
-                          <div style={{ fontSize: 12, color: palette.textSubtle }}>{r.email}</div>
-                          {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
-                        </div>
-                      ),
-                    },
-                    { title: "Vai trò", dataIndex: "role", render: (r: string) => <Tag>{STAFF_ROLE_VI[r] ?? r}</Tag> },
-                    { title: "Chi nhánh", dataIndex: "branchName" },
-                    {
-                      title: "Trạng thái",
-                      dataIndex: "status",
-                      render: (s: AccountStatus, r) => <Tag color={s === "ACTIVE" ? "green" : undefined}>{r.invitationState === "CANCELLED" ? "Đã huỷ lời mời" : r.invitationState === "PENDING" ? "Chờ kích hoạt" : STATUS_LABEL[s]}</Tag>,
-                    },
-                  ]}
-                />
-              </>
-            ),
-          },
-        ]}
-      />
-
-      <RemoveAccountModal
-        target={removeTarget}
-        loadPreview={removalPreview}
-        submit={removeAccount}
-        onClose={() => setRemoveTarget(null)}
-        onRemoved={async (mode) => {
-          setRemoveTarget(null);
-          message.success(((mode) => mode === "DELETE" ? "Đã xoá hẳn tài khoản; email có thể được mời lại" : "Đã ẩn danh tài khoản: lịch sử được giữ, email đã được giải phóng")(mode));
-          await Promise.all([loadManagers(), loadStaff()]);
-          await useAppStore.getState().loadScope({ silent: true });
-        }}
-      />
-
-      <AddAccountDrawer
-        open={adding}
-        branches={branches}
-        onClose={() => setAdding(false)}
-        onSave={async (input) => {
-          if (!tenantId) return false;
-          try {
-            const { account: acc, expiresAt, emailStatus } = await accountApi.inviteAccount(tenantId, input);
-            setAdding(false);
-            modal.success({
-              title: "Đã tạo tài khoản Store Manager",
-              content: (
-                <div data-testid="password-setup-notice" style={{ fontSize: 13.5, lineHeight: 1.8 }}>
-                  Tài khoản <b>{acc.email}</b> đang chờ đặt mật khẩu. {emailNotice(emailStatus)} Link hết hạn lúc {formatDateTime(expiresAt)}.
-                </div>
-              ),
-            });
-            await loadManagers();
-            await loadStaff();
+        </TableCard>
+      )}
+        <RemoveAccountModal
+          target={removeTarget}
+          loadPreview={removalPreview}
+          submit={removeAccount}
+          onClose={() => setRemoveTarget(null)}
+          onRemoved={async (mode) => {
+            setRemoveTarget(null);
+            message.success(((mode) => mode === "DELETE" ? "Đã xoá hẳn tài khoản; email có thể được mời lại" : "Đã ẩn danh tài khoản: lịch sử được giữ, email đã được giải phóng")(mode));
+            await Promise.all([loadManagers(), loadStaff()]);
             await useAppStore.getState().loadScope({ silent: true });
-            return true;
-          } catch (err) {
-            showApiError(message.error, err, "Không tạo được — có thể đã vượt hạn mức gói");
-            return false;
-          }
-        }}
-      />
-      <StaffReasonModal open={!!reasonFor} busy={reasonBusy} kind={reasonFor?.kind ?? "reset"} staffName={reasonFor?.account.name ?? ""} email={reasonFor?.account.email ?? ""} roleLabel="Nhân viên" branchName={reasonFor?.account.branchName ?? ""} pending={reasonFor?.account.invitationState === "PENDING"} onCancel={() => { if (!reasonBusy) setReasonFor(null); }} onSubmit={(reason) => void submitReason(reason)} />
-      <LegacyEmailDrawer
-        target={legacyTarget}
-        onClose={() => setLegacyTarget(null)}
-        onSave={async (email, reason) => {
-          if (!legacyTarget) return false;
-          try {
-            const { expiresAt, emailStatus } = await accountApi.attachLegacyEmail(legacyTarget.id, email, reason);
-            setLegacyTarget(null);
-            modal.success({ title: "Đã chuyển sang đăng nhập bằng email", content: <div style={{ fontSize: 13.5, lineHeight: 1.8 }}>Mật khẩu cũ và các phiên đã bị thu hồi. Link đặt mật khẩu gửi tới <b>{email.trim().toLowerCase()}</b>. {emailNotice(emailStatus)} Hết hạn lúc {formatDateTime(expiresAt)}.</div> });
-            await loadManagers();
-            return true;
-          } catch (err) {
-            showApiError(message.error, err, "Không gắn được email cho tài khoản");
-            return false;
-          }
-        }}
-      />
-    </Card>
+          }}
+        />
+  
+        <AddAccountDrawer
+          open={adding}
+          branches={branches}
+          onClose={() => setAdding(false)}
+          onSave={async (input) => {
+            if (!tenantId) return false;
+            try {
+              const { account: acc, expiresAt, emailStatus } = await accountApi.inviteAccount(tenantId, input);
+              setAdding(false);
+              modal.success({
+                title: "Đã tạo tài khoản Store Manager",
+                content: (
+                  <div data-testid="password-setup-notice" style={{ fontSize: 13.5, lineHeight: 1.8 }}>
+                    Tài khoản <b>{acc.email}</b> đang chờ đặt mật khẩu. {emailNotice(emailStatus)} Link hết hạn lúc {formatDateTime(expiresAt)}.
+                  </div>
+                ),
+              });
+              await loadManagers();
+              await loadStaff();
+              await useAppStore.getState().loadScope({ silent: true });
+              return true;
+            } catch (err) {
+              showApiError(message.error, err, "Không tạo được — có thể đã vượt hạn mức gói");
+              return false;
+            }
+          }}
+        />
+        <StaffReasonModal open={!!reasonFor} busy={reasonBusy} kind={reasonFor?.kind ?? "reset"} staffName={reasonFor?.account.name ?? ""} email={reasonFor?.account.email ?? ""} roleLabel="Nhân viên" branchName={reasonFor?.account.branchName ?? ""} pending={reasonFor?.account.invitationState === "PENDING"} onCancel={() => { if (!reasonBusy) setReasonFor(null); }} onSubmit={(reason) => void submitReason(reason)} />
+        <LegacyEmailDrawer
+          target={legacyTarget}
+          onClose={() => setLegacyTarget(null)}
+          onSave={async (email, reason) => {
+            if (!legacyTarget) return false;
+            try {
+              const { expiresAt, emailStatus } = await accountApi.attachLegacyEmail(legacyTarget.id, email, reason);
+              setLegacyTarget(null);
+              modal.success({ title: "Đã chuyển sang đăng nhập bằng email", content: <div style={{ fontSize: 13.5, lineHeight: 1.8 }}>Mật khẩu cũ và các phiên đã bị thu hồi. Link đặt mật khẩu gửi tới <b>{email.trim().toLowerCase()}</b>. {emailNotice(emailStatus)} Hết hạn lúc {formatDateTime(expiresAt)}.</div> });
+              await loadManagers();
+              return true;
+            } catch (err) {
+              showApiError(message.error, err, "Không gắn được email cho tài khoản");
+              return false;
+            }
+          }}
+        />
+    </FillHeight>
   );
 }
 
@@ -393,8 +395,10 @@ function AddAccountDrawer({ open, branches, onClose, onSave }: {
     finally { inFlight.current = false; setSaving(false); }
   };
   return (
-    <Drawer title="Mời Store Manager qua email" open={open} onClose={() => { if (!saving) onClose(); }} maskClosable={!saving} closable={!saving} styles={{ wrapper: { width: 420, maxWidth: "100vw" }, body: { padding: 24 } }}>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <FormModal title="Mời Store Manager qua email" open={open} onClose={() => { if (!saving) onClose(); }} maskClosable={!saving} closable={!saving} width={420}
+      footer={<ActionButton htmlType="submit" form="owner-invite-form" type="primary" loading={saving} disabled={!valid || saving} data-testid="owner-invite-submit">Gửi lời mời</ActionButton>}
+    >
+      <form id="owner-invite-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <Field label="Họ tên"><Input aria-label="Họ tên" data-testid="owner-invite-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Email nhận lời mời">
           <Input aria-label="Email nhận lời mời" type="email" data-testid="owner-invite-email" value={email} maxLength={255} onChange={(e) => setEmail(e.target.value)} onBlur={() => setTouched(true)} status={touched && !emailValid ? "error" : undefined} aria-describedby="owner-invite-email-help" autoComplete="email" />
@@ -402,9 +406,8 @@ function AddAccountDrawer({ open, branches, onClose, onSave }: {
         </Field>
         <Field label="Chi nhánh được gán"><Select aria-label="Chi nhánh được gán" value={branchId} onChange={setBranchId} style={{ width: "100%" }} options={branches.map((b) => ({ value: b.id, label: b.name }))} /></Field>
         <p style={{ color: palette.textMuted }}>Tài khoản chưa đăng nhập được cho tới khi nhân viên đặt mật khẩu. Lời mời đang chờ vẫn tính vào hạn mức gói.</p>
-        <ActionButton htmlType="submit" type="primary" block loading={saving} disabled={!valid || saving} data-testid="owner-invite-submit">Gửi lời mời</ActionButton>
       </form>
-    </Drawer>
+    </FormModal>
   );
 }
 
@@ -419,7 +422,16 @@ function LegacyEmailDrawer({ target, onClose, onSave }: { target: { id: string; 
   const [saving, setSaving] = useState(false);
   const reset = () => { setEmail(""); setReason(""); };
   return (
-    <Drawer title={`Chuyển sang đăng nhập email: ${target?.name ?? ""}`} open={!!target} onClose={() => { reset(); onClose(); }} styles={{ wrapper: { width: 420 }, body: { padding: 24 } }}>
+    <FormModal title={`Chuyển sang đăng nhập email: ${target?.name ?? ""}`} open={!!target} onClose={() => { reset(); onClose(); }} width={420}
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={() => {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { message.error("Nhập email hợp lệ"); return; }
+        if (reason.trim().length < 3) { message.error("Nhập lý do ít nhất 3 ký tự"); return; }
+        setSaving(true);
+        void onSave(email, reason.trim()).then((ok) => { if (ok) reset(); }).finally(() => setSaving(false));
+      }}>Gửi link đặt mật khẩu</ActionButton>
+      }
+    >
       <p style={{ color: palette.textMuted, marginTop: 0 }}>Tài khoản <b>{target?.login}</b> được tạo trước khi có đăng nhập bằng email nên không nhận được link đặt mật khẩu. Nhập email thật của Store Manager: mật khẩu cũ và mọi phiên bị thu hồi, hệ thống gửi link đặt mật khẩu dùng một lần (24 giờ) tới email này.</p>
       <Field label="Email của Store Manager">
         <Input data-testid="legacy-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
@@ -427,13 +439,8 @@ function LegacyEmailDrawer({ target, onClose, onSave }: { target: { id: string; 
       <Field label="Lý do (bắt buộc)">
         <Input.TextArea data-testid="legacy-reason" rows={2} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
       </Field>
-      <ActionButton type="primary" block loading={saving} onClick={() => {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { message.error("Nhập email hợp lệ"); return; }
-        if (reason.trim().length < 3) { message.error("Nhập lý do ít nhất 3 ký tự"); return; }
-        setSaving(true);
-        void onSave(email, reason.trim()).then((ok) => { if (ok) reset(); }).finally(() => setSaving(false));
-      }}>Gửi link đặt mật khẩu</ActionButton>
-    </Drawer>
+
+    </FormModal>
   );
 }
 

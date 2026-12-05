@@ -1,6 +1,6 @@
 import { Button, Card } from "antd";
 import { Hammer } from "lucide-react";
-import { createContext, useContext, type ReactNode } from "react";
+import { cloneElement, createContext, isValidElement, useContext, type ReactNode } from "react";
 import { palette, onBrandAlpha } from "../theme";
 
 export const page: React.CSSProperties = { padding: 24 };
@@ -35,12 +35,18 @@ export const numericCell: React.CSSProperties = { textAlign: "right", fontVarian
 /** Breadcrumb của trang hiện tại (vd ["Thực đơn", "Topping"]); RoleLayout cấp cho trang nằm trong một nhóm sidebar. */
 export const PageCrumbContext = createContext<string[] | null>(null);
 
+/** Tiêu đề trang to (28px, như dòng chào ở Tổng quan) cho mọi `PageHeader` bên trong; RoleLayout bật cho Brand Manager. */
+export const LargeTitlesContext = createContext(false);
+
 /**
  * Header thống nhất của trang con: breadcrumb nhỏ (nếu trang nằm trong nhóm), tiêu đề, mô tả ngắn,
  * nút hành động ở góc phải.
  */
-export function PageHeader({ title, sub, extra }: { title: string; sub?: ReactNode; extra?: ReactNode }) {
+export function PageHeader({ title, sub, extra, large }: { title: string; sub?: ReactNode; extra?: ReactNode; large?: boolean }) {
   const crumbs = useContext(PageCrumbContext);
+  // `large` ghi đè từng trang; không truyền thì theo vai trò (RoleLayout bật cho Brand Manager).
+  const largeByRole = useContext(LargeTitlesContext);
+  const isLarge = large ?? largeByRole;
   return (
     <div
       style={{
@@ -58,7 +64,8 @@ export function PageHeader({ title, sub, extra }: { title: string; sub?: ReactNo
             {crumbs.join(" / ")}
           </nav>
         )}
-        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0, lineHeight: 1.3, color: palette.ink }}>{title}</h1>
+        {/* `large`: tiêu đề to như dòng chào ở Tổng quan (28px). */}
+        <h1 style={{ fontSize: isLarge ? 28 : 20, fontWeight: 700, margin: 0, lineHeight: isLarge ? 1.25 : 1.3, color: palette.ink }}>{title}</h1>
         {sub && <div style={{ fontSize: 13.5, color: palette.textMuted, marginTop: 4 }}>{sub}</div>}
       </div>
       {extra && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{extra}</div>}
@@ -174,24 +181,45 @@ export function SectionTitle({
   title,
   sub,
   extra,
+  leading,
+  large,
 }: {
   title: string;
   sub?: string;
   extra?: ReactNode;
+  /** Nút/biểu tượng đặt bên TRÁI tiêu đề (ví dụ nút Quay lại ở trang chi tiết). */
+  leading?: ReactNode;
+  /** Tiêu đề lớn như dòng chào ở trang Tổng quan (28px). */
+  large?: boolean;
 }) {
+  const text = (
+    <div>
+      <div
+        data-testid={large ? "section-title-large" : undefined}
+        style={large ? { fontSize: 28, fontWeight: 700, lineHeight: 1.25, color: palette.ink } : { fontSize: 15, fontWeight: 700 }}
+      >
+        {title}
+      </div>
+      {sub && <div style={{ fontSize: 12.5, color: palette.textMuted, marginTop: large ? 4 : 2 }}>{sub}</div>}
+    </div>
+  );
   return (
     <div
       style={{
         display: "flex",
-        alignItems: "flex-end",
+        alignItems: leading ? "center" : "flex-end",
         justifyContent: "space-between",
         marginBottom: 14,
       }}
     >
-      <div>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
-        {sub && <div style={{ fontSize: 12.5, color: palette.textMuted, marginTop: 2 }}>{sub}</div>}
-      </div>
+      {leading ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+          {leading}
+          {text}
+        </div>
+      ) : (
+        text
+      )}
       {extra}
     </div>
   );
@@ -238,6 +266,7 @@ export function StatCard({
   icon,
   emphasis,
   delta,
+  large,
 }: {
   label: string;
   value: ReactNode;
@@ -246,10 +275,12 @@ export function StatCard({
   emphasis?: boolean;
   /** Tuỳ chọn: so với kỳ trước, hiện dưới con số. */
   delta?: StatDelta;
+  /** Tiêu đề và biểu tượng to hơn: dùng cho hàng thẻ đầu trang Tổng quan. */
+  large?: boolean;
 }) {
   return (
     <Card
-      styles={{ body: { padding: 18 } }}
+      styles={{ body: { padding: large ? 20 : 18 } }}
       style={{
         borderRadius: 14,
         background: emphasis ? palette.brandPrimary : palette.surface,
@@ -261,14 +292,24 @@ export function StatCard({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span
           style={{
-            fontSize: 12.5,
+            fontSize: large ? 16 : 12.5,
+            fontWeight: large ? 600 : undefined,
             color: emphasis ? onBrandAlpha(60) : palette.textMuted,
           }}
         >
           {label}
         </span>
         {icon && (
-          <span style={{ color: emphasis ? onBrandAlpha(75) : palette.textSubtle }}>{icon}</span>
+          <span
+            style={{
+              display: "inline-flex",
+              flexShrink: 0,
+              marginLeft: 8,
+              color: emphasis ? onBrandAlpha(75) : palette.textSubtle,
+            }}
+          >
+            {large && isValidElement<{ size?: number }>(icon) ? cloneElement(icon, { size: 28 }) : icon}
+          </span>
         )}
       </div>
       <div style={{ fontSize: 27, fontWeight: 700, marginTop: 10, letterSpacing: -0.5 }}>
