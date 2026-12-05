@@ -100,8 +100,6 @@ export default function CombosPage() {
     });
   };
 
-  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "—";
-
   const { pageItems, paging } = useListPaging(shown, categoryId + "|" + status);
 
   return (
@@ -163,7 +161,6 @@ export default function CombosPage() {
                   <ComboThumb url={row.imageUrl} />
                   <div>
                     <div style={{ fontWeight: 600 }}>{name}</div>
-                    <div style={{ fontSize: 12, color: palette.textSubtle }}>{categoryName(row.categoryId)}</div>
                   </div>
                 </div>
               ),
