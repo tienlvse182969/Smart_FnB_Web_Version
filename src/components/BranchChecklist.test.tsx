@@ -82,7 +82,8 @@ describe("Gán toàn bộ menu cho một chi nhánh", () => {
   it("nút trên thẻ chi nhánh: xác nhận rồi gọi API và báo số món/combo thêm", async () => {
     const assign = vi.spyOn(menuApi, "assignWholeMenu").mockResolvedValue({ branchId: "b3", items: 24, combos: 3, addedItems: 24, addedCombos: 3 });
     render(<AntApp><MemoryRouter><Branches /></MemoryRouter></AntApp>);
-    fireEvent.click(screen.getByTestId("branch-assign-menu-b3"));
+    fireEvent.click(screen.getByTestId("branch-menu-b3"));
+    fireEvent.click(await screen.findByTestId("branch-assign-menu-b3"));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toMatch(/Gán toàn bộ menu cho Thủ Đức\?/);
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Gán toàn bộ" })));

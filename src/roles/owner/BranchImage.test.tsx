@@ -40,23 +40,57 @@ afterEach(() => {
 });
 
 describe("thẻ chi nhánh", () => {
-  it("chi nhánh có ảnh hiện ảnh bìa; chi nhánh chưa có ảnh không hiện khung ảnh", () => {
+  it("chi nhánh có ảnh hiện ảnh bìa; chi nhánh chưa có ảnh hiện khung mặc định", () => {
     mount();
     const covers = screen.getAllByTestId("branch-cover") as HTMLImageElement[];
     expect(covers).toHaveLength(1);
     expect(covers[0].src).toBe(withImage.imageUrl);
+    expect(screen.getAllByTestId("branch-cover-placeholder")).toHaveLength(1);
   });
 
-  it("ảnh lỗi tải thì ẩn khung ảnh, không để icon ảnh hỏng", () => {
+  it("ảnh lỗi tải thì đổi sang khung mặc định, không để icon ảnh hỏng", () => {
     mount();
     fireEvent.error(screen.getByTestId("branch-cover"));
     expect(screen.queryByTestId("branch-cover")).toBeNull();
+    expect(screen.getAllByTestId("branch-cover-placeholder")).toHaveLength(2);
+  });
+});
+
+describe("tiêu đề thẻ chi nhánh", () => {
+  it("tên trần được thêm chữ Chi nhánh, tên đã có sẵn không bị lặp", () => {
+    act(() => useAppStore.setState({ branches: [{ ...noImage, id: "b3", name: "Q10" }, withImage] as never }));
+    mount();
+    const titles = screen.getAllByTestId("branch-card-title").map((el) => el.textContent);
+    expect(titles).toEqual(["Chi nhánh Q10", "Chi nhánh Quận 1"]);
+  });
+
+  it("thẻ không hiện mã chi nhánh", () => {
+    mount();
+    expect(screen.queryByText("B1")).toBeNull();
+    expect(screen.queryByText("B2")).toBeNull();
+  });
+
+  it("thao tác nằm trong một menu ba chấm, không còn 3 nút riêng trên thẻ", async () => {
+    mount();
+    expect(screen.queryByRole("button", { name: "Giờ & khu vực" })).toBeNull();
+    expect(screen.queryByText("Gán toàn bộ menu")).toBeNull();
+    fireEvent.click(screen.getByTestId("branch-menu-b1"));
+    expect(await screen.findByText("Sửa chi nhánh")).toBeTruthy();
+    expect(screen.getByText("Giờ & khu vực")).toBeTruthy();
+    expect(screen.getByText("Gán toàn bộ menu")).toBeTruthy();
+  });
+
+  it("nhãn trạng thái nằm cùng hàng ngay cạnh tiêu đề", () => {
+    mount();
+    const title = screen.getAllByTestId("branch-card-title")[0];
+    expect(title.nextElementSibling?.textContent).toBe("Đang mở cửa");
   });
 });
 
 describe("form chi nhánh", () => {
   const openEdit = async (index: number) => {
-    fireEvent.click(screen.getAllByRole("button", { name: /Sửa/ })[index]);
+    fireEvent.click(screen.getByTestId(`branch-menu-${index === 0 ? "b1" : "b2"}`));
+    fireEvent.click(await screen.findByText("Sửa chi nhánh"));
     await screen.findByText("Ảnh chi nhánh");
   };
 

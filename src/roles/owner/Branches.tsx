@@ -1,11 +1,12 @@
-import { Alert, App, Button, Card, Checkbox, Drawer, Input, Select, Spin } from "antd";
-import { Hash, MapPin, Plus, Store, Users } from "lucide-react";
+import { Alert, App, Button, Card, Checkbox, Drawer, Dropdown, Input, Select, Spin, type MenuProps } from "antd";
+import { MapPin, MoreHorizontal, Plus, Store, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { ApiBranch, Branch } from "../../types";
 import { useAppStore } from "../../store";
 import { describeApiError, menuApi, showApiError } from "../../api";
-import ActionButton from "../../plan/ActionButton";
+import ActionButton, { GuardTip } from "../../plan/ActionButton";
+import { useWriteGuard } from "../../plan/useReadOnly";
 import { usePlan } from "../../plan/usePlan";
 import { PROVINCE_OPTIONS, isKnownProvince } from "../../constants/provinces";
 import type { BranchFormData } from "../../store";
@@ -15,68 +16,110 @@ import ImageUploadField from "../../components/ImageUploadField";
 import { absoluteLogoUrl } from "../../api/modules/branding/mapper";
 import BranchOperations from "./BranchOperations";
 
-/** Ảnh bìa trên thẻ chi nhánh; chưa có ảnh hoặc ảnh lỗi thì không hiện khung nào. */
+const BRANCH_LABEL = "Chi nhánh";
+const BRANCH_LABEL_RE = /^chi nhánh(\s+|$)/i;
+const stripBranchLabel = (value: string) => value.trim().replace(BRANCH_LABEL_RE, "").trim();
+/** Tên hiển thị trên thẻ: luôn có chữ "Chi nhánh" ở đầu, không lặp nếu tên đã có sẵn. */
+const branchTitle = (name: string) => (BRANCH_LABEL_RE.test(name.trim()) ? name.trim() : `${BRANCH_LABEL} ${name.trim()}`);
+
+const COVER_HEIGHT = 150;
+
+/** Ảnh bìa trên thẻ chi nhánh; chưa có ảnh hoặc ảnh lỗi thì hiện khung mặc định để các thẻ đều nhau. */
 function BranchCover({ url, name }: { url: string | null | undefined; name: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
-  if (!url || failed) return null;
+  if (!url || failed) {
+    return (
+      <div
+        data-testid="branch-cover-placeholder"
+        aria-hidden="true"
+        style={{
+          height: COVER_HEIGHT,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: palette.neutral.bg,
+          color: palette.textMuted,
+          borderBottom: `1px solid ${palette.neutral.border}`,
+        }}
+      >
+        <Store size={40} strokeWidth={1.5} />
+      </div>
+    );
+  }
   return (
     <img
       data-testid="branch-cover"
       src={url}
       alt={`Ảnh chi nhánh ${name}`}
       onError={() => setFailed(true)}
-      style={{ display: "block", width: "100%", height: 150, objectFit: "cover", borderRadius: "14px 14px 0 0" }}
+      style={{ display: "block", width: "100%", height: COVER_HEIGHT, objectFit: "cover", borderRadius: "14px 14px 0 0" }}
     />
   );
 }
 
 function BranchCard({
   b,
-  code,
   onEdit,
   onManage,
   onAssignMenu,
 }: {
   b: Branch;
-  code: string;
   onEdit: () => void;
   onManage: () => void;
   onAssignMenu: () => void;
 }) {
+  // Cùng cơ chế khoá với ActionButton: hết hạn gói thì khoá nút ba chấm kèm tooltip lý do.
+  const guard = useWriteGuard();
+  const actions: MenuProps["items"] = [
+    { key: "edit", label: "Sửa chi nhánh", onClick: onEdit },
+    { key: "manage", label: "Giờ & khu vực", onClick: onManage },
+    { key: "assign", label: <span data-testid={`branch-assign-menu-${b.id}`}>Gán toàn bộ menu</span>, onClick: onAssignMenu },
+  ];
   return (
     <Card
       style={{ borderRadius: 14, overflow: "hidden" }}
       styles={{ body: { padding: 20 } }}
       cover={<BranchCover url={b.imageUrl} name={b.name} />}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div>
-          <div style={{ fontSize: 16, fontWeight: 700 }}>{b.name}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, color: palette.textMuted, fontSize: 13, marginTop: 4 }}>
-            <MapPin size={14} /> {b.address || "—"}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 10px", minWidth: 0 }}>
+          <div data-testid="branch-card-title" style={{ fontSize: 16, fontWeight: 700 }}>
+            {branchTitle(b.name)}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 16, color: palette.textMuted, fontSize: 13, marginTop: 4 }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Hash size={14} /> {code}
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Users size={14} /> {b.phone || "—"}
-            </span>
-          </div>
+          <span
+            style={{
+              background: b.status === "open" ? palette.success.bg : palette.neutral.bg,
+              color: b.status === "open" ? palette.success.text : palette.neutral.text,
+              padding: "3px 10px",
+              borderRadius: 999,
+              fontSize: 12,
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {b.status === "open" ? "Đang mở cửa" : b.status === "closed" ? "Đóng cửa" : "Tạm ngưng"}
+          </span>
         </div>
-        <span
-          style={{
-            background: b.status === "open" ? palette.success.bg : palette.neutral.bg,
-            color: b.status === "open" ? palette.success.text : palette.neutral.text,
-            padding: "3px 10px",
-            borderRadius: 999,
-            fontSize: 12,
-            fontWeight: 500,
-          }}
-        >
-          {b.status === "open" ? "Đang mở cửa" : b.status === "closed" ? "Đóng cửa" : "Tạm ngưng"}
-        </span>
+        <GuardTip guard={guard}>
+          <Dropdown menu={{ items: actions }} trigger={["click"]} placement="bottomRight" disabled={guard.disabled}>
+            <Button
+              type="text"
+              size="small"
+              aria-label={`Thao tác chi nhánh ${b.name}`}
+              data-testid={`branch-menu-${b.id}`}
+              disabled={guard.disabled}
+              icon={<MoreHorizontal size={20} />}
+              style={{ flexShrink: 0, marginTop: -2 }}
+            />
+          </Dropdown>
+        </GuardTip>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, color: palette.textMuted, fontSize: 13, marginTop: 6 }}>
+        <MapPin size={14} /> {b.address || "—"}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, color: palette.textMuted, fontSize: 13, marginTop: 4 }}>
+        <Users size={14} /> {b.phone || "—"}
       </div>
 
       {b.status === "suspended" && (
@@ -84,17 +127,6 @@ function BranchCard({
           Chi nhánh đang tạm ngưng nên không bán được; dữ liệu vẫn giữ nguyên. Mở lại ở "Sửa chi nhánh" khi gói còn hạn mức.
         </div>
       )}
-      <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-        <ActionButton size="small" onClick={onEdit}>
-          Sửa chi nhánh
-        </ActionButton>
-        <ActionButton size="small" onClick={onManage}>
-          Giờ &amp; khu vực
-        </ActionButton>
-        <ActionButton size="small" onClick={onAssignMenu} data-testid={`branch-assign-menu-${b.id}`}>
-          Gán toàn bộ menu
-        </ActionButton>
-      </div>
     </Card>
   );
 }
@@ -148,7 +180,6 @@ export default function Branches() {
     });
   };
 
-  const codeById = Object.fromEntries(apiBranches.map((b) => [b.id, b.code]));
   const branchQuota = limitOf("branches");
 
   if (scopeStatus === "loading" || scopeStatus === "idle") {
@@ -188,7 +219,6 @@ export default function Branches() {
           <BranchCard
             key={b.id}
             b={b}
-            code={codeById[b.id] ?? "—"}
             onEdit={() => setEditing(b)}
             onManage={() => setManaging(b.id)}
             onAssignMenu={() => assignWholeMenu(b)}
@@ -251,9 +281,6 @@ function SectionHeader({
  * Ô tên chi nhánh có nhãn cố định "Chi nhánh" nằm ngoài ô nhập: Brand Manager chỉ gõ phần tên (vd. "Quận 10"),
  * tên lưu là "Chi nhánh Quận 10". Chi nhánh cũ có tên không bắt đầu bằng "Chi nhánh" thì giữ ô nhập trơn để không đổi tên ngầm.
  */
-const BRANCH_LABEL = "Chi nhánh";
-const BRANCH_LABEL_RE = /^chi nhánh(\s+|$)/i;
-const stripBranchLabel = (value: string) => value.trim().replace(BRANCH_LABEL_RE, "").trim();
 
 function BranchDrawer({
   branch,
