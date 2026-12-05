@@ -180,6 +180,26 @@ export const branchMock: BranchApi = {
     return { ...current, status };
   },
 
+  async uploadBranchImage(branchId, file) {
+    await mockDelay();
+    const current = findBranch(branchId);
+    const imageUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Không đọc được ảnh"));
+      reader.readAsDataURL(file);
+    });
+    patched.set(branchId, { ...patched.get(branchId), imageUrl, updatedAt: nowISO() });
+    return { ...current, imageUrl };
+  },
+
+  async removeBranchImage(branchId) {
+    await mockDelay();
+    const current = findBranch(branchId);
+    patched.set(branchId, { ...patched.get(branchId), imageUrl: null, updatedAt: nowISO() });
+    return { ...current, imageUrl: null };
+  },
+
   async archiveBranch(branchId) {
     await mockDelay();
     findBranch(branchId);
