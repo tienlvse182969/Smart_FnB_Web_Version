@@ -91,7 +91,7 @@ export default function ItemReview({ data, onEdit, saveLabel }: { data: ItemRevi
             </div>
           </Row>
         ) : (
-          data.enabledBranchCount !== null && <Row label="Chi nhánh bán">{`${data.enabledBranchCount} chi nhánh (đổi ở nút Gán chi nhánh của bảng món)`}</Row>
+          data.enabledBranchCount !== null && <Row label="Chi nhánh bán">{`${data.enabledBranchCount} chi nhánh (đổi ở nút Áp dụng chi nhánh của bảng món)`}</Row>
         )}
       </Section>
 

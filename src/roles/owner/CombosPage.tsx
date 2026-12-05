@@ -7,6 +7,7 @@ import { combosApi, describeApiError, menuApi, showApiError } from "../../api";
 import { branchGapReasons } from "../../api/modules/combos/rules";
 import { EmptyState, PageHeader } from "../../components/bits";
 import FillHeight from "../../components/FillHeight";
+import BusinessSwitchLabel from "../../components/BusinessSwitchLabel";
 import StickyTop from "../../components/StickyTop";
 import TableCard, { useListPaging } from "../../components/ListPaging";
 import { money } from "../../data";
@@ -170,7 +171,7 @@ export default function CombosPage() {
             { title: "Giá chuỗi", dataIndex: "price", align: "right", render: (price: number) => money(price) },
             { title: "Thành phần", align: "center", render: (_, row) => row.components.length },
             {
-              title: "Bán tại",
+              title: "Chi nhánh áp dụng",
               align: "center",
               render: (_, row) => (
                 <span data-testid="combo-branches">
@@ -179,11 +180,12 @@ export default function CombosPage() {
               ),
             },
             {
-              title: "Bật",
+              title: "Kinh doanh",
               dataIndex: "isActive",
-              align: "center",
               render: (active: boolean, row) => (
-                <ActionSwitch size="small" checked={active} loading={busyId === row.id} disabled={busyId !== null} aria-label={`Kinh doanh combo ${row.name}`} onChange={(c) => void toggle(row, c)} />
+                <BusinessSwitchLabel checked={active}>
+                  <ActionSwitch size="small" checked={active} loading={busyId === row.id} disabled={busyId !== null} aria-label={`Kinh doanh combo ${row.name}`} onChange={(c) => void toggle(row, c)} />
+                </BusinessSwitchLabel>
               ),
             },
             {
@@ -192,7 +194,7 @@ export default function CombosPage() {
               render: (_, row) => (
                 <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                   <ActionButton size="small" icon={<Store size={14} />} onClick={() => setAssigning(row)}>
-                    Gán chi nhánh
+                    Áp dụng chi nhánh
                   </ActionButton>
                   <ActionButton size="small" icon={<Pencil size={14} />} onClick={() => setEditing(row)}>
                     Sửa
@@ -282,7 +284,7 @@ function BranchesDrawer({
   };
 
   return (
-    <FormModal title={combo ? `Gán chi nhánh · ${combo.name}` : ""} open={!!combo} onClose={requestClose} width={460} testId="combo-branches-drawer"
+    <FormModal title={combo ? `Áp dụng chi nhánh · ${combo.name}` : ""} open={!!combo} onClose={requestClose} width={460} testId="combo-branches-drawer"
       footer={
         <ActionButton type="primary" loading={saving} onClick={() => void save()} data-testid="combo-branches-save">
         Lưu chi nhánh bán combo
