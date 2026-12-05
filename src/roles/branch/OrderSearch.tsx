@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Card, DatePicker, Input, Select, Table } from "antd";
+import { Alert, Badge, Button, Card, DatePicker, Input, Pagination, Popover, Select, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { Search, X } from "lucide-react";
+import { Info, Search, SlidersHorizontal, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { describeApiError, modeOf, orderApi } from "../../api";
 import { useOrderRealtime } from "../../api/realtime/useOrderRealtime";
@@ -16,6 +16,7 @@ import { palette } from "../../theme";
 import type { OrderPage, OrderSummary } from "../../types";
 import { Chip } from "../admin/adminUi";
 import type { OrderDetailLocationState } from "./OrderDetail";
+import { dismissAwaitingHint, isAwaitingHintDismissed, type AwaitingHintScope } from "./awaitingHint";
 import { cleanCallNumber, cleanOrderCode, filtersToSearch, hasExtraFilters, isDefaultFilters, parseFilters, toOrderQuery, type OrderFilters } from "./orderFilters";
 
 const { RangePicker } = DatePicker;
@@ -23,6 +24,8 @@ const DAY = "YYYY-MM-DD";
 const ALL_BRANCHES = "__all__";
 const EMPTY_RANGE_TEXT = "Không có đơn trong khoảng thời gian này";
 const EMPTY_FILTER_TEXT = "Không có đơn nào khớp bộ lọc";
+/** Tên cột/ô lọc số thứ tự đơn trong ngày ở màn Đơn hàng của Brand Manager. */
+const CHAIN_CALL_LABEL = "STT đơn";
 
 /** Chỉ tính các khoản đã nhận tiền: lần QR đã huỷ/hết hạn không làm đơn tiền mặt thành "Tiền mặt, Chuyển khoản". */
 export function methodsOf(order: Pick<OrderSummary, "payments">): string {
@@ -36,7 +39,8 @@ export function methodsOf(order: Pick<OrderSummary, "payments">): string {
  */
 const buildColumns = (search: string, withBranch: boolean): ColumnsType<OrderSummary> => [
   {
-    title: "Số gọi",
+    // Brand Manager (xem cả chuỗi) gọi là "STT đơn"; Store Manager giữ "Số gọi".
+    title: withBranch ? CHAIN_CALL_LABEL : "Số gọi",
     dataIndex: "callNumber",
     width: 90,
     render: (v: number | null, o) => (
@@ -88,6 +92,9 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
   }, [filters]);
   const columns = useMemo(() => buildColumns(search, isChain), [search, isChain]);
 
+  // Lời nhắc đơn chờ thanh toán bị ẩn: mỗi lần vào trang hiện một lần, trừ khi đã bấm "Không hiện lại".
+  const hintScope: AwaitingHintScope = isChain ? "chain" : "branch";
+  const [hintOpen, setHintOpen] = useState(() => !isAwaitingHintDismissed(hintScope));
   const [callInput, setCallInput] = useState(filters.callNumber);
   const [codeInput, setCodeInput] = useState(filters.orderCode);
   // URL đổi từ ngoài (Xoá bộ lọc, nút Back) thì ô gõ theo URL.
@@ -160,95 +167,162 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
 
   if (!isChain && !branchId) return <Alert type="warning" showIcon message="Tài khoản chưa được gán chi nhánh nào" />;
 
+  const showHint = hintOpen && !filters.status;
+  const neverShowHint = () => {
+    dismissAwaitingHint(hintScope);
+    setHintOpen(false);
+  };
+  // Số lọc phụ (trong popover "Bộ lọc") đang bật, hiện trên nút để không bị quên.
+  const moreFilterCount = [filters.status, filters.payment, filters.method, filters.refund].filter(Boolean).length;
   const emptyText = hasExtraFilters(filters) ? EMPTY_FILTER_TEXT : EMPTY_RANGE_TEXT;
 
   return (
     <>
-      <SectionTitle title={isChain ? "Đơn hàng" : "Tra cứu đơn"} sub={isChain ? "Đơn quầy của mọi chi nhánh trong chuỗi theo chi nhánh, mã đơn, thời gian, trạng thái và hình thức thanh toán. Chỉ xem." : "Đơn quầy của chi nhánh theo số gọi, mã đơn, thời gian, trạng thái và hình thức thanh toán"} extra={realtimeOn ? <RealtimeBadge {...realtime} /> : undefined} />
-      <Card style={{ borderRadius: 14, marginBottom: 16 }} styles={{ body: { padding: 16 } }} data-testid="order-filters">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-          {isChain && (
-            <Select
-              data-testid="order-branch-filter"
-              aria-label="Chi nhánh"
-              style={{ width: 230 }}
-              value={filters.branch || ALL_BRANCHES}
-              options={[{ value: ALL_BRANCHES, label: "Tất cả chi nhánh" }, ...chainBranches.map((b) => ({ value: b.id, label: b.name }))]}
-              onChange={(v) => apply({ branch: v === ALL_BRANCHES ? "" : v })}
+      {/*
+        Tiêu đề + bộ lọc cố định ở đầu vùng cuộn, chỉ phần danh sách đơn bên dưới cuộn. Khối trải ra sát mép vùng
+        nội dung (bù padding 24 của trang) và có nền như trang để dòng cuộn qua không lộ ra phía sau.
+      */}
+      <div
+        data-testid="order-sticky-header"
+        style={{ position: "sticky", top: 0, zIndex: 5, margin: "-24px -24px 0", padding: "24px 24px 16px", background: "var(--ant-layout-body-bg)" }}
+      >
+        <SectionTitle large title={isChain ? "Đơn hàng" : "Tra cứu đơn"} sub={isChain ? "Đơn quầy của mọi chi nhánh trong chuỗi theo chi nhánh, mã đơn, thời gian, trạng thái và hình thức thanh toán." : "Đơn quầy của chi nhánh theo số gọi, mã đơn, thời gian, trạng thái và hình thức thanh toán"} extra={realtimeOn ? <RealtimeBadge {...realtime} /> : undefined} />
+        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }} data-testid="order-filters">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+            {isChain && (
+              <Select
+                data-testid="order-branch-filter"
+                aria-label="Chi nhánh"
+                style={{ width: 200 }}
+                value={filters.branch || ALL_BRANCHES}
+                options={[{ value: ALL_BRANCHES, label: "Tất cả chi nhánh" }, ...chainBranches.map((b) => ({ value: b.id, label: b.name }))]}
+                onChange={(v) => apply({ branch: v === ALL_BRANCHES ? "" : v })}
+              />
+            )}
+            <RangePicker
+              data-testid="order-range"
+              allowClear={false}
+              format="DD/MM/YYYY"
+              value={[dayjs(filters.from, DAY), dayjs(filters.to, DAY)]}
+              onChange={(range) => {
+                if (range?.[0] && range[1]) apply({ from: range[0].format(DAY), to: range[1].format(DAY) });
+              }}
             />
-          )}
-          <RangePicker
-            data-testid="order-range"
-            allowClear={false}
-            format="DD/MM/YYYY"
-            value={[dayjs(filters.from, DAY), dayjs(filters.to, DAY)]}
-            onChange={(range) => {
-              if (range?.[0] && range[1]) apply({ from: range[0].format(DAY), to: range[1].format(DAY) });
-            }}
-          />
-          <Input
-            data-testid="order-call"
-            style={{ width: 120 }}
-            placeholder="Số gọi"
-            inputMode="numeric"
-            maxLength={10}
-            value={callInput}
-            onChange={(e) => setCallInput(e.target.value.replace(/\D/g, ""))}
-            onPressEnter={submitText}
-          />
-          <Input
-            data-testid="order-code"
-            style={{ width: 200 }}
-            placeholder="Mã đơn"
-            maxLength={50}
-            value={codeInput}
-            onChange={(e) => setCodeInput(e.target.value)}
-            onPressEnter={submitText}
-          />
-          <Select
-            data-testid="order-status"
-            style={{ width: 170 }}
-            placeholder="Trạng thái đơn"
-            allowClear
-            value={filters.status || undefined}
-            options={ORDER_STATUS_FILTER}
-            onChange={(v) => apply({ status: v ?? "" })}
-          />
-          <Select
-            data-testid="order-payment"
-            style={{ width: 170 }}
-            placeholder="Thanh toán"
-            allowClear
-            value={filters.payment || undefined}
-            options={ORDER_PAYMENT_FILTER}
-            onChange={(v) => apply({ payment: v ?? "" })}
-          />
-          <Select
-            data-testid="order-method"
-            style={{ width: 180 }}
-            placeholder="Hình thức"
-            allowClear
-            value={filters.method || undefined}
-            options={PAYMENT_METHOD_FILTER}
-            onChange={(v) => apply({ method: v ?? "" })}
-          />
-          <Select
-            data-testid="order-refund"
-            style={{ width: 190 }}
-            placeholder="Hoàn tiền"
-            allowClear
-            value={filters.refund || undefined}
-            options={REFUND_STATUS_FILTER}
-            onChange={(v) => apply({ refund: v ?? "" })}
-          />
-          <Button type="primary" icon={<Search size={15} />} onClick={submitText} data-testid="order-search">
-            Tìm
-          </Button>
-          <Button icon={<X size={15} />} onClick={clearAll} disabled={isDefaultFilters(filters) && !callInput && !codeInput} data-testid="order-clear">
-            Xoá bộ lọc
-          </Button>
-        </div>
-      </Card>
+            <Input
+              data-testid="order-call"
+              style={{ width: 120 }}
+              placeholder={isChain ? CHAIN_CALL_LABEL : "Số gọi"}
+              aria-label={isChain ? CHAIN_CALL_LABEL : "Số gọi"}
+              inputMode="numeric"
+              maxLength={10}
+              value={callInput}
+              onChange={(e) => setCallInput(e.target.value.replace(/\D/g, ""))}
+              onPressEnter={submitText}
+            />
+            <Input
+              data-testid="order-code"
+              // Mã đơn dài (CTR-<số>-<mã>, ~26 ký tự): ô co giãn, rộng tối thiểu 260 để gõ/dán không bị che.
+              style={{ flex: "1 1 260px", minWidth: 260, maxWidth: 420 }}
+              placeholder="Mã đơn"
+              maxLength={50}
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              onPressEnter={submitText}
+            />
+            {/* Lọc phụ gom vào popover để thanh lọc cố định chỉ còn một hàng; nút hiện số lọc đang bật. */}
+            {/* Bong bóng nhắc gắn vào nút Bộ lọc: hiện mỗi lần vào trang (trừ khi chọn "Không hiện lại"). */}
+            <Popover
+              open={showHint}
+              trigger={[]}
+              placement="bottomRight"
+              content={
+                <div data-testid="order-awaiting-hint" style={{ maxWidth: 280 }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                    <Info size={16} color={palette.brandAccent} style={{ flexShrink: 0, marginTop: 2 }} data-testid="order-awaiting-hint-icon" />
+                    <div data-testid="order-awaiting-hidden" style={{ fontSize: 13, lineHeight: 1.5 }}>
+                      Không hiện đơn đang chờ thanh toán; chọn "Chờ thanh toán" ở Trạng thái đơn để xem.
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+                    <Button size="small" type="text" onClick={neverShowHint} data-testid="order-awaiting-hint-never">
+                      Không hiện lại
+                    </Button>
+                    <Button size="small" type="primary" onClick={() => setHintOpen(false)} data-testid="order-awaiting-hint-ok">
+                      Đã hiểu
+                    </Button>
+                  </div>
+                </div>
+              }
+            >
+              <span style={{ display: "inline-flex" }}>
+                <Popover
+                  trigger="click"
+                  placement="bottomRight"
+                  onOpenChange={(open) => {
+                    if (open) setHintOpen(false);
+                  }}
+                  content={
+                    <div data-testid="order-more-panel" style={{ display: "grid", gap: 10, width: 240 }}>
+                      <Select
+                        data-testid="order-status"
+                        aria-label="Trạng thái đơn"
+                        placeholder="Trạng thái đơn"
+                        allowClear
+                        value={filters.status || undefined}
+                        options={ORDER_STATUS_FILTER}
+                        getPopupContainer={(node) => node.parentElement ?? document.body}
+                        onChange={(v) => apply({ status: v ?? "" })}
+                      />
+                      <Select
+                        data-testid="order-payment"
+                        aria-label="Thanh toán"
+                        placeholder="Thanh toán"
+                        allowClear
+                        value={filters.payment || undefined}
+                        options={ORDER_PAYMENT_FILTER}
+                        getPopupContainer={(node) => node.parentElement ?? document.body}
+                        onChange={(v) => apply({ payment: v ?? "" })}
+                      />
+                      <Select
+                        data-testid="order-method"
+                        aria-label="Hình thức"
+                        placeholder="Hình thức"
+                        allowClear
+                        value={filters.method || undefined}
+                        options={PAYMENT_METHOD_FILTER}
+                        getPopupContainer={(node) => node.parentElement ?? document.body}
+                        onChange={(v) => apply({ method: v ?? "" })}
+                      />
+                      <Select
+                        data-testid="order-refund"
+                        aria-label="Hoàn tiền"
+                        placeholder="Hoàn tiền"
+                        allowClear
+                        value={filters.refund || undefined}
+                        options={REFUND_STATUS_FILTER}
+                        getPopupContainer={(node) => node.parentElement ?? document.body}
+                        onChange={(v) => apply({ refund: v ?? "" })}
+                      />
+                      <Button icon={<X size={15} />} onClick={clearAll} disabled={isDefaultFilters(filters) && !callInput && !codeInput} data-testid="order-clear">
+                        Xoá bộ lọc
+                      </Button>
+                    </div>
+                  }
+                >
+                  <Badge count={moreFilterCount} size="small" offset={[-4, 4]}>
+                    <Button icon={<SlidersHorizontal size={15} />} data-testid="order-more-filters">
+                      Bộ lọc
+                    </Button>
+                  </Badge>
+                </Popover>
+              </span>
+            </Popover>
+            <Button type="primary" icon={<Search size={15} />} onClick={submitText} data-testid="order-search">
+              Tìm
+            </Button>
+          </div>
+        </Card>
+      </div>
 
       {error ? (
         <Alert
@@ -265,16 +339,6 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
         />
       ) : (
         <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
-          <div style={{ padding: "12px 16px", fontSize: 13, display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <span data-testid="order-total" style={{ color: palette.textMuted }}>
-              {data ? `${data.total.toLocaleString("vi-VN")} đơn` : "Đang tải…"}
-            </span>
-            {!filters.status && (
-              <span data-testid="order-awaiting-hidden" style={{ color: palette.textSubtle }}>
-                · Không hiện đơn đang chờ thanh toán; chọn "Chờ thanh toán" ở Trạng thái đơn để xem.
-              </span>
-            )}
-          </div>
           <Table<OrderSummary>
             data-testid="order-table"
             rowKey="id"
@@ -288,19 +352,47 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
               onClick: () => navigate(`./${order.id}`, { state: { from: search } satisfies OrderDetailLocationState }),
               style: { cursor: "pointer" },
             })}
-            pagination={{
-              current: filters.page,
-              pageSize: filters.limit,
-              total: data?.total ?? 0,
-              showSizeChanger: true,
-              pageSizeOptions: ORDER_PAGE_SIZES.map(String),
-              showTotal: (total, range) => `${range[0]}–${range[1]} / ${total}`,
-              onChange: (page, pageSize) => {
+            pagination={false}
+          />
+          {/*
+            Chân bảng dính đáy vùng cuộn: dòng phân trang rồi tới dòng tổng số đơn bên dưới. Luôn thấy dù bảng dài;
+            nền đặc để dòng đơn cuộn qua không lộ phía sau.
+          */}
+          <div
+            data-testid="order-footer"
+            style={{
+              position: "sticky",
+              bottom: 0,
+              zIndex: 4,
+              // Tổng số đơn (trái) và phân trang (phải) cùng một hàng cho chân bảng thấp nhất có thể.
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "4px 16px",
+              padding: "8px 16px",
+              background: palette.surface,
+              borderTop: "1px solid var(--ant-color-border-secondary)",
+              borderRadius: "0 0 14px 14px",
+            }}
+          >
+            <span data-testid="order-total" style={{ fontSize: 13, color: palette.textMuted }}>
+              {data ? `${data.total.toLocaleString("vi-VN")} đơn` : "Đang tải…"}
+            </span>
+            <Pagination
+              size="small"
+              current={filters.page}
+              pageSize={filters.limit}
+              total={data?.total ?? 0}
+              showSizeChanger
+              pageSizeOptions={ORDER_PAGE_SIZES.map(String)}
+              showTotal={(total, range) => `${range[0]}–${range[1]} / ${total}`}
+              onChange={(page, pageSize) => {
                 if (pageSize !== filters.limit) apply({ limit: pageSize });
                 else apply({ page }, { keepPage: true });
-              },
-            }}
-          />
+              }}
+            />
+          </div>
         </Card>
       )}
     </>

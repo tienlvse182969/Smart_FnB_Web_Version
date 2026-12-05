@@ -174,24 +174,45 @@ export function SectionTitle({
   title,
   sub,
   extra,
+  leading,
+  large,
 }: {
   title: string;
   sub?: string;
   extra?: ReactNode;
+  /** Nút/biểu tượng đặt bên TRÁI tiêu đề (ví dụ nút Quay lại ở trang chi tiết). */
+  leading?: ReactNode;
+  /** Tiêu đề lớn như dòng chào ở trang Tổng quan (28px). */
+  large?: boolean;
 }) {
+  const text = (
+    <div>
+      <div
+        data-testid={large ? "section-title-large" : undefined}
+        style={large ? { fontSize: 28, fontWeight: 700, lineHeight: 1.25, color: palette.ink } : { fontSize: 15, fontWeight: 700 }}
+      >
+        {title}
+      </div>
+      {sub && <div style={{ fontSize: 12.5, color: palette.textMuted, marginTop: large ? 4 : 2 }}>{sub}</div>}
+    </div>
+  );
   return (
     <div
       style={{
         display: "flex",
-        alignItems: "flex-end",
+        alignItems: leading ? "center" : "flex-end",
         justifyContent: "space-between",
         marginBottom: 14,
       }}
     >
-      <div>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
-        {sub && <div style={{ fontSize: 12.5, color: palette.textMuted, marginTop: 2 }}>{sub}</div>}
-      </div>
+      {leading ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+          {leading}
+          {text}
+        </div>
+      ) : (
+        text
+      )}
       {extra}
     </div>
   );
