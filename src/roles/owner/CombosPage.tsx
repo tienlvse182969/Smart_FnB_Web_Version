@@ -109,14 +109,9 @@ export default function CombosPage() {
       <PageHeader
         title="Combo"
         sub="Bộ món bán theo giá riêng. Mỗi thành phần là món cố định hoặc nhóm biến thể để khách chọn đúng một món."
-        extra={
-          <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")} data-testid="combo-add">
-            Thêm combo
-          </ActionButton>
-        }
       />
       <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <Select allowClear placeholder="Tất cả danh mục" style={{ width: 200 }} value={categoryId} onChange={setCategoryId} options={categories.map((c) => ({ value: c.id, label: c.name }))} />
           <Select<StatusFilter>
             style={{ width: 160 }}
@@ -128,6 +123,12 @@ export default function CombosPage() {
               { value: "off", label: "Đã tắt" },
             ]}
           />
+          {/* nút thêm nằm cùng dòng bộ lọc, đẩy sang phải */}
+          <div style={{ marginLeft: "auto" }}>
+            <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")} data-testid="combo-add">
+              Thêm combo
+            </ActionButton>
+          </div>
         </div>
       </Card>
       </StickyTop>

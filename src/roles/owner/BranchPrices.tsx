@@ -351,12 +351,15 @@ export default function BranchPrices() {
           <span style={{ width: 150 }}>
             <MoneyInput placeholder="Giá áp chung" value={bulkPrice} onChange={setBulkPrice} disabled={readOnly} aria-label="Giá áp chung" />
           </span>
-          <ActionButton disabled={!selectedRows.length || !bulkBranches.length || bulkPrice === null} onClick={() => applyBulk(bulkPrice)} data-testid="bulk-apply">
-            Áp giá cho {selectedRows.length} dòng đã chọn
-          </ActionButton>
-          <ActionButton disabled={!selectedRows.length || !bulkBranches.length} onClick={() => applyBulk(null)} data-testid="bulk-reset">
-            Về giá chuỗi
-          </ActionButton>
+          {/* hai nút áp giá dồn sang phải cùng dòng bộ lọc */}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginLeft: "auto" }}>
+            <ActionButton disabled={!selectedRows.length || !bulkBranches.length || bulkPrice === null} onClick={() => applyBulk(bulkPrice)} data-testid="bulk-apply">
+              Áp giá cho {selectedRows.length} dòng đã chọn
+            </ActionButton>
+            <ActionButton disabled={!selectedRows.length || !bulkBranches.length} onClick={() => applyBulk(null)} data-testid="bulk-reset">
+              Về giá chuỗi
+            </ActionButton>
+          </div>
         </div>
         {dirty && (
           <div data-testid="price-savebar" style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 12, padding: "8px 12px", borderRadius: 10, background: palette.warning.bg }}>

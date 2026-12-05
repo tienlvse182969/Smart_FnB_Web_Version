@@ -7,8 +7,9 @@ import { formatDateTime } from "../../lib/reportFormat";
 import { accountApi, showApiError } from "../../api";
 import ActionButton from "../../plan/ActionButton";
 import RemoveAccountModal from "../../components/RemoveAccountModal";
+import AccountIdentity from "../../components/AccountIdentity";
 import { useWriteGuard } from "../../plan/useReadOnly";
-import { AccentBadge, EmptyState, PageHeader } from "../../components/bits";
+import { EmptyState, PageHeader } from "../../components/bits";
 import FillHeight from "../../components/FillHeight";
 import StickyTop from "../../components/StickyTop";
 import TableCard, { useListPaging } from "../../components/ListPaging";
@@ -161,11 +162,6 @@ export default function ManagerAccounts() {
       <PageHeader
         title="Tài khoản quản lý"
         sub="Mời Store Manager qua email; xem danh sách Thu ngân và Pha chế của các chi nhánh"
-        extra={
-          <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="create-manager" onClick={() => setAdding(true)}>
-            Mời Store Manager
-          </ActionButton>
-        }
       />
       <Card style={{ borderRadius: 14 }} styles={{ body: { padding: "8px 20px 16px" } }}>
         <Tabs
@@ -173,12 +169,12 @@ export default function ManagerAccounts() {
           onChange={(key) => setTab(key === "staff" ? "staff" : "managers")}
           tabBarStyle={{ marginBottom: tab === "managers" ? 12 : 0 }}
           items={[
-            { key: "managers", label: <span>Store Manager <AccentBadge>{data.pagination.total}</AccentBadge></span> },
-            { key: "staff", label: <span>Thu ngân &amp; Pha chế <AccentBadge>{staff.length}</AccentBadge></span> },
+            { key: "managers", label: "Quản lý cửa hàng" },
+            { key: "staff", label: "Thu ngân & Pha chế" },
           ]}
         />
         {tab === "managers" && (
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                     <Input.Search
                       allowClear
                       placeholder="Tìm theo tên, mã hoặc tài khoản"
@@ -197,6 +193,12 @@ export default function ManagerAccounts() {
                       }}
                       options={[{ value: "all", label: "Mọi trạng thái" }, ...(Object.keys(STATUS_LABEL) as AccountStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] }))]}
                     />
+                    {/* nút mời nằm cùng dòng tìm kiếm/bộ lọc, đẩy sang phải */}
+                    <div style={{ marginLeft: "auto" }}>
+                      <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="create-manager" onClick={() => setAdding(true)}>
+                        Mời Store Manager
+                      </ActionButton>
+                    </div>
           </div>
         )}
       </Card>
@@ -229,13 +231,9 @@ export default function ManagerAccounts() {
                         title: "Tài khoản",
                         dataIndex: "name",
                         render: (v: string, r) => (
-                          <div>
-                            <div style={{ fontWeight: 600 }}>{v}</div>
-                            <div style={{ fontSize: 12, color: palette.textSubtle }}>
-                              {r.email}
-                            </div>
+                          <AccountIdentity name={v} email={r.email}>
                             {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
-                          </div>
+                          </AccountIdentity>
                         ),
                       },
                       {
@@ -294,11 +292,9 @@ export default function ManagerAccounts() {
                         title: "Tài khoản",
                         dataIndex: "name",
                         render: (v, r) => (
-                          <div>
-                            <div style={{ fontWeight: 600 }}>{v}</div>
-                            <div style={{ fontSize: 12, color: palette.textSubtle }}>{r.email}</div>
+                          <AccountIdentity name={v} email={r.email}>
                             {(r.emailSendStatus === "FAILED" || r.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
-                          </div>
+                          </AccountIdentity>
                         ),
                       },
                       { title: "Vai trò", dataIndex: "role", render: (r: string) => <Tag>{STAFF_ROLE_VI[r] ?? r}</Tag> },

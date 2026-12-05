@@ -7,7 +7,7 @@ export const roleMeta: Record<RoleKey, { label: string; scope: string }> = {
   "platform-staff": { label: "Nhân viên hỗ trợ", scope: "Nền tảng" },
   // Nhãn đã nói rõ phạm vi nên không có dòng phạm vi riêng (tránh lặp "Toàn chuỗi · Toàn chuỗi").
   owner: { label: "Quản lý toàn chuỗi", scope: "" },
-  manager: { label: "Quản lý chi nhánh", scope: "Một chi nhánh" },
+  manager: { label: "Quản lý cửa hàng", scope: "Một chi nhánh" },
   cashier: { label: "Thu ngân", scope: "Ứng dụng tablet" },
   barista: { label: "Pha chế", scope: "Ứng dụng tablet" },
 };

@@ -4,6 +4,7 @@ import { Alert, App, Button, Input, Modal, Space, Table, Tag, Typography } from 
 import { KeyRound } from "lucide-react";
 import { EmptyState, PageHeader } from "../components/bits";
 import FillHeight from "../components/FillHeight";
+import AccountIdentity from "../components/AccountIdentity";
 import StickyTop from "../components/StickyTop";
 import TableCard, { useListPaging } from "../components/ListPaging";
 import { ApiError } from "../api/http/errors";
@@ -142,7 +143,7 @@ export default function PasswordResetRequests() {
     <Table rowKey="id" dataSource={pageItems} loading={loading && rows.length === 0} pagination={false} sticky={{ offsetHeader: stickyHeight }}
       locale={{ emptyText: loadError ? <span style={{ color: palette.textMuted }}>Không tải được danh sách</span> : <EmptyState icon={<KeyRound size={24} />} title="Chưa có yêu cầu đặt lại mật khẩu nào" description="Khi có người quên mật khẩu, yêu cầu sẽ hiện ở đây để bạn xử lý." /> }}
       columns={[
-        { title: "Tài khoản", render: (_, item) => <><strong>{nameOf(item)}</strong><div>{item.user.email}</div>{(item.user.emailSendStatus === "FAILED" || item.user.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}</> },
+        { title: "Tài khoản", render: (_, item) => <AccountIdentity name={nameOf(item)} email={item.user.email}>{(item.user.emailSendStatus === "FAILED" || item.user.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}</AccountIdentity> },
         { title: "Vai trò", render: (_, item) => RESET_ROLE_LABEL[item.user.role.code] ?? item.user.role.code },
         { title: "Gửi lúc", render: (_, item) => formatDateTime(item.createdAt) },
         { title: "Hạn xử lý", render: (_, item) => item.status === "PENDING" ? formatDateTime(item.expiresAt) : "—" },
