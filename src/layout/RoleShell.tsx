@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Avatar, Badge, Button, Dropdown, Grid, Input, Layout } from "antd";
-import { Bell, CalendarDays, LogOut, Menu as MenuIcon, Search, Store, User } from "lucide-react";
+import { Avatar, Badge, Button, Dropdown, Grid, Layout } from "antd";
+import { Bell, CalendarDays, IdCardLanyard, LogOut, Menu as MenuIcon, Store, User } from "lucide-react";
 import BrandMark from "../components/brand/BrandMark";
 import { roleMeta } from "../data";
 import { useAppStore } from "../store";
@@ -26,22 +26,12 @@ const today = new Date().toLocaleDateString("vi-VN", {
 // Tạm ẩn chuông thông báo ở mọi vai trò web; đổi thành true khi có tính năng thông báo.
 const SHOW_NOTIFICATION_BELL = false;
 
-/** Hai chữ cái đầu (họ + tên) cho avatar; thiếu tên thì lấy chữ đầu của vai trò. */
-function initialsOf(name: string | undefined, fallback: string) {
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return fallback.slice(0, 1).toUpperCase();
-  const first = words[0][0];
-  const last = words.length > 1 ? words[words.length - 1][0] : "";
-  return (first + last).toUpperCase();
-}
-
 export default function RoleShell({
   role,
   nav,
   section,
   onSection,
   onLogout,
-  searchPlaceholder = "Tìm kiếm…",
   branchChip,
   footer,
   children,
@@ -51,7 +41,6 @@ export default function RoleShell({
   section: string;
   onSection: (key: string) => void;
   onLogout: () => void;
-  searchPlaceholder?: string;
   branchChip?: string;
   footer?: ReactNode;
   children: ReactNode;
@@ -208,18 +197,6 @@ export default function RoleShell({
           {/* Màn hẹp: ẩn tên vai trò, chỉ còn dòng chi nhánh. */}
           {narrow && branchPill}
 
-          {/* type="search" + name trung tính: Chrome không tự điền email/tên đăng nhập vào ô này. */}
-          <Input
-            type="search"
-            name="fnb-quick-search"
-            autoComplete="off"
-            aria-label={searchPlaceholder}
-            prefix={<Search size={16} color={palette.textSubtle} />}
-            placeholder={searchPlaceholder}
-            variant="filled"
-            style={{ maxWidth: 340, marginLeft: 24, display: narrow ? "none" : undefined }}
-          />
-
           <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 18 }}>
             <div
               style={{
@@ -260,9 +237,12 @@ export default function RoleShell({
                     textAlign: "center",
                   }}
                 >
-                  <Avatar size={64} style={{ background: palette.brandPrimary, color: palette.onBrand, fontWeight: 700, fontSize: 22 }}>
-                    {initialsOf(currentUser?.name, meta.label)}
-                  </Avatar>
+                  <Avatar
+                    data-testid="account-popup-avatar"
+                    size={64}
+                    style={{ background: palette.brandPrimary, color: palette.onBrand }}
+                    icon={<IdCardLanyard size={32} />}
+                  />
                   <div
                     data-testid="account-popup-name"
                     style={{ marginTop: 12, fontWeight: 700, fontSize: 17, color: palette.ink, maxWidth: "100%", overflowWrap: "anywhere" }}
@@ -334,9 +314,12 @@ export default function RoleShell({
                     {currentUser?.name || meta.label}
                   </span>
                 )}
-                <Avatar style={{ background: palette.brandPrimary, fontWeight: 600 }} size={36}>
-                  {initialsOf(currentUser?.name, meta.label)}
-                </Avatar>
+                <Avatar
+                  data-testid="account-avatar"
+                  style={{ background: palette.brandPrimary, color: palette.onBrand }}
+                  size={36}
+                  icon={<IdCardLanyard size={20} />}
+                />
               </div>
             </Dropdown>
           </div>

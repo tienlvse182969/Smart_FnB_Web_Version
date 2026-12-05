@@ -12,13 +12,6 @@ import { modeOf } from "../api/flags";
 import { request } from "../api/http/client";
 import { subscribeOperations } from "../api/realtime/operations";
 
-const SEARCH_PLACEHOLDER: Record<WebRole, string> = {
-  admin: "Tìm doanh nghiệp, mã tenant…",
-  "platform-staff": "Tìm hồ sơ, doanh nghiệp…",
-  owner: "Tìm chi nhánh, món, tài khoản…",
-  manager: "Tìm món, nhân viên, đơn…",
-};
-
 /**
  * Khung dùng chung cho /admin, /owner, /manager: sidebar dựng từ routeConfig,
  * nội dung là route con (Outlet). Mục sáng trên sidebar suy ra từ URL nên F5 và
@@ -103,7 +96,6 @@ export default function RoleLayout({ role }: { role: WebRole }) {
       onSection={(key) => navigate(`${basePath}/${key}`)}
       onLogout={handleLogout}
       branchChip={role === "manager" ? branchName : undefined}
-      searchPlaceholder={SEARCH_PLACEHOLDER[role]}
     >
       <div style={page}>
         <DirtyWatcher />
