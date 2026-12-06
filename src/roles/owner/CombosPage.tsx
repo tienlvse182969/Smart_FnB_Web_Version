@@ -60,9 +60,12 @@ export default function CombosPage() {
     void load();
   }, [load]);
 
+  // Combo vừa bật/tắt ở bộ lọc trạng thái vẫn hiện (để bật lại được) cho tới khi đổi bộ lọc.
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setPinned(new Set()), [status, categoryId]);
   const shown = useMemo(
-    () => combos.filter((c) => (!categoryId || c.categoryId === categoryId) && (status === "all" || (status === "active" ? c.isActive : !c.isActive))),
-    [combos, categoryId, status],
+    () => combos.filter((c) => (!categoryId || c.categoryId === categoryId) && (status === "all" || pinned.has(c.id) || (status === "active" ? c.isActive : !c.isActive))),
+    [combos, categoryId, status, pinned],
   );
 
   const toggle = async (combo: Combo, isActive: boolean) => {
@@ -70,6 +73,7 @@ export default function CombosPage() {
     setBusyId(combo.id);
     try {
       await combosApi.updateCombo(chainId, combo.id, { isActive });
+      setPinned((prev) => new Set(prev).add(combo.id));
       message.success(isActive ? "Đã bật combo trên toàn chuỗi" : "Đã tắt combo — mọi chi nhánh ngừng bán");
     } catch (err) {
       showApiError(message.error, err, "Không cập nhật được combo");
@@ -141,7 +145,7 @@ export default function CombosPage() {
           dataSource={pageItems}
           pagination={false}
           sticky={{ offsetHeader: stickyHeight }}
-          scroll={{ x: 820 }}
+          scroll={{ x: 1100 }}
           locale={{
             emptyText: error ? "—" : combos.length ? "Không có combo khớp bộ lọc" : (
               <EmptyState
@@ -155,6 +159,7 @@ export default function CombosPage() {
           columns={[
             {
               title: "Combo",
+              width: 240,
               dataIndex: "name",
               render: (name: string, row) => (
                 <div style={{ display: "flex", alignItems: "center", gap: 10, opacity: row.isActive ? 1 : 0.5 }}>
@@ -178,6 +183,7 @@ export default function CombosPage() {
             },
             {
               title: "Kinh doanh",
+              width: 190,
               dataIndex: "isActive",
               render: (active: boolean, row) => (
                 <BusinessSwitchLabel checked={active}>
@@ -188,6 +194,7 @@ export default function CombosPage() {
             {
               title: "",
               align: "right",
+              width: 340,
               render: (_, row) => (
                 <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                   <ActionButton size="small" icon={<Store size={14} />} onClick={() => setAssigning(row)}>

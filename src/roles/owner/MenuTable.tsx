@@ -89,7 +89,9 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
     if (!chainId) return;
     try {
       await menuApi.setItemActive(chainId, item.id, isActive);
-      await loadItems();
+      // Đang lọc theo trạng thái: giữ món vừa bật/tắt trong danh sách (không nạp lại) để còn bật lại được; đổi bộ lọc/tìm kiếm thì nạp theo bộ lọc như thường.
+      if (status === "all") await loadItems();
+      else setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, isActive } : i)));
       message.success(isActive ? "Đã bật món trên toàn chuỗi" : "Đã tắt món — mọi chi nhánh ngừng bán");
     } catch (err) {
       showApiError(message.error, err, "Không cập nhật được");
@@ -175,12 +177,13 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
         loading={loading}
         pagination={false}
         size="middle"
-        scroll={{ x: 860 }}
+        scroll={{ x: 1130 }}
         sticky={{ offsetHeader: stickyHeight }}
         locale={{ emptyText: "Chưa có món nào khớp bộ lọc" }}
         columns={[
           {
             title: "Món",
+            width: 240,
             dataIndex: "name",
             render: (v: string, r) => (
               <div style={{ display: "flex", alignItems: "center", gap: 10, opacity: r.isActive ? 1 : 0.5 }}>
@@ -204,6 +207,7 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
           },
           {
             title: "Kinh doanh",
+            width: 190,
             dataIndex: "isActive",
             render: (a: boolean, r) => (
               <BusinessSwitchLabel checked={a}>
@@ -214,6 +218,7 @@ export default function MenuTable({ embedded = false, header, tabs, leadingActio
           {
             title: "",
             align: "right",
+            width: 340,
             render: (_, r) => (
               <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                 <ActionButton size="small" icon={<Store size={14} />} onClick={() => setAssigning(r)}>

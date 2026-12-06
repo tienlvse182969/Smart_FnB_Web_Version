@@ -147,6 +147,7 @@ export default function ExtrasLibrary() {
             { title: "Giá mặc định", dataIndex: "price", align: "right", render: (price: number) => money(price) },
             {
               title: "Kinh doanh",
+              width: 190,
               dataIndex: "isActive",
               render: (active: boolean, row) => (
                 <BusinessSwitchLabel checked={active}>
