@@ -1,8 +1,9 @@
 import WorkQueue from "../platform-staff/WorkQueue";
-import { Alert, App, Card, Input, Modal, Select, Table } from "antd";
+import { Alert, App, Card, Input, Select, Table } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import FormModal from "../../components/FormModal";
 
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2, UserPlus, X } from "lucide-react";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -20,7 +21,10 @@ import type { ServicePlan } from "../../types";
 
 import ActionButton from "../../plan/ActionButton";
 
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard from "../../components/ListPaging";
 
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 
@@ -46,11 +50,12 @@ const STATUS_OPTIONS: { value: RegistrationStatus | "ALL"; label: string }[] = [
  * PA-01→PA-03: duyệt hồ sơ sẽ cấp TRIAL 14 ngày; từ chối bắt buộc lý do (BR-04).
  */
 
-export default function SignupRequests() {
+export default function SignupRequests({ embedded = false }: { /** Nằm trong khối của Tổng quan Admin: giữ dạng thẻ nhỏ như cũ; mặc định là trang riêng theo khuôn danh sách chuẩn. */ embedded?: boolean }) {
   const { message, modal } = App.useApp();
   const isStaff = useAppStore((s) => s.currentUser?.role === "platform-staff");
   const reviewApi = isStaff ? platformStaffApi : adminApi;
   const basePath = isStaff ? "/platform-staff" : "/admin";
+  const [stickyHeight, setStickyHeight] = useState(0);
   const [plans, setPlans] = useState<ServicePlan[]>([]);
   const [supportPlanId, setSupportPlanId] = useState<string>();
   const [supportNote, setSupportNote] = useState("");
@@ -157,62 +162,7 @@ export default function SignupRequests() {
     await load();
   };
 
-  return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-      <SectionTitle
-        title="Hồ sơ đăng ký"
-        sub="Duyệt gói và gửi liên kết kích hoạt; doanh nghiệp được tạo khi người đăng ký chọn trial hoặc thanh toán"
-      />
-
-      {isStaff && <WorkQueue key={awaitingReload} select={next => { setStatus(next); setSearch(""); setPage(1); }} />}
-      <div
-        style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}
-      >
-        <Select
-          value={status}
-          style={{ width: 150 }}
-          options={STATUS_OPTIONS}
-          onChange={(v) => {
-            setStatus(v);
-
-            setPage(1);
-          }}
-        />
-        <Input.Search
-          allowClear
-          placeholder="Tìm theo mã hồ sơ, tên, người đại diện, email, MST"
-          style={{ maxWidth: 380 }}
-          onSearch={(v) => {
-            setSearch(v);
-
-            setPage(1);
-          }}
-        />
-      </div>
-
-      {status === "APPROVED" ? <AwaitingActivationTable search={search} reloadKey={awaitingReload} onOpen={setOpenId} /> : <Table<RegistrationApplication>
-        rowKey="id"
-        size="middle"
-        loading={loading}
-        dataSource={data?.items ?? []}
-        scroll={{ x: 760 }}
-        pagination={{
-          current: data?.pagination.page ?? page,
-
-          pageSize: PAGE_SIZE,
-
-          total: data?.pagination.total ?? 0,
-
-          showSizeChanger: false,
-
-          onChange: setPage,
-        }}
-        onRow={(r) => ({
-          onClick: () => setOpenId(r.id),
-          style: { cursor: "pointer" },
-        })}
-        locale={{ emptyText: "Không có hồ sơ nào" }}
-        columns={[
+  const columns: ColumnsType<RegistrationApplication> = [
           {
             title: "Doanh nghiệp",
 
@@ -255,9 +205,10 @@ export default function SignupRequests() {
             dataIndex: "status",
             render: (s: RegistrationStatus) => <RegistrationChip status={s} />,
           },
-        ]}
-      />}
+        ];
 
+  const dialogs = (
+    <>
       <FormModal
         title={detail?.businessName ?? "Chi tiết hồ sơ"}
         open={!!openId}
@@ -330,7 +281,7 @@ export default function SignupRequests() {
             {detail.status === "APPROVED" && <div style={{ marginTop: 20, display: "grid", gap: 10 }}>
               <strong>Hỗ trợ kích hoạt</strong>
               {detail.hasFirstPeriodInvoice
-                ? <span>Hồ sơ đã tạo hóa đơn kỳ đầu. Sau khi kích hoạt, có thể đăng ký đổi gói cho kỳ kế tiếp.</span>
+                ? <span>Hồ sơ đã tạo hoá đơn kỳ đầu. Sau khi kích hoạt, có thể đăng ký đổi gói cho kỳ kế tiếp.</span>
                 : <Select placeholder="Đổi gói đã duyệt" value={supportPlanId} onChange={setSupportPlanId} options={plans.filter((p) => p.isActive && p.id !== detail.approvedPlan?.id).map((p) => ({ value: p.id, label: p.code === "TRIAL" ? p.name : `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
               <Input.TextArea placeholder="Ghi chú hỗ trợ bắt buộc" value={supportNote} onChange={(e) => setSupportNote(e.target.value)} maxLength={1000} rows={2} />
               {!detail.hasFirstPeriodInvoice && <ActionButton disabled={!supportPlanId || supportNote.trim().length < 3} loading={supportSaving} onClick={() => void support("plan")}>Đổi gói được duyệt</ActionButton>}
@@ -379,7 +330,135 @@ export default function SignupRequests() {
           }}
         />
       )}
-    </Card>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+        <SectionTitle
+          title="Hồ sơ đăng ký"
+          sub="Duyệt gói và gửi liên kết kích hoạt; doanh nghiệp được tạo khi người đăng ký chọn dùng thử hoặc thanh toán"
+        />
+
+        {isStaff && <WorkQueue key={awaitingReload} select={next => { setStatus(next); setSearch(""); setPage(1); }} />}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+          <Select
+            value={status}
+            style={{ width: 150 }}
+            options={STATUS_OPTIONS}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Tìm theo mã hồ sơ, tên, người đại diện, email, MST"
+            style={{ maxWidth: 380 }}
+            onSearch={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        {status === "APPROVED" ? <AwaitingActivationTable search={search} reloadKey={awaitingReload} onOpen={setOpenId} /> : <Table<RegistrationApplication>
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          dataSource={data?.items ?? []}
+          scroll={{ x: 760 }}
+          pagination={{
+            current: data?.pagination.page ?? page,
+            pageSize: PAGE_SIZE,
+            total: data?.pagination.total ?? 0,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
+          onRow={(r) => ({
+              onClick: () => setOpenId(r.id),
+              style: { cursor: "pointer" },
+            })}
+          locale={{ emptyText: "Không có hồ sơ nào" }}
+          columns={columns}
+        />}
+        {dialogs}
+      </Card>
+    );
+  }
+
+  return (
+    <FillHeight>
+      <StickyTop onHeight={setStickyHeight}>
+        <SectionTitle
+          large
+          title="Hồ sơ đăng ký"
+          sub="Duyệt gói và gửi liên kết kích hoạt; doanh nghiệp được tạo khi người đăng ký chọn dùng thử hoặc thanh toán"
+        />
+        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <Select
+            value={status}
+            style={{ width: 150 }}
+            options={STATUS_OPTIONS}
+            onChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Tìm theo mã hồ sơ, tên, người đại diện, email, MST"
+            style={{ maxWidth: 380 }}
+            onSearch={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+          />
+        </div>
+        </Card>
+      </StickyTop>
+
+      {isStaff && <WorkQueue key={awaitingReload} select={next => { setStatus(next); setSearch(""); setPage(1); }} />}
+
+      {status === "APPROVED" ? (
+        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+          <AwaitingActivationTable search={search} reloadKey={awaitingReload} onOpen={setOpenId} />
+        </Card>
+      ) : (
+        <TableCard
+          testId="signups"
+          unit="hồ sơ"
+          fixedSize
+          loading={loading}
+          paging={{ total: data?.pagination.total ?? 0, current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, onChange: (next) => setPage(next) }}
+        >
+          <Table<RegistrationApplication>
+            rowKey="id"
+            size="middle"
+            loading={loading}
+            dataSource={data?.items ?? []}
+            scroll={{ x: 760 }}
+            pagination={false}
+            sticky={{ offsetHeader: stickyHeight }}
+            onRow={(r) => ({
+              onClick: () => setOpenId(r.id),
+              style: { cursor: "pointer" },
+            })}
+            locale={{
+              emptyText: search ? (
+                "Chưa có hồ sơ nào khớp"
+              ) : (
+                <EmptyState icon={<UserPlus size={24} />} title="Không có hồ sơ nào" />
+              ),
+            }}
+            columns={columns}
+          />
+        </TableCard>
+      )}
+      {dialogs}
+    </FillHeight>
   );
 }
 
@@ -425,12 +504,18 @@ function ApproveModal({
   };
 
   return (
-    <Modal
+    <FormModal
       title={`Duyệt hồ sơ · ${application.businessName}`}
       open={open}
-      onCancel={onClose}
-      footer={null}
+      onClose={() => { if (!saving) onClose(); }}
+      closable={!saving}
+      maskClosable={!saving}
       destroyOnHidden
+      footer={
+        <ActionButton type="primary" loading={saving} onClick={submit}>
+          Duyệt và gửi link kích hoạt
+        </ActionButton>
+      }
     >
       <p>{application.requestedPlan ? `Người đăng ký đã chọn ${application.requestedPlan.name}. Sau khi duyệt, họ sẽ nhận link ${application.requestedPlan.code === "TRIAL" ? "kích hoạt dùng thử" : "thanh toán kỳ đầu qua PayOS"}.` : "Hồ sơ cũ chưa chọn gói: hãy chọn gói trả phí trước khi duyệt."} Doanh nghiệp và Brand Manager được tạo khi kích hoạt.</p>
       {application.requestedPlan ? <div style={{ fontWeight: 600 }}>{application.requestedPlan.name}{application.requestedPlan.code !== "TRIAL" ? ` · ${formatVnd(application.requestedPlan.monthlyPrice)}/tháng` : " · Miễn phí 14 ngày"}</div> : <Select style={{ width: "100%" }} placeholder="Gói dịch vụ" value={planId} onChange={setPlanId} options={plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
@@ -445,16 +530,7 @@ function ApproveModal({
       >
         Link kích hoạt có hiệu lực 7 ngày kể từ khi duyệt.
       </div>
-      <ActionButton
-        type="primary"
-        block
-        style={{ marginTop: 16 }}
-        loading={saving}
-        onClick={submit}
-      >
-        Duyệt và gửi link kích hoạt
-      </ActionButton>
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -502,12 +578,18 @@ function RejectModal({
   };
 
   return (
-    <Modal
+    <FormModal
       title={`Từ chối hồ sơ · ${application.businessName}`}
       open={open}
-      onCancel={onClose}
-      footer={null}
+      onClose={() => { if (!saving) onClose(); }}
+      closable={!saving}
+      maskClosable={!saving}
       destroyOnHidden
+      footer={
+        <ActionButton danger type="primary" loading={saving} disabled={!reason.trim()} onClick={submit}>
+          Từ chối hồ sơ
+        </ActionButton>
+      }
     >
       <div
         style={{
@@ -526,18 +608,7 @@ function RejectModal({
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />
-      <ActionButton
-        danger
-        type="primary"
-        block
-        style={{ marginTop: 16 }}
-        loading={saving}
-        disabled={!reason.trim()}
-        onClick={submit}
-      >
-        Từ chối hồ sơ
-      </ActionButton>
-    </Modal>
+    </FormModal>
   );
 }
 

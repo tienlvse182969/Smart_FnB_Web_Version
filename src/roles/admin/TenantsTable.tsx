@@ -1,11 +1,16 @@
-import { App, Card, Input, InputNumber, Modal, Progress, Select, Table } from "antd";
+import { App, Card, Input, InputNumber, Progress, Select, Table } from "antd";
 import FormModal from "../../components/FormModal";
-import { Ban, CalendarClock, KeyRound, Layers, Play, Receipt, Repeat, Users } from "lucide-react";
+import { Ban, Building2, CalendarClock, KeyRound, Layers, Play, Receipt, Repeat, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { ColumnsType } from "antd/es/table";
 import type { Business, Paginated, ServicePlan } from "../../types";
 import { adminApi, showApiError } from "../../api";
 import ActionButton from "../../plan/ActionButton";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard from "../../components/ListPaging";
+import { usageLabel } from "../../lib/usageLabel";
 import { formatCount, formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { Field, SubscriptionChip, addMonthsISO, dash, dateLabel } from "./adminUi";
@@ -19,7 +24,7 @@ type Dialog = "renew" | "plan" | "suspend" | "reactivate" | "reset" | null;
  * PA-05: danh sách/chi tiết doanh nghiệp — chỉ số liệu tổng hợp phục vụ tính phí (BR-07): không menu, món, doanh thu,
  * nhân viên, và không bao giờ hiện ví/số dư (mapper đã bỏ khỏi dữ liệu).
  */
-export default function TenantsTable() {
+export default function TenantsTable({ embedded = false }: { /** Nằm trong khối của Tổng quan Admin: giữ dạng thẻ nhỏ như cũ; mặc định là trang riêng theo khuôn danh sách chuẩn. */ embedded?: boolean }) {
   const { message } = App.useApp();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -27,6 +32,7 @@ export default function TenantsTable() {
   const [loading, setLoading] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,56 +58,27 @@ export default function TenantsTable() {
     message.success(text);
   };
 
-  return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-      <SectionTitle
-        title="Doanh nghiệp thuê bao"
-        sub="Chỉ số liệu tổng hợp phục vụ tính phí — không xem menu, món, doanh thu, nhân viên, khoá PayOS"
-      />
-      <Input.Search
-        allowClear
-        placeholder="Tìm theo mã, tên, MST, người đại diện"
-        style={{ maxWidth: 360, marginBottom: 14 }}
-        onSearch={(v) => {
-          setSearch(v);
-          setPage(1);
-        }}
-      />
-      <Table<Business>
-        rowKey="id"
-        size="middle"
-        loading={loading}
-        dataSource={data?.items ?? []}
-        scroll={{ x: 980 }}
-        pagination={{
-          current: data?.pagination.page ?? page,
-          pageSize: PAGE_SIZE,
-          total: data?.pagination.total ?? 0,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
-        onRow={(r) => ({ onClick: () => setOpenId(r.id), style: { cursor: "pointer" } })}
-        locale={{ emptyText: "Không có doanh nghiệp nào" }}
-        columns={[
-          {
-            title: "Doanh nghiệp",
-            render: (_, r) => (
-              <div>
-                <div style={{ fontWeight: 600 }}>{r.name}</div>
-                <div style={{ fontSize: 12, color: palette.textSubtle }}>{r.code}</div>
-              </div>
-            ),
-          },
-          { title: "Người đại diện", render: (_, r) => dash(r.representativeName) },
-          { title: "Gói", render: (_, r) => dash(r.subscription?.plan.name) },
-          { title: "Trạng thái", render: (_, r) => (r.subscription ? <SubscriptionChip state={r.subscription.state} /> : "—") },
-          { title: "Hết hạn", render: (_, r) => dateLabel(r.subscription?.expiresAt) },
-          { title: "Chi nhánh", align: "right", render: (_, r) => usageLabel(r.usage.branchCount, r.subscription?.plan.maxBranches) },
-          { title: "Tài khoản", align: "right", render: (_, r) => usageLabel(r.usage.accountCount, r.subscription?.plan.maxAccounts) },
-          { title: "Đơn trong tháng", align: "right", render: (_, r) => formatCount(r.usage.monthlyOrderCount) },
-        ]}
-      />
+  const columns: ColumnsType<Business> = [
+  {
+    title: "Doanh nghiệp",
+    render: (_, r) => (
+      <div>
+        <div style={{ fontWeight: 600 }}>{r.name}</div>
+        <div style={{ fontSize: 12, color: palette.textSubtle }}>{r.code}</div>
+      </div>
+    ),
+  },
+  { title: "Người đại diện", render: (_, r) => dash(r.representativeName) },
+  { title: "Gói", render: (_, r) => dash(r.subscription?.plan.name) },
+  { title: "Trạng thái", render: (_, r) => (r.subscription ? <SubscriptionChip state={r.subscription.state} /> : "—") },
+  { title: "Hết hạn", render: (_, r) => dateLabel(r.subscription?.expiresAt) },
+  { title: "Chi nhánh", align: "right", render: (_, r) => usageLabel(r.usage.branchCount, r.subscription?.plan.maxBranches) },
+  { title: "Tài khoản", align: "right", render: (_, r) => usageLabel(r.usage.accountCount, r.subscription?.plan.maxAccounts) },
+  { title: "Đơn trong tháng", align: "right", render: (_, r) => formatCount(r.usage.monthlyOrderCount) },
+];
 
+  const dialogs = (
+    <>
       <FormModal
         title={selected?.name ?? ""}
         open={!!selected}
@@ -120,12 +97,96 @@ export default function TenantsTable() {
           <ResetModal open={dialog === "reset"} business={selected} onClose={() => setDialog(null)} />
         </>
       )}
-    </Card>
+    </>
   );
-}
 
-function usageLabel(used: number, limit: number | undefined) {
-  return limit ? `${used}/${limit}` : String(used);
+  if (embedded) {
+    return (
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+        <SectionTitle
+          title="Doanh nghiệp thuê bao"
+          sub="Chỉ số liệu tổng hợp phục vụ tính phí — không xem menu, món, doanh thu, nhân viên, khoá PayOS"
+        />
+        <Input.Search
+          allowClear
+          placeholder="Tìm theo mã, tên, MST, người đại diện"
+          style={{ maxWidth: 360, marginBottom: 14 }}
+          onSearch={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+        />
+        <Table<Business>
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          dataSource={data?.items ?? []}
+          scroll={{ x: 980 }}
+          pagination={{
+            current: data?.pagination.page ?? page,
+            pageSize: PAGE_SIZE,
+            total: data?.pagination.total ?? 0,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
+          onRow={(r) => ({ onClick: () => setOpenId(r.id), style: { cursor: "pointer" } })}
+          locale={{ emptyText: "Không có doanh nghiệp nào" }}
+          columns={columns}
+        />
+        {dialogs}
+      </Card>
+    );
+  }
+
+  return (
+    <FillHeight>
+      <StickyTop onHeight={setStickyHeight}>
+        <SectionTitle
+          large
+          title="Doanh nghiệp thuê bao"
+          sub="Chỉ số liệu tổng hợp phục vụ tính phí — không xem menu, món, doanh thu, nhân viên, khoá PayOS"
+        />
+        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+          <Input.Search
+            allowClear
+            placeholder="Tìm theo mã, tên, MST, người đại diện"
+            style={{ maxWidth: 360 }}
+            onSearch={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+          />
+        </Card>
+      </StickyTop>
+      <TableCard
+        testId="tenants"
+        unit="doanh nghiệp"
+        fixedSize
+        loading={loading}
+        paging={{ total: data?.pagination.total ?? 0, current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, onChange: (next) => setPage(next) }}
+      >
+        <Table<Business>
+          rowKey="id"
+          size="middle"
+          loading={loading}
+          dataSource={data?.items ?? []}
+          scroll={{ x: 980 }}
+          pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
+          onRow={(r) => ({ onClick: () => setOpenId(r.id), style: { cursor: "pointer" } })}
+          locale={{
+            emptyText: search ? (
+              "Chưa có doanh nghiệp nào khớp"
+            ) : (
+              <EmptyState icon={<Building2 size={24} />} title="Chưa có doanh nghiệp nào" description="Doanh nghiệp xuất hiện sau khi hồ sơ đăng ký được kích hoạt." />
+            ),
+          }}
+          columns={columns}
+        />
+      </TableCard>
+      {dialogs}
+    </FillHeight>
+  );
 }
 
 function LimitRow({ icon, label, used, limit }: { icon: ReactNode; label: string; used: number; limit: number }) {
@@ -193,7 +254,7 @@ function Detail({ business, onDialog }: { business: Business; onDialog: (d: Dial
             </ActionButton>
           ) : (
             <ActionButton block danger icon={<Ban size={16} />} onClick={() => onDialog("suspend")}>
-              Tạm ngưng (chỉ đọc)
+              Tạm ngưng · chỉ đọc
             </ActionButton>
           )}
           <ActionButton block icon={<KeyRound size={16} />} disabled={business.owners.length === 0} onClick={() => onDialog("reset")}>
@@ -239,7 +300,19 @@ function RenewModal({ open, business, onClose, onDone }: DialogProps & { onDone:
   };
 
   return (
-    <Modal title={`Gia hạn · ${business.name}`} open={open} onCancel={onClose} footer={null} destroyOnHidden>
+    <FormModal
+      title={`Gia hạn · ${business.name}`}
+      open={open}
+      onClose={() => { if (!saving) onClose(); }}
+      closable={!saving}
+      maskClosable={!saving}
+      destroyOnHidden
+      footer={
+        <ActionButton type="primary" loading={saving} disabled={note.trim().length < 3} onClick={submit}>
+          Gia hạn
+        </ActionButton>
+      }
+    >
       {label("Số tháng gia hạn (1–60)")}
       <InputNumber min={1} max={60} precision={0} value={months} onChange={(v) => setMonths(v ?? 1)} style={{ width: "100%" }} />
       <div style={{ marginTop: 12, padding: "10px 14px", background: palette.paperSubtle, borderRadius: 10, fontSize: 13.5 }}>
@@ -249,10 +322,7 @@ function RenewModal({ open, business, onClose, onDone }: DialogProps & { onDone:
       </div>
       {label("Lý do gia hạn thủ công (bắt buộc)")}
       <Input.TextArea rows={3} maxLength={1000} showCount value={note} onChange={(e) => setNote(e.target.value)} />
-      <ActionButton type="primary" block style={{ marginTop: 16 }} loading={saving} disabled={note.trim().length < 3} onClick={submit}>
-        Gia hạn
-      </ActionButton>
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -271,12 +341,12 @@ function PlanModal({ open, business, onClose, onDone }: DialogProps & { onDone: 
   }, [open, message]);
 
   return (
-    <Modal title={`Gói và mua thêm kỳ tới · ${business.name}`} open={open} onCancel={onClose} footer={null} destroyOnHidden width={560}>
+    <FormModal title={`Gói và mua thêm kỳ tới · ${business.name}`} open={open} onClose={onClose} destroyOnHidden width={560}>
       <p style={{ color: palette.textMuted, marginTop: 0 }}>
         Chỉ áp dụng từ kỳ thuê bao tiếp theo; kỳ hiện tại giữ nguyên. Nền tảng không thanh toán thay khách. Ghi chú yêu cầu của doanh nghiệp là bắt buộc.
       </p>
       {open && <NextPeriodPanel adapter={adapter} catalog={plans} requireNote onSaved={() => onDone("Đã lưu đăng ký kỳ tới")} />}
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -310,12 +380,25 @@ function StatusModal({
   };
 
   return (
-    <Modal
+    <FormModal
       title={`${suspend ? "Tạm ngưng" : "Kích hoạt lại"} · ${business.name}`}
       open={open}
-      onCancel={onClose}
-      footer={null}
+      onClose={() => { if (!saving) onClose(); }}
+      closable={!saving}
+      maskClosable={!saving}
       destroyOnHidden
+      footer={
+        <ActionButton
+          type="primary"
+          danger={suspend}
+          loading={saving}
+          // Đặc tả 5.2: tạm ngưng kèm lý do — BE cho tuỳ chọn nhưng web bắt buộc.
+          disabled={reason.trim().length < 3}
+          onClick={submit}
+        >
+          {suspend ? "Tạm ngưng" : "Kích hoạt lại"}
+        </ActionButton>
+      }
     >
       {suspend && (
         <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 6 }}>
@@ -324,19 +407,7 @@ function StatusModal({
       )}
       {label("Lý do (bắt buộc)")}
       <Input.TextArea rows={3} maxLength={500} showCount value={reason} onChange={(e) => setReason(e.target.value)} />
-      <ActionButton
-        type="primary"
-        danger={suspend}
-        block
-        style={{ marginTop: 16 }}
-        loading={saving}
-        // Đặc tả 5.2: tạm ngưng kèm lý do — BE cho tuỳ chọn nhưng web bắt buộc.
-        disabled={reason.trim().length < 3}
-        onClick={submit}
-      >
-        {suspend ? "Tạm ngưng" : "Kích hoạt lại"}
-      </ActionButton>
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -371,7 +442,19 @@ function ResetModal({ open, business, onClose }: DialogProps) {
   };
 
   return (
-    <Modal title="Đặt lại mật khẩu Brand Manager" open={open} onCancel={onClose} footer={null} destroyOnHidden>
+    <FormModal
+      title="Đặt lại mật khẩu Brand Manager"
+      open={open}
+      onClose={() => { if (!saving) onClose(); }}
+      closable={!saving}
+      maskClosable={!saving}
+      destroyOnHidden
+      footer={
+        <ActionButton type="primary" danger loading={saving} disabled={!owner || note.trim().length < 3} onClick={submit}>
+          Xác nhận đặt lại mật khẩu
+        </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
         Hệ thống thu hồi các phiên đang đăng nhập của Brand Manager và xếp một email đặt mật khẩu mới (dùng một lần, hiệu lực 24 giờ). Thao tác này không hiện mật
         khẩu.
@@ -394,9 +477,6 @@ function ResetModal({ open, business, onClose }: DialogProps) {
       )}
       {label("Ghi chú yêu cầu (bắt buộc)")}
       <Input.TextArea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: đã gọi xác minh Brand Manager" />
-      <ActionButton type="primary" danger block style={{ marginTop: 16 }} loading={saving} disabled={!owner || note.trim().length < 3} onClick={submit}>
-        Xác nhận đặt lại mật khẩu
-      </ActionButton>
-    </Modal>
+    </FormModal>
   );
 }

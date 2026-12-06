@@ -15,10 +15,10 @@ export default function AdminOverview() {
       <Kpis />
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col xs={24} lg={15}>
-          <TenantsTable />
+          <TenantsTable embedded />
         </Col>
         <Col xs={24} lg={9}>
-          <SignupRequests />
+          <SignupRequests embedded />
         </Col>
       </Row>
     </>
