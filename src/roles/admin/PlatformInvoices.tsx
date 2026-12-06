@@ -1,4 +1,4 @@
-import { App, Button, Card, Input, Select, Table, Tag, Tooltip, Typography } from "antd";
+import { App, Button, Card, Input, Select, Table, Typography } from "antd";
 import { CheckCircle2, ReceiptText, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { adminAnalyticsApi } from "../../api/adminAnalytics";
@@ -12,6 +12,7 @@ import { PLATFORM_INVOICE_STATUS_TEXT } from "../../lib/platformInvoiceStatus";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import type { Paginated, PlatformInvoice, PlatformInvoiceStatus } from "../../types";
 import { reviewReasonText } from "./invoiceReview";
+import InvoiceStatusTag from "./InvoiceStatusTag";
 
 const PAGE_SIZE = 12;
 const STATUS_OPTIONS = (["PENDING", "PAID", "NEEDS_REVIEW", "FAILED"] as const).map((value) => ({ value, label: PLATFORM_INVOICE_STATUS_TEXT[value] }));
@@ -86,7 +87,7 @@ export default function PlatformInvoices() {
         { title: "Loại", render: (_, row) => row.source === "REGISTRATION" ? "Kỳ đầu" : "Gia hạn" },
         { title: "Gói", dataIndex: "planName" },
         { title: "Số tiền", dataIndex: "amount", align: "right", render: (value: number) => formatVnd(value) },
-        { title: "Trạng thái", dataIndex: "status", render: (value: PlatformInvoiceStatus, row) => <InvoiceStatus value={value} reason={row.reviewReason} /> },
+        { title: "Trạng thái", dataIndex: "status", render: (value: PlatformInvoiceStatus, row) => <InvoiceStatusTag value={value} reason={row.reviewReason} /> },
         { title: "Tạo lúc", dataIndex: "createdAt", render: formatDateTime },
         { title: "Thanh toán lúc", dataIndex: "paidAt", render: formatDateTime },
         // BR-71: chỉ hoá đơn đã trả nhưng lệch mới cần Admin xác nhận; các dòng khác không có thao tác.
@@ -120,10 +121,4 @@ export default function PlatformInvoices() {
       </>}
     </FormModal>
   </FillHeight>;
-}
-
-function InvoiceStatus({ value, reason }: { value: PlatformInvoiceStatus; reason?: string | null }) {
-  const colors: Record<PlatformInvoiceStatus, string> = { PENDING: "gold", PAID: "green", FAILED: "default", NEEDS_REVIEW: "red" };
-  const tag = <Tag color={colors[value]} data-testid={`invoice-status-${value}`}>{PLATFORM_INVOICE_STATUS_TEXT[value]}</Tag>;
-  return value === "NEEDS_REVIEW" ? <Tooltip title={`Khách đã trả, cần xác nhận: ${reviewReasonText(reason)}`}>{tag}</Tooltip> : tag;
 }
