@@ -117,6 +117,10 @@ export function buildTheme(brand: BrandTokens): ThemeConfig {
       colorPrimary: brand.surface,
       colorPrimaryHover: brand.surfaceHover,
       colorPrimaryActive: brand.surfaceHover,
+      // Mục được chọn/đang rê trong danh sách (Select, Menu, hàng bảng): xám nhạt, chữ đen — antd mặc định pha từ màu chủ đạo tối nên ra nền đen chữ đen.
+      controlItemBgHover: NEUTRAL.paper,
+      controlItemBgActive: NEUTRAL.line,
+      controlItemBgActiveHover: "#d4d4d8",
       // Điểm nhấn phụ theo màu nhấn: viền focus, link (bản đủ đậm trên nền trắng).
       controlOutline: `${rgbToHex(hexToRgb(brand.accent))}59`,
       colorLink: brand.accentStrong,
@@ -185,6 +189,12 @@ export function buildTheme(brand: BrandTokens): ThemeConfig {
       },
       Progress: {
         defaultColor: brand.accent,
+      },
+      Select: {
+        // Mục đang chọn/đang rê: nền xám nhạt, chữ đen (không dùng màu thương hiệu tối làm chữ đen trên nền đen).
+        optionSelectedBg: NEUTRAL.line,
+        optionSelectedColor: NEUTRAL.ink,
+        optionActiveBg: NEUTRAL.paper,
       },
       Tag: {
         defaultBg: NEUTRAL.paperSubtle,
