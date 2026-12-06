@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Card, DatePicker, Segmented, Select, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -8,6 +8,7 @@ import { accountApi, describeApiError, ledgerApi, managerReportApi } from "../..
 import { paymentMethodInfo } from "../../api/modules/order/codes";
 import { SectionTitle } from "../../components/bits";
 import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
 import TableCard from "../../components/ListPaging";
 import { RANGE_PRESETS, formatDateTime, formatVnd, presetRange, todayInVn, type RangePreset } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
@@ -163,18 +164,26 @@ export function CrossCheck({ range, summary }: { range: [string, string]; summar
  * Sổ giao dịch của MỘT chi nhánh (BM-07, mục 32; BR-93, BR-94). Chỉ đọc. Lọc, phân trang và mọi tổng do BE làm; Web chỉ hiện.
  * `cashiers` có thì hiện ô lọc Thu ngân (Store Manager); `crossCheck` đối chiếu với báo cáo chi nhánh (chỉ Store Manager gọi được).
  */
+/** Có `header` (màn Store Manager): header + bộ lọc dính đầu vùng cuộn (`StickyTop`); không có (hộp của Brand Manager): như cũ. */
+function FilterWrap({ header, children }: { header?: ReactNode; children: ReactNode }) {
+  return header ? <StickyTop>{header}{children}</StickyTop> : <>{children}</>;
+}
+
 export function LedgerPanel({
   branchId,
   orderLink,
   initialRange,
   cashiers,
   crossCheck = false,
+  stickyHeader,
 }: {
   branchId: string;
   orderLink?: OrderLink;
   initialRange?: [string, string];
   cashiers?: { id: string; name: string }[];
   crossCheck?: boolean;
+  /** Tuỳ chọn: nội dung (tiêu đề trang) đặt cùng bộ lọc trong khối dính đầu trang. Bỏ trống = hành vi cũ, bộ lọc không dính. */
+  stickyHeader?: ReactNode;
 }) {
   const [filters, setFilters] = useState<LedgerFilters>(() => ({ range: initialRange ?? [todayInVn(), todayInVn()], page: 1, pageSize: 50 }));
   const [data, setData] = useState<Ledger | null>(null);
@@ -221,7 +230,8 @@ export function LedgerPanel({
 
   return (
     <div data-testid="ledger-panel" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-      <Card style={{ borderRadius: 14, marginBottom: 16 }} styles={{ body: { padding: 16 } }}>
+      <FilterWrap header={stickyHeader}>
+      <Card style={{ borderRadius: 14, marginBottom: stickyHeader ? 0 : 16 }} styles={{ body: { padding: 16 } }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
           <Segmented
             data-testid="ledger-preset"
@@ -293,6 +303,7 @@ export function LedgerPanel({
           </Button>
         </div>
       </Card>
+      </FilterWrap>
 
       {error && (
         <Alert
@@ -367,10 +378,18 @@ export default function TransactionLedger() {
     [basePath],
   );
 
+  const ledgerTitle = <SectionTitle large title="Sổ giao dịch" sub="Mọi khoản tiền vào, ra của chi nhánh qua hệ thống — chỉ xem, không sửa hay xoá" />;
+
   return (
     <FillHeight testId="ledger-page">
-      <SectionTitle large title="Sổ giao dịch" sub="Mọi khoản tiền vào, ra của chi nhánh qua hệ thống — chỉ xem, không sửa hay xoá" />
-      {branchId ? <LedgerPanel branchId={branchId} orderLink={orderLink} cashiers={cashiers} crossCheck /> : <Alert type="warning" showIcon message="Tài khoản chưa được gán chi nhánh nào" />}
+      {branchId ? (
+        <LedgerPanel branchId={branchId} orderLink={orderLink} cashiers={cashiers} crossCheck stickyHeader={ledgerTitle} />
+      ) : (
+        <>
+          {ledgerTitle}
+          <Alert type="warning" showIcon message="Tài khoản chưa được gán chi nhánh nào" />
+        </>
+      )}
     </FillHeight>
   );
 }
