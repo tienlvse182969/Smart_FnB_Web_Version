@@ -233,3 +233,19 @@ Cùng bảng C.3 (dùng chung `adminUi.tsx`). Riêng Staff:
 - Tách hàm dùng chung: `lib/platformInvoiceStatus.ts` (nhãn trạng thái hoá đơn thuê bao), `lib/usageLabel.ts` (hiển thị hạn mức). Chưa áp cho Platform Staff (`Businesses.tsx`, `PlatformStaffPlans.tsx`).
 - Chữ: "Khoá / Bị khoá / Hoá đơn", "Chờ kích hoạt", "dùng thử", "Tạm ngưng · chỉ đọc".
 - Còn lại: khi lọc "Đã duyệt" ở `signups`, `AwaitingActivationTable` vẫn có bảng và phân trang riêng (bọc `Card`, chưa gộp vào `TableCard`); `REGISTRATION_STATUS_TEXT` ("Đã từ chối") khác chip ("Bị từ chối"); `Businesses.tsx:147` còn hiện mã trạng thái tiếng Anh. Ba việc này thuộc lượt Platform Staff.
+
+### C.5 / D.4 Đóng phase Platform Admin và Platform Staff (lượt UI 4)
+
+Đã áp thêm:
+- **Platform Staff:** `businesses` (`FillHeight` + `StickyTop` + `TableCard fixedSize`, hạn mức qua `lib/usageLabel`, lịch sử thanh toán qua `InvoiceStatusTag`, hết lỗi hiện mã `PENDING`/`NEEDS_REVIEW`); `plans` (khuôn danh sách, tiêu đề to); `password-reset-requests` và `signups` đã xong từ lượt Admin.
+- **`AwaitingActivationTable`** (lọc "Đã duyệt" ở `signups`, cả Admin và Staff): nằm trong `TableCard fixedSize` khi truyền `stickyHeight`; khối nhúng ở Tổng quan không truyền nên giữ như cũ.
+- **Nhãn trạng thái hoá đơn/thanh toán thuê bao:** một nơi, `lib/platformInvoiceStatus.ts` (chữ) + `roles/admin/InvoiceStatusTag.tsx` (màu), Admin (`PlatformInvoices`) và Staff (`Businesses`) dùng chung.
+- **Chữ:** "hoá đơn", "vô hiệu hoá", "Bị từ chối" (`REGISTRATION_STATUS_TEXT`, khớp chip).
+- **`SectionTitle large`** render thẻ `h1` (margin 0, kích cỡ/đậm/dãn dòng giữ nguyên), nên mọi màn tiêu đề to (Brand Manager, Store Manager, Admin, Staff) đều có một `h1`; không `large` vẫn `div`.
+
+Còn lại (ngoài phạm vi các lượt đã làm):
+- Màn Staff `signups` hiện `WorkQueue` dưới khối dính, không dính theo.
+- Hộp chi tiết `businesses` của Staff là `FormModal` không có footer (nhiều hành động nằm trong thân hộp); chưa tách thành các hộp riêng.
+- `Chip` (`roles/admin/adminUi.tsx`) và `Tag` màu của `AwaitingActivation` (link, QR kỳ đầu) chưa thống nhất; chưa đổi vì `Chip` dùng chung với Brand/Store Manager.
+- Chữ QR kỳ đầu dùng dấu "—" ngăn ("Đã thanh toán — đang kích hoạt") khác kiểu " · " ở nơi khác.
+- Màn Brand Manager còn vài `Modal` thường (mục A.3).
