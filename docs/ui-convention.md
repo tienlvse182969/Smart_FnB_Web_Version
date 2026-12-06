@@ -119,3 +119,106 @@ Cách đọc cột trạng thái: **Theo chuẩn** = đã dùng khuôn A; **Ti�
 - Chưa chạy trình duyệt, chưa thử từng màn; "Lệch" dựa trên đọc code.
 - Không rà các màn không có route riêng: `AttentionActions.tsx`, `PendingRefunds.tsx`, `ConfirmTransferModal.tsx`, `RefundSlip.tsx`, `AttentionWatcher.tsx`, `StaffReasonModal.tsx` (chỉ đối chiếu diff 3 dòng).
 - Không đối chiếu từng chuỗi chữ ở mọi màn Brand Manager ngoài các mẫu đã trích.
+
+---
+
+## C. Audit Platform Admin
+
+Giai đoạn chỉ đọc, đối chiếu code hiện tại (đã gồm các thay đổi UI Store Manager chưa commit). Route gốc `/admin` (`router/routeConfig.tsx:73-79`); 8 màn ở `routeConfig.tsx:123-139`. Đường dẫn tính từ `src/`.
+
+Cách đọc: **Theo chuẩn** = đã dùng khuôn A; **Đã sửa một phần** = có dùng một số component chuẩn nhưng còn điểm lệch; **Lệch** = chưa theo khuôn. "Chuẩn" ở đây là khuôn A.2/A.3 (FillHeight → StickyTop → TableCard, FormModal, EmptyState, tiêu đề to).
+
+| Route | File | Trạng thái | Điểm lệch (file:dòng) | Mức sửa | Dùng chung với |
+|---|---|---|---|---|---|
+| `overview` | `roles/admin/AdminOverview.tsx` + `Kpis.tsx` | Đã sửa một phần: `GreetingTitle` (`:14`) và `StatCard large` (`Kpis.tsx:22-60`) giống Tổng quan Brand Manager | Hai khối dưới là `TenantsTable` và `SignupRequests` nhúng nguyên màn quản lý (`AdminOverview.tsx:16-23`): mỗi khối mang `Card` + `SectionTitle` + bảng + hộp thoại riêng, không có tiêu đề to. Lỗi tải KPI bị nuốt (`Kpis.tsx:16-19`, `.catch(() => undefined)`), hiện "…" mãi | Vừa (cần `embedded`, xem C.2) | `GreetingTitle`, `StatCard` (Brand Manager, Store Manager); nhúng `TenantsTable`, `SignupRequests` |
+| `platform-revenue` | `roles/admin/PlatformRevenue.tsx` | Lệch (màn báo cáo, không phải danh sách) | `SectionTitle` nhỏ (`:36-40`); card bộ lọc không dính (`:41-63`); tải lần đầu `Skeleton` (`:66`), lỗi `Alert` (`:65`); hai bảng nhỏ trong `Card title` (`:101-111`, `:134-145`), `pagination={false}`; tỷ lệ % định dạng riêng (`:15`); `describeRange` không có năm ở đầu mốc (`:8`) | Nhỏ (tiêu đề to + giữ nguyên bố cục báo cáo, như Tổng quan Brand Manager `Reports.tsx`) | `ReportChart`, `useReportSection`, `StatCard` (cùng nhóm với báo cáo Brand Manager, Store Manager) |
+| `billing` | `roles/admin/PlatformInvoices.tsx` | Lệch | `Card` + `SectionTitle` nhỏ + nút Làm mới ở tiêu đề (`:53-58`); bộ lọc `Space` ngoài card (`:59-62`); `Table` với phân trang AntD cỡ cố định (`:63-68`, `showSizeChanger: false`) thay vì `TableCard fixedSize`; trạng thái là `Tag` màu AntD (`:98-110`) chứ không phải `Chip`; hộp xác nhận là `Modal` có OK/Cancel mặc định (`:91`); không có `EmptyState`; link `?status=` đọc từ URL (`:23-26`) | Vừa | Không |
+| `signups` | `roles/admin/SignupRequests.tsx` | Lệch | `Card` + `SectionTitle` nhỏ (`:161-165`); lọc `Select` + `Input.Search` (`:170-192`); `Table` phân trang AntD (`:193-215`), rỗng là chuỗi (`:214`); khi chọn "Đã duyệt" thì thay bằng bảng khác `AwaitingActivationTable` có phân trang riêng (`:193`, `platform-staff/AwaitingActivation.tsx:46-55`); `FormModal` chi tiết (`:261`) đúng chuẩn nhưng `Modal` thường ở `:428`, `:505`; nhúng vào Tổng quan (`AdminOverview.tsx:21`) | Lớn (một component phục vụ 3 chỗ, 2 bảng, WorkQueue chỉ Staff) | **Platform Staff** cùng file (`isStaff`, `:51-53`); nhúng `AdminOverview`; dùng `WorkQueue`, `AwaitingActivation` của thư mục `platform-staff` (`:1`, `:30`) |
+| `tenants` | `roles/admin/TenantsTable.tsx` | Lệch | `Card` + `SectionTitle` nhỏ (`:56-60`); `Input.Search` (`:61-69`); `Table` phân trang AntD (`:70-86`), rỗng là chuỗi (`:84`); chi tiết là `FormModal` (`:105`) đúng chuẩn; 4 hộp thao tác là `Modal` + `footer={null}` (`:242`, `:274`, `:313`, `:374`); nhúng vào Tổng quan (`AdminOverview.tsx:17`) | Lớn (cùng lý do `signups`) | Nhúng `AdminOverview`; gần như bản sao của `platform-staff/Businesses.tsx` (cùng cột, `Field`, `SubscriptionChip`) |
+| `plans` | `roles/admin/PlansTable.tsx` | Lệch | `Card` + `SectionTitle` nhỏ, nút Thêm gói ở tiêu đề (`:43-52`); `Table pagination={false}` (`:57`); không `TableCard`; `FormModal` thêm/sửa (`:228`) đúng chuẩn; trạng thái `Chip` (`:72`) | Vừa (bảng ít dòng; không cần phân trang) | Gần như bản sao chỉ-đọc ở `platform-staff/PlatformStaffPlans.tsx` |
+| `staff` | `roles/admin/PlatformStaffAccounts.tsx` | Lệch (xa chuẩn nhất) | Không dùng `SectionTitle`/`PageHeader`: `Typography.Title level={4}` + `Space` (`:54-56`); `Card` không padding chuẩn (`:52`); `Table` phân trang AntD `pageSize: 10` (`:57`); cột email thô, không `AccountIdentity` (`:58`); trạng thái `Tag` màu (`:59`); nút thao tác `Button` thường, không `ActionButton` (`:62`); hộp "Tạo Platform Staff" là `Modal` với `Input` chỉ có placeholder, không nhãn (`:75-78`); toàn bộ gọi `request` trực tiếp trong component (`:23-30`) | Vừa | `RemoveAccountModal` (cũng ở Brand Manager `ManagerAccounts.tsx`, Store Manager `StaffTable.tsx`) |
+| `password-reset-requests` | `auth/PasswordResetRequests.tsx` | Theo chuẩn (đã làm theo khuôn A.2) với 2 điểm lệch | Đã có `FillHeight` / `StickyTop` / `PageHeader` / `TableCard` / `AccountIdentity` / `EmptyState` (`:123-153`). Lệch: `PageHeader` không `large` nên Admin vẫn tiêu đề nhỏ vì chỉ Brand Manager bật theo vai trò (`:125`, `router/RoleLayout.tsx:83,106`); Admin còn hiện breadcrumb "Nhân sự / …" (`RoleLayout.tsx:84`); hộp xử lý là `Modal` + `footer={null}` (`:154`) | Nhỏ | **Platform Staff** và **Brand Manager** (cùng một file, route `password-reset-requests` ở cả 3 vai trò: `routeConfig.tsx:138,145,171`) |
+
+### C.1 Tiêu đề (Admin)
+
+| Màn | Đang dùng | Breadcrumb |
+|---|---|---|
+| overview | `GreetingTitle` (`AdminOverview.tsx:14`) | Không (không dùng `PageHeader`) |
+| platform-revenue, billing, signups, tenants, plans | `SectionTitle` nhỏ, không `large` | Không (chỉ `PageHeader` mới hiện breadcrumb, `bits.tsx:62-66`) |
+| staff | `Typography.Title level={4}` (không phải component chung) | Không |
+| password-reset-requests | `PageHeader` (nhỏ) | Có, "Nhân sự / Yêu cầu đặt lại mật khẩu" (nhóm `staff` có ở Admin, `routeConfig.tsx:117`; Staff không có nhóm nên không hiện) |
+
+Đề xuất tiêu đề to giống Brand Manager mà **không sửa RoleLayout** (cách (a), như Store Manager): truyền `large` cho từng `SectionTitle` ở 5 màn trên; `staff` đổi `Typography.Title` thành `SectionTitle large` kèm `extra` là nút Tạo tài khoản; `password-reset-requests` truyền `large` cho `PageHeader` (prop có sẵn, `bits.tsx:45`, vô hại với Brand Manager vì đang bật theo vai trò). Breadcrumb ở `password-reset-requests` của Admin vẫn hiện: muốn bỏ thì hoặc đổi sang `SectionTitle large` (cũng không sửa RoleLayout), hoặc sửa `RoleLayout.tsx:84` (`!isOwner` → thêm Admin): chỉ cần khi giữ `PageHeader`. Sửa RoleLayout là **không bắt buộc**.
+
+### C.2 Chỗ cần thêm prop / sửa component chung (rủi ro cho hai vai trò đã xong)
+
+1. **`embedded` cho `TenantsTable` và `SignupRequests`.** Hai màn này vừa là route riêng vừa là khối trong Tổng quan (`AdminOverview.tsx:16-23`). Đưa chúng vào `FillHeight`/`StickyTop`/`TableCard` thì khối trong Tổng quan sẽ giãn full chiều cao và dính đầu trang, sai chỗ. Cần prop `embedded` (tiền lệ: `MenuTable.tsx:36` có `embedded` cho khung trong trang Món & danh mục). Chỉ chạm Admin/Staff; test cần xem: `AdminOverview.test.tsx`, các test `SignupRequests`/`TaxCodeWarning`.
+2. **`SignupRequests` dùng chung Admin ↔ Staff qua `isStaff`** (`:51-53`) và nhúng `WorkQueue` + `AwaitingActivationTable` từ `platform-staff/`: đổi khung phải kiểm cả hai vai trò; `AwaitingActivationTable` có bảng + phân trang riêng nên cần gộp chân `TableCard` để không có hai chân.
+3. **`adminUi.tsx` → `Chip`** được import bởi màn Brand/Store Manager (`branch/OrderDetail.tsx:41`, `OrderSearch.tsx:20`, `RefundApprovals.tsx:14`, `TransactionLedger.tsx:17`) và `auth/PasswordResetRequests.tsx:16`. Không đổi chữ ký/giao diện `Chip` khi sửa Admin. `RegistrationChip`, `SubscriptionChip`, `Field` chỉ Admin/Staff dùng.
+4. **`AccountIdentity`** (`components/AccountIdentity.tsx`) yêu cầu `name` và `email`; màn `staff` (Admin) chỉ có email. Dùng được nếu truyền email cho cả hai chỗ (hiện trùng chữ), còn không thì phải làm `name` tuỳ chọn: thêm prop vào component chung, ảnh hưởng Brand Manager (`ManagerAccounts.tsx`), Store Manager (`StaffTable.tsx`), `PasswordResetRequests` → cần quyết định.
+5. **`TableCard`** dùng được cho phân trang BE cỡ cố định bằng `fixedSize` (mẫu `ManagerAccounts.tsx:48,211`), không cần prop mới cho `billing`, `signups`, `tenants`, `businesses`. Đổi sang đây là bỏ phần hiển thị "ẩn khi một trang" của AntD (chân luôn hiện).
+6. **`RemoveAccountModal`** dùng chung 3 vai trò: không động tới khi làm `staff`.
+7. **`FormModal`** đủ cho 8 hộp `Modal` thường (`PlatformInvoices:91`, `PlatformStaffAccounts:75`, `SignupRequests:428,505`, `TenantsTable:242,274,313,374`, `PasswordResetRequests:154`), không cần prop mới (đã có `footer`, `cancelText`, `closable`, `maskClosable`, `destroyOnHidden`).
+8. **`RoleLayout`/`LargeTitlesContext`: không phải sửa** (xem C.1).
+
+### C.3 Quy ước chữ riêng của nền tảng (Admin)
+
+| Khái niệm | Đang viết | Nơi | Không nhất quán |
+|---|---|---|---|
+| Trạng thái thuê bao | "Hoạt động" / "Tạm ngưng · chỉ đọc" / "Hết hạn · chỉ đọc" | `roles/admin/adminUi.tsx:38-41` | Nút ở chi tiết viết "Tạm ngưng (chỉ đọc)" (`TenantsTable.tsx:196`): đổi dấu "·" thành ngoặc; ô KPI chỉ ghi "Tạm ngưng" / "Hết hạn" (`Kpis.tsx:56,59`) |
+| Hồ sơ đăng ký | Chip: "Chờ duyệt" / "Đã duyệt" / "Đã kích hoạt" / "Bị từ chối" (`adminUi.tsx:23-28`) | `SignupRequests.tsx:34-42`, `Kpis.tsx:44` | Bộ lọc ghi "Đã duyệt · chờ kích hoạt" (`SignupRequests.tsx:37`) còn Chip chỉ "Đã duyệt"; KPI ghi "chờ kích hoạt" |
+| Dùng thử | "dùng thử" (`Kpis.tsx:38`, `PlatformRevenue.tsx:91,147,149`) | | Mô tả màn Hồ sơ viết tiếng Anh thường "trial" (`SignupRequests.tsx:164`); mã gói `TRIAL` hiển thị "Miễn phí 14 ngày" (`SignupRequests.tsx:436`) |
+| Hoá đơn thuê bao | "Chưa thanh toán" / "Đã thanh toán" / "Đã huỷ / thất bại" / "Cần xem xét" | `PlatformInvoices.tsx:12-17,98-110` | Nơi khác nói "chưa trả" / "cần đối chiếu" (`Kpis.tsx:49`; tiêu đề hộp `PlatformInvoices.tsx:91`); trạng thái dùng `Tag` AntD màu gold/green/red, trong khi hồ sơ/thuê bao dùng `Chip` |
+| Chính tả dấu | "hoá đơn", "khoá", "huỷ" | Hầu hết Admin, Brand/Store | "hóa đơn" ở `SignupRequests.tsx:333` (và `owner/MyPlan.tsx:481,484`); "Khóa / Mở khóa / Đã khóa" ở `PlatformStaffAccounts.tsx:45,59,62` |
+| Tài khoản Platform Staff | "Hoạt động" / "Chờ xác nhận" / "Đã khóa" (`PlatformStaffAccounts.tsx:59`) | | Các vai trò khác: "Hoạt động" / "Chờ kích hoạt" / "Bị khoá" (`ManagerAccounts.tsx:25`) |
+| Tên màn | Sidebar "Doanh nghiệp", "Hồ sơ đăng ký", "Hoá đơn thuê bao" (`routeConfig.tsx:126,129,135`) | | Tiêu đề màn "Doanh nghiệp thuê bao" (`TenantsTable.tsx:58`) khác nhãn sidebar |
+| Tiền, ngày | `formatVnd`, `formatDateTime`, `dateLabel` (Admin dùng đúng, không còn `money`) | | `PlatformRevenue.tsx:15` tự định dạng phần trăm; không phải lỗi, chỉ ghi nhận |
+| Dấu chấm giữa chữ | " · " ngăn cách thông tin (`adminUi.tsx:38`, `PlansTable.tsx:68-69`) | | Một số chỗ dùng "—" làm dấu ngăn (`AwaitingActivation.tsx:13-15`: "Đã thanh toán — đang kích hoạt") |
+
+---
+
+## D. Audit Platform Staff
+
+Route gốc `/platform-staff` (`routeConfig.tsx:73-79`); 4 màn ở `routeConfig.tsx:141-146`. Không có "Tổng quan" riêng: màn đầu là Hồ sơ đăng ký (`WorkQueue` đóng vai tổng quan).
+
+| Route | File | Trạng thái | Điểm lệch (file:dòng) | Mức sửa | Dùng chung với |
+|---|---|---|---|---|---|
+| `signups` | `roles/admin/SignupRequests.tsx` (+ `platform-staff/WorkQueue.tsx`, `AwaitingActivation.tsx`) | Lệch | Như `signups` ở mục C; thêm: `WorkQueue` là 3 ô viền tự vẽ (`WorkQueue.tsx:50-80`), nút "Thử lại" lồng trong ô số (`:70-74`), liên kết đi `/platform-staff/password-reset-requests?status=PENDING` (`:67`); `AwaitingActivationTable` dùng `Tag` màu cho link/QR (`AwaitingActivation.tsx:20-22,62`), phân trang AntD (`:53`), rỗng là chuỗi (`:55`) | Lớn (chung với Admin) | **Admin** cùng file (`isStaff`) |
+| `businesses` | `roles/platform-staff/Businesses.tsx` | Lệch | `Card` + `SectionTitle` nhỏ (`:94-95`); `Input.Search` ngoài card (`:96`); `Table` phân trang AntD (`:97`), rỗng chuỗi (`:97`); `FormModal` chi tiết (`:107`) đúng chuẩn; cột "x/y" tự ghép `${used}/${limit ?? …}` (`:103-104`) khác `usageLabel` của Admin (`TenantsTable.tsx:127-129`); trạng thái thanh toán hiện thẳng mã tiếng Anh `{checkout.status}` (`:147`) | Vừa | Gần như bản sao `admin/TenantsTable.tsx` (`SubscriptionChip`, `Field`, `dash`, `dateLabel` từ `admin/adminUi.tsx:9`) |
+| `plans` | `roles/platform-staff/PlatformStaffPlans.tsx` | Lệch (nhẹ) | `Card` + `SectionTitle` nhỏ (`:46-47`); `Table pagination={false}` (`:68`) | Nhỏ | Bản chỉ-đọc của `admin/PlansTable.tsx`; cột và `Chip` trạng thái giống (`:81`) |
+| `password-reset-requests` | `auth/PasswordResetRequests.tsx` | Theo chuẩn (như mục C) | Cùng điểm lệch: `PageHeader` nhỏ (`:125`), `Modal` thường (`:154`); Staff không có nhóm sidebar nên không hiện breadcrumb | Nhỏ | **Admin**, **Brand Manager** |
+
+### D.1 Tiêu đề (Staff)
+
+Cả 3 màn riêng của Staff dùng `SectionTitle` nhỏ (`Businesses.tsx:95`, `PlatformStaffPlans.tsx:47`, `SignupRequests.tsx:162`); không màn nào có breadcrumb. Đề xuất: `SectionTitle large` từng màn (cách (a)); không cần sửa RoleLayout. `SignupRequests` dùng chung với Admin nên một thay đổi `large` áp cho cả hai.
+
+### D.2 Chỗ cần thêm prop / sửa component chung
+
+Như C.2 (mục 1, 2, 3, 5, 7). Riêng Staff:
+1. `Businesses.tsx` và `PlatformStaffPlans.tsx` là bản sao của `TenantsTable.tsx` và `PlansTable.tsx` (khác quyền, cùng bố cục). Chưa có component chung: sửa khung phải sửa hai nơi để hai vai trò khỏi lệch; không tạo component mới nếu chưa được duyệt.
+2. `WorkQueue` chỉ Staff dùng (render trong `SignupRequests` khi `isStaff`, `:167`); đổi nó không ảnh hưởng Admin.
+3. Tránh phụ thuộc chéo thư mục: màn Admin import `platform-staff/WorkQueue` và `AwaitingActivation` (`SignupRequests.tsx:1,30`); `platform-staff/*` lại import `admin/adminUi` (`Businesses.tsx:9`, `PlatformStaffPlans.tsx:10`). Chỉ ghi nhận.
+
+### D.3 Quy ước chữ riêng của nền tảng (Staff)
+
+Cùng bảng C.3 (dùng chung `adminUi.tsx`). Riêng Staff:
+- Trạng thái thanh toán nền tảng: hiện nguyên mã BE `PENDING` / `NEEDS_REVIEW` / … ở "Lịch sử thanh toán nền tảng" (`Businesses.tsx:147`), trong khi Admin dịch sang tiếng Việt ở `PlatformInvoices.tsx:98-110` (`InvoiceStatus`).
+- Chữ QR kỳ đầu: "Đã thanh toán — đang kích hoạt" / "Thanh toán lệch — chờ Admin xác nhận" / "Đã tạo QR, chưa thanh toán" / "Chưa tạo QR" (`AwaitingActivation.tsx:12-17`): đúng nghĩa nhưng khác nhóm từ với hoá đơn Admin ("Cần xem xét", "Chưa thanh toán").
+- "hóa đơn PayOS" ở `Businesses.tsx:129` (dấu cũ) so với "hoá đơn" chuẩn.
+- Tên màn: sidebar "Doanh nghiệp" nhưng tiêu đề "Doanh nghiệp thuê bao" (`Businesses.tsx:95`).
+- Cột "Chi nhánh/Tài khoản" của Staff luôn hiện "x/y" còn Admin chỉ hiện "x" khi gói không có hạn mức (`TenantsTable.tsx:127-129`).
+
+---
+
+## E. Việc phụ: Topping có bị lỗi "tắt xong biến mất khỏi danh sách đang lọc" không
+
+**Kết luận: Không bị.** Lý do:
+- Màn Topping không có bộ lọc trạng thái nào (chỉ `PageHeader`, nút Thêm, bảng): `roles/owner/ExtrasLibrary.tsx:94-107` (không có `Select`/`Segmented`/`Input.Search`).
+- `load()` luôn nạp toàn bộ topping (`ExtrasLibrary.tsx:35-46`, `extrasApi.listExtras` không truyền cờ lọc, `api/modules/extras/real.ts:20-22`) và BE trả cả topping đã tắt (`BE: modules/menu/menu-extras.service.ts:76`, `findMany({ where: { chainId } })`, không lọc `isActive`).
+- Sau khi bật/tắt, gọi lại `load()` (`ExtrasLibrary.tsx:62` và `:86`) và dòng tắt vẫn hiện, chỉ mờ đi (`opacity: row.isActive ? 1 : 0.5`, `:142`), công tắc vẫn bật lại được.
+- Hai màn kia lỗi vì có bộ lọc "Đang bán": Món lọc phía BE (`MenuTable.tsx:71`), Combo lọc phía client (`CombosPage.tsx:63-66`); đã xử lý ở Record of Changes No. 56.
+
+### Giới hạn (C, D, E)
+- Đọc code, chưa mở trình duyệt, chưa chạy test.
+- Không rà `ActivationScreen`, trang đăng ký/đăng nhập (không thuộc 2 vai trò sau đăng nhập), `RemoveAccountModal`, `useReportSection`.
+- Số dòng lấy từ working tree hiện tại (đang ở `feat/ui-sync-store-manager`).
