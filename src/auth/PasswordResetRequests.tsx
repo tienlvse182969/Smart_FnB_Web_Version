@@ -1,8 +1,9 @@
 import { useLocation } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, App, Button, Input, Modal, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Input, Space, Table, Tag, Typography } from "antd";
 import { KeyRound } from "lucide-react";
-import { EmptyState, PageHeader } from "../components/bits";
+import { EmptyState, SectionTitle } from "../components/bits";
+import FormModal from "../components/FormModal";
 import FillHeight from "../components/FillHeight";
 import AccountIdentity from "../components/AccountIdentity";
 import StickyTop from "../components/StickyTop";
@@ -122,7 +123,8 @@ export default function PasswordResetRequests() {
 
   return <FillHeight>
   <StickyTop onHeight={setStickyHeight}>
-  <PageHeader
+  <SectionTitle
+    large
     title={pendingOnly ? "Yêu cầu đặt lại mật khẩu đang chờ" : "Yêu cầu đặt lại mật khẩu"}
     sub="Xác minh người yêu cầu qua điện thoại hoặc trực tiếp trước khi đặt lại. Link chỉ được gửi tới email của tài khoản."
     extra={<Button onClick={() => void load()} loading={loading}>Làm mới</Button>}
@@ -151,15 +153,23 @@ export default function PasswordResetRequests() {
         { title: "Xử lý", render: (_, item) => actions(item) },
       ]} />
     </TableCard>
-    <Modal title={`Xử lý yêu cầu của ${active?.user.email ?? ""}`} open={!!active} onCancel={() => setActive(null)} footer={null} destroyOnHidden>
-      {decision === "approve" ? <>
+    <FormModal
+      title={`Xử lý yêu cầu của ${active?.user.email ?? ""}`}
+      open={!!active}
+      onClose={() => { if (!busy) setActive(null); }}
+      closable={!busy}
+      maskClosable={!busy}
+      destroyOnHidden
+      footer={decision === "approve"
+        ? <Button type="primary" loading={busy} onClick={() => active && void resolve(active, "approve")}>Xác nhận đặt lại và gửi email</Button>
+        : <Button danger disabled={!note.trim()} loading={busy} onClick={() => active && void resolve(active, "reject", note)}>Từ chối yêu cầu</Button>}
+    >
+      {decision === "approve" ? (
         <Typography.Paragraph>Hãy xác minh danh tính trước khi tiếp tục. Đặt lại sẽ vô hiệu mật khẩu cũ và đăng xuất các phiên đang mở ngay lập tức.</Typography.Paragraph>
-        <Button type="primary" loading={busy} onClick={() => active && void resolve(active, "approve")}>Xác nhận đặt lại và gửi email</Button>
-      </> : <>
+      ) : <>
         <Typography.Paragraph>Ghi chú từ chối chỉ lưu nội bộ, không gửi email cho người yêu cầu.</Typography.Paragraph>
         <Input.TextArea data-testid="reset-reject-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} />
-        <Button danger disabled={!note.trim()} loading={busy} style={{ marginTop: 12 }} onClick={() => active && void resolve(active, "reject", note)}>Từ chối yêu cầu</Button>
       </>}
-    </Modal>
+    </FormModal>
   </FillHeight>;
 }

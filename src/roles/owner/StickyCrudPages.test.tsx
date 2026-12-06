@@ -45,7 +45,9 @@ const inRouter = (page: ReactElement) => {
 
 /** Tiêu đề trang nằm trong khối dính ở đầu; chân bảng dính đáy. */
 function expectPinned(title: string, footerId: string) {
-  const top = screen.getByRole("heading", { level: 1, name: title }).closest("[style*='sticky']") as HTMLElement;
+  // Tiêu đề là h1 (PageHeader) hoặc chữ lớn của SectionTitle (không phải heading).
+  const titleEl = screen.queryByRole("heading", { level: 1, name: title }) ?? screen.getByText(title);
+  const top = titleEl.closest("[style*='sticky']") as HTMLElement;
   expect(top).toBeTruthy();
   expect(top.style.top).toBe("0px");
   // Phải cao hơn z-index cột cố định của antd (tăng theo số cột), nếu không cột nổi lên trên đầu trang.
