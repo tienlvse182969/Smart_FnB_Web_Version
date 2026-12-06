@@ -192,14 +192,16 @@ export function SectionTitle({
   /** Tiêu đề lớn như dòng chào ở trang Tổng quan (28px). */
   large?: boolean;
 }) {
+  // Tiêu đề to là h1 của trang (giao diện giữ nguyên: reset margin); tiêu đề nhỏ vẫn là div.
+  const TitleTag = large ? "h1" : "div";
   const text = (
     <div>
-      <div
+      <TitleTag
         data-testid={large ? "section-title-large" : undefined}
-        style={large ? { fontSize: 28, fontWeight: 700, lineHeight: 1.25, color: palette.ink } : { fontSize: 15, fontWeight: 700 }}
+        style={large ? { margin: 0, fontSize: 28, fontWeight: 700, lineHeight: 1.25, color: palette.ink } : { fontSize: 15, fontWeight: 700 }}
       >
         {title}
-      </div>
+      </TitleTag>
       {sub && <div style={{ fontSize: 12.5, color: palette.textMuted, marginTop: large ? 4 : 2 }}>{sub}</div>}
     </div>
   );
