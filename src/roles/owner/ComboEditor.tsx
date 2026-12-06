@@ -24,6 +24,7 @@ import {
 } from "../../api/modules/combos/rules";
 import ImageUploadField from "../../components/ImageUploadField";
 import MoneyInput from "../../components/MoneyInput";
+import ProductThumb from "../../components/ProductThumb";
 import BranchPriceNote from "./BranchPriceNote";
 import { money } from "../../data";
 import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
@@ -177,7 +178,11 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
   }, [chosenIds, chainId]);
 
   const components = useMemo(() => toComponents(drafts, items, groups), [drafts, items, groups]);
-  const problems = comboProblems({ name, categoryId: categoryId ?? "", price: price ?? Number.NaN, components, description });
+  // Danh mục không còn chọn trên form (combo ở POS nằm tab "Combo" riêng) nhưng BE vẫn cần categoryId:
+  // combo mới tự gán danh mục đầu tiên, combo cũ giữ danh mục đang có. Chuỗi chưa có danh mục nào thì báo cách xử lý.
+  const problems = comboProblems({ name, categoryId: categoryId ?? "", price: price ?? Number.NaN, components, description }).map((p) =>
+    p === "Chọn danh mục hiển thị trên POS" ? "Chuỗi chưa có danh mục món nào — tạo một danh mục ở tab Danh mục trước khi thêm combo" : p,
+  );
   const dirty = !!target && (snapshot({ categoryId, name, description, price, isActive, imageUrl, drafts }) !== initialKey || !!imageFile);
   useUnsavedGuard(dirty);
 
@@ -417,7 +422,6 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
   const screens = Grid.useBreakpoint();
   const wide = !!screens.lg;
   const shownImage = imagePreview || imageUrl.trim() || null;
-  const categoryName = categories.find((c) => c.id === categoryId)?.name ?? null;
   const stepProblems = step === 0 ? infoProblems : step === 2 ? partProblems : [];
 
   return (
@@ -478,15 +482,6 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                 <Field label="Tên combo">
                   <Input value={name} maxLength={MAX_COMBO_NAME} onChange={(e) => setName(e.target.value)} placeholder="VD: Combo Sáng" data-testid="combo-name" />
                 </Field>
-                <Field label="Danh mục">
-                  <Select
-                    style={{ width: "100%" }}
-                    value={categoryId}
-                    onChange={setCategoryId}
-                    placeholder={categories.length ? "Chọn danh mục" : "Chưa có danh mục — tạo ở tab Danh mục"}
-                    options={categories.map((c) => ({ value: c.id, label: c.isActive ? c.name : `${c.name} (đang ẩn)` }))}
-                  />
-                </Field>
                 <Field label="Giá combo (₫, số nguyên) — giá chuỗi">
                   <MoneyInput value={price} onChange={setPrice} data-testid="combo-price" />
                   {existing && <BranchPriceNote type="COMBO" productId={existing.id} chainPrice={existing.price} />}
@@ -530,7 +525,6 @@ export default function ComboEditor({ target, categories, items, onClose, onSave
                 saveLabel={isNew ? "Thêm combo" : "Lưu combo"}
                 problems={problems}
                 name={name.trim()}
-                categoryName={categoryName}
                 price={price}
                 description={description.trim()}
                 imageUrl={shownImage}
@@ -653,7 +647,6 @@ function ComboReview({
   saveLabel,
   problems,
   name,
-  categoryName,
   price,
   description,
   imageUrl,
@@ -667,7 +660,6 @@ function ComboReview({
   saveLabel: string;
   problems: string[];
   name: string;
-  categoryName: string | null;
   price: number | null;
   description: string;
   imageUrl: string | null;
@@ -694,7 +686,6 @@ function ComboReview({
 
       <Section testPrefix="combo-review" title="1. Thông tin combo" step={0} onEdit={onEdit}>
         <Row label="Tên combo">{name || empty("Chưa nhập")}</Row>
-        <Row label="Danh mục">{categoryName ?? empty("Chưa chọn")}</Row>
         <Row label="Giá combo">{price === null ? empty("Chưa nhập") : <b>{money(price)}</b>}</Row>
         <Row label="Mô tả">{description || empty("Không có")}</Row>
       </Section>
@@ -712,24 +703,41 @@ function ComboReview({
       <Section testPrefix="combo-review" title="3. Thành phần" step={2} onEdit={onEdit}>
         <div data-testid="combo-review-components" style={{ display: "grid", gap: 10 }}>
           {components.map((c, i) => {
-            const title = c.type === "CHOICE" ? c.name || "Nhóm chưa đặt tên" : (itemOf(c.choices[0]?.menuItemId ?? "")?.name ?? "Chưa chọn món");
+            const fixedItem = c.type === "FIXED" ? itemOf(c.choices[0]?.menuItemId ?? "") : undefined;
+            const title = c.type === "CHOICE" ? c.name || "Nhóm chưa đặt tên" : (fixedItem?.name ?? "Chưa chọn món");
+            const chosen = c.choices.filter((x) => x.menuItemId);
             return (
               <div key={i} style={{ fontSize: 13.5 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {/* món cố định: ảnh món đứng trước tên */}
+                  {c.type === "FIXED" && <ProductThumb url={fixedItem?.imageUrl} size={32} />}
                   <b>
                     {i + 1}. {title}
                     {c.quantity > 1 ? ` ×${c.quantity}` : ""}
                   </b>
                   <Tag style={{ marginInlineEnd: 0 }}>{c.type === "CHOICE" ? "Nhóm biến thể" : "Món cố định"}</Tag>
                 </div>
-                {c.type === "CHOICE" && (
-                  <div style={{ color: palette.textStrong, marginTop: 2 }}>
-                    {c.choices
-                      .filter((x) => x.menuItemId)
-                      .map((x) => `${itemOf(x.menuItemId)?.name ?? "Món đã bị xoá"}${x.surcharge ? ` (+${money(x.surcharge)})` : ""}${x.isDefault ? " — mặc định" : ""}`)
-                      .join(", ") || empty("Chưa chọn món")}
-                  </div>
-                )}
+                {c.type === "CHOICE" &&
+                  (chosen.length ? (
+                    // nhóm biến thể: mỗi món một dòng, ảnh món đứng trước tên
+                    <div style={{ display: "grid", gap: 6, marginTop: 6, color: palette.textStrong }}>
+                      {chosen.map((x) => {
+                        const it = itemOf(x.menuItemId);
+                        return (
+                          <div key={x.menuItemId} data-testid={`combo-review-choice-${i}:${x.menuItemId}`} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <ProductThumb url={it?.imageUrl} size={28} />
+                            <span>
+                              {it?.name ?? "Món đã bị xoá"}
+                              {x.surcharge ? ` (+${money(x.surcharge)})` : ""}
+                              {x.isDefault ? " — mặc định" : ""}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 2 }}>{empty("Chưa chọn món")}</div>
+                  ))}
                 {c.optionRules.length > 0 && (
                   <div data-testid={`combo-review-rules-${i}`} style={{ fontSize: 12.5, color: palette.textSubtle, marginTop: 2 }}>
                     Tuỳ chọn trong combo: {rulesText(c.optionRules, commonOptionGroups(groups, c.choices.map((x) => x.menuItemId).filter(Boolean)))}
