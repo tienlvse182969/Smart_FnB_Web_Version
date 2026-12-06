@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, Table } from "antd";
-import { Check, Minus } from "lucide-react";
+import { Alert, Button, Table } from "antd";
+import { Check, Minus, Package } from "lucide-react";
 import type { ServicePlan } from "../../types";
 import { describeApiError } from "../../api";
 import { platformStaffApi } from "../../api/platformStaff";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { Chip } from "../admin/adminUi";
@@ -18,6 +21,8 @@ export default function PlatformStaffPlans() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const seq = useRef(0);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, paging } = useListPaging(plans ?? []);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;
@@ -43,8 +48,10 @@ export default function PlatformStaffPlans() {
   const forbidden = (error as { status?: number } | null)?.status === 403;
 
   return (
-    <Card data-testid="staff-plans" style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-      <SectionTitle title="Gói dịch vụ" sub="Giá tháng và hạn mức của từng gói — chỉ xem, việc chỉnh sửa do Platform Admin làm" />
+    <FillHeight testId="staff-plans">
+      <StickyTop onHeight={setStickyHeight}>
+        <SectionTitle large title="Gói dịch vụ" sub="Giá tháng và hạn mức của từng gói — chỉ xem, việc chỉnh sửa do Platform Admin làm" />
+      </StickyTop>
       {error ? (
         <Alert
           data-testid="staff-plans-error"
@@ -61,14 +68,16 @@ export default function PlatformStaffPlans() {
           }
         />
       ) : (
+        <TableCard paging={paging} unit="gói" testId="staff-plans-list" loading={loading}>
         <Table<ServicePlan>
-          dataSource={plans ?? []}
+          dataSource={pageItems}
           rowKey="id"
           loading={loading}
           pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
           size="middle"
           scroll={{ x: 720 }}
-          locale={{ emptyText: <span style={{ color: palette.textMuted }}>Chưa có gói dịch vụ nào.</span> }}
+          locale={{ emptyText: <EmptyState icon={<Package size={24} />} title="Chưa có gói dịch vụ nào." /> }}
           columns={[
             { title: "Gói", dataIndex: "name", render: (v: string) => <span style={{ fontWeight: 600 }}>{v}</span> },
             { title: "Mã", dataIndex: "code" },
@@ -90,7 +99,8 @@ export default function PlatformStaffPlans() {
             { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean) => <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip> },
           ]}
         />
+        </TableCard>
       )}
-    </Card>
+    </FillHeight>
   );
 }

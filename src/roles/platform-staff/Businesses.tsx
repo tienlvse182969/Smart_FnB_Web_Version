@@ -1,4 +1,5 @@
 import { App, Button, Card, Input, Select, Table, Typography } from "antd";
+import { Building2 } from "lucide-react";
 import FormModal from "../../components/FormModal";
 import { palette } from "../../theme";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -7,7 +8,12 @@ import { showApiError } from "../../api";
 import type { Business, Paginated, ServicePlan } from "../../types";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { Field, SubscriptionChip, dash, dateLabel } from "../admin/adminUi";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard from "../../components/ListPaging";
+import { usageLabel } from "../../lib/usageLabel";
+import InvoiceStatusTag from "../admin/InvoiceStatusTag";
 import NextPeriodPanel, { supportAdapter } from "../owner/NextPeriodPanel";
 import { reviewReasonText } from "../admin/invoiceReview";
 
@@ -22,6 +28,7 @@ export default function PlatformBusinesses() {
   const [billing, setBilling] = useState<Awaited<ReturnType<typeof platformStaffApi.getBusinessBilling>>>();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stickyHeight, setStickyHeight] = useState(0);
   const [resetOwnerId, setResetOwnerId] = useState<string>();
   const [resetNote, setResetNote] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
@@ -79,9 +86,9 @@ export default function PlatformBusinesses() {
           if (result.emailStatus === "SENT") {
             message.success(`Đã gửi link đặt mật khẩu tới ${result.recipient}, hiệu lực tới ${formatDateTime(result.expiresAt)}`);
           } else if (result.emailStatus === "FAILED") {
-            message.error(`Chưa gửi được email tới ${result.recipient}. Tài khoản đã bị vô hiệu hóa; hãy kiểm tra cấu hình email và gửi lại link.`);
+            message.error(`Chưa gửi được email tới ${result.recipient}. Tài khoản đã bị vô hiệu hoá; hãy kiểm tra cấu hình email và gửi lại link.`);
           } else {
-            message.warning(`Email tới ${result.recipient} đang chờ gửi. Tài khoản đã bị vô hiệu hóa; hãy kiểm tra trạng thái gửi trước khi báo cho Brand Manager.`);
+            message.warning(`Email tới ${result.recipient} đang chờ gửi. Tài khoản đã bị vô hiệu hoá; hãy kiểm tra trạng thái gửi trước khi báo cho Brand Manager.`);
           }
         } catch (err) { showApiError(message.error, err, "Không đặt lại được mật khẩu"); }
         finally { setResetBusy(false); }
@@ -91,19 +98,25 @@ export default function PlatformBusinesses() {
 
   const canResend = billing?.checkouts.some((checkout) => checkout.status === "PENDING" && !!checkout.checkoutUrl && Date.now() - new Date(checkout.createdAt).getTime() < 15 * 60_000) ?? false;
 
-  return <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-    <SectionTitle title="Doanh nghiệp thuê bao" sub="Thông tin gói và mức sử dụng tổng hợp để hỗ trợ khách hàng" />
-    <Input.Search allowClear placeholder="Tìm theo mã hoặc tên doanh nghiệp" style={{ maxWidth: 360, marginBottom: 14 }} onSearch={(value) => { setSearch(value); setPage(1); }} />
-    <Table<Business> rowKey="id" size="middle" loading={loading} dataSource={data?.items ?? []} scroll={{ x: 980 }} onRow={(row) => ({ onClick: () => void openBusiness(row), style: { cursor: "pointer" } })} locale={{ emptyText: "Không có doanh nghiệp nào" }} pagination={{ current: data?.pagination.page ?? page, pageSize: 10, total: data?.pagination.total ?? 0, showSizeChanger: false, onChange: setPage }} columns={[
+  return <FillHeight>
+    <StickyTop onHeight={setStickyHeight}>
+    <SectionTitle large title="Doanh nghiệp thuê bao" sub="Thông tin gói và mức sử dụng tổng hợp để hỗ trợ khách hàng" />
+    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+      <Input.Search allowClear placeholder="Tìm theo mã hoặc tên doanh nghiệp" style={{ maxWidth: 360 }} onSearch={(value) => { setSearch(value); setPage(1); }} />
+    </Card>
+    </StickyTop>
+    <TableCard testId="businesses" unit="doanh nghiệp" fixedSize loading={loading} paging={{ total: data?.pagination.total ?? 0, current: data?.pagination.page ?? page, pageSize: 10, onChange: (next) => setPage(next) }}>
+    <Table<Business> rowKey="id" size="middle" loading={loading} dataSource={data?.items ?? []} scroll={{ x: 980 }} onRow={(row) => ({ onClick: () => void openBusiness(row), style: { cursor: "pointer" } })} locale={{ emptyText: search ? "Chưa có doanh nghiệp nào khớp" : <EmptyState icon={<Building2 size={24} />} title="Chưa có doanh nghiệp nào" description="Doanh nghiệp xuất hiện sau khi hồ sơ đăng ký được kích hoạt." /> }} pagination={false} sticky={{ offsetHeader: stickyHeight }} columns={[
       { title: "Doanh nghiệp", render: (_, row) => <><strong>{row.name}</strong><br /><small>{row.code}</small></> },
       { title: "Người đại diện", render: (_, row) => dash(row.representativeName) },
       { title: "Gói", render: (_, row) => dash(row.subscription?.plan.name) },
       { title: "Trạng thái", render: (_, row) => row.subscription ? <SubscriptionChip state={row.subscription.state} /> : "—" },
       { title: "Hết hạn", render: (_, row) => dateLabel(row.subscription?.expiresAt) },
-      { title: "Chi nhánh", align: "right", render: (_, row) => `${row.usage.branchCount}/${row.usage.branchLimit ?? row.subscription?.plan.maxBranches ?? "—"}` },
-      { title: "Tài khoản", align: "right", render: (_, row) => `${row.usage.accountCount}/${row.usage.accountLimit ?? row.subscription?.plan.maxAccounts ?? "—"}` },
+      { title: "Chi nhánh", align: "right", render: (_, row) => usageLabel(row.usage.branchCount, row.usage.branchLimit ?? row.subscription?.plan.maxBranches) },
+      { title: "Tài khoản", align: "right", render: (_, row) => usageLabel(row.usage.accountCount, row.usage.accountLimit ?? row.subscription?.plan.maxAccounts) },
       { title: "Đơn trong tháng", align: "right", render: (_, row) => row.usage.monthlyOrderCount },
     ]} />
+    </TableCard>
     <FormModal title={selected?.name ?? "Doanh nghiệp"} open={!!selected} onClose={() => { setSelected(undefined); setBilling(undefined); }} width={480}
     >
       {selected && <>
@@ -120,13 +133,13 @@ export default function PlatformBusinesses() {
         <Field label="Hết hạn">{dateLabel(selected.subscription?.expiresAt)}</Field>
         <Field label="Gói kỳ sau">{selected.subscription?.nextPlan?.name ?? "Giữ gói hiện tại"}</Field>
         <Field label="Mua thêm đang có">{selected.usage.activeExtraBranches ?? 0} chi nhánh · {selected.usage.activeAccountPacks ?? 0} gói tài khoản</Field>
-        <Field label="Chi nhánh">{selected.usage.branchCount}/{selected.usage.branchLimit ?? selected.subscription?.plan.maxBranches ?? "—"}</Field>
-        <Field label="Tài khoản">{selected.usage.accountCount}/{selected.usage.accountLimit ?? selected.subscription?.plan.maxAccounts ?? "—"}</Field>
+        <Field label="Chi nhánh">{usageLabel(selected.usage.branchCount, selected.usage.branchLimit ?? selected.subscription?.plan.maxBranches)}</Field>
+        <Field label="Tài khoản">{usageLabel(selected.usage.accountCount, selected.usage.accountLimit ?? selected.subscription?.plan.maxAccounts)}</Field>
         <Field label="Số đơn tháng này">{selected.usage.monthlyOrderCount}</Field>
         <div style={{ marginTop: 22, display: "grid", gap: 10 }}>
           <Typography.Title level={5}>Hỗ trợ thuê bao</Typography.Title>
           <Input.TextArea placeholder="Ghi chú hỗ trợ bắt buộc" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} />
-          <Button loading={busy} disabled={!canResend || note.trim().length < 3} onClick={() => void support("resend")}>Gửi lại hóa đơn PayOS đang chờ</Button>
+          <Button loading={busy} disabled={!canResend || note.trim().length < 3} onClick={() => void support("resend")}>Gửi lại hoá đơn PayOS đang chờ</Button>
         </div>
         <div data-testid="bm-reset" style={{ marginTop: 22, display: "grid", gap: 10 }}>
           <Typography.Title level={5}>Đặt lại mật khẩu Brand Manager</Typography.Title>
@@ -144,11 +157,11 @@ export default function PlatformBusinesses() {
         )}
         <Typography.Title level={5} style={{ marginTop: 24 }}>Lịch sử thanh toán nền tảng</Typography.Title>
         {billing?.checkouts.length ? billing.checkouts.map((checkout) => <div key={checkout.id} style={{ borderTop: `1px solid ${palette.line}`, padding: "12px 0", fontSize: 13 }}>
-          {formatDateTime(checkout.createdAt)} · {formatVnd(Number(checkout.amount))} · <strong>{checkout.status}</strong>
+          {formatDateTime(checkout.createdAt)} · {formatVnd(Number(checkout.amount))} · <InvoiceStatusTag value={checkout.status} reason={checkout.reviewReason} />
           {checkout.reviewReason && <div>{reviewReasonText(checkout.reviewReason)}</div>}
           <div style={{ marginTop: 6 }}><Button size="small" loading={busy} disabled={note.trim().length < 3 || !["PENDING", "NEEDS_REVIEW"].includes(checkout.status)} onClick={() => void support("recheck", checkout.id)}>Kiểm tra lại với PayOS</Button></div>
         </div>) : <Typography.Text type="secondary">Chưa có thanh toán nền tảng.</Typography.Text>}
       </>}
     </FormModal>
-  </Card>;
+  </FillHeight>;
 }
