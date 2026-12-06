@@ -1,9 +1,12 @@
 import { App, Table, Tag } from "antd";
+import { Hourglass } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { platformStaffApi, type AwaitingActivation } from "../../api/platformStaff";
 import { showApiError } from "../../api";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
+import { EmptyState } from "../../components/bits";
+import TableCard from "../../components/ListPaging";
 
 const PAGE_SIZE = 10;
 const SOON_MS = 48 * 60 * 60_000;
@@ -26,7 +29,7 @@ function linkLabel(row: AwaitingActivation) {
  * PS-01 / 30.3 "Đã duyệt — chờ kích hoạt": để Platform Staff chủ động liên hệ khách sắp hết hạn link.
  * Chỉ dữ liệu hồ sơ và thanh toán nền tảng (BR-07). Bấm một dòng để mở chi tiết (đổi gói, gửi lại link — bắt buộc ghi chú).
  */
-export default function AwaitingActivationTable({ search, reloadKey, onOpen }: { search?: string; reloadKey?: unknown; onOpen: (id: string) => void }) {
+export default function AwaitingActivationTable({ search, reloadKey, onOpen, stickyHeight }: { search?: string; reloadKey?: unknown; onOpen: (id: string) => void; /** Có = trang riêng: bảng nằm trong `TableCard` (chân dính đáy) và tiêu đề cột dính dưới khối đầu trang cao `stickyHeight`. Không có = thẻ nhúng như cũ. */ stickyHeight?: number }) {
   const { message } = App.useApp();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Awaited<ReturnType<typeof platformStaffApi.listAwaitingActivation>>>();
@@ -42,7 +45,8 @@ export default function AwaitingActivationTable({ search, reloadKey, onOpen }: {
   }, [page, search, message]);
   useEffect(() => { void load(); }, [load, reloadKey]);
 
-  return (
+  const standalone = stickyHeight !== undefined;
+  const table = (
     <Table<AwaitingActivation>
       data-testid="awaiting-activation"
       rowKey="id"
@@ -50,9 +54,10 @@ export default function AwaitingActivationTable({ search, reloadKey, onOpen }: {
       loading={loading}
       dataSource={data?.items ?? []}
       scroll={{ x: 980 }}
-      pagination={{ current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, total: data?.pagination.total ?? 0, showSizeChanger: false, onChange: setPage }}
+      pagination={standalone ? false : { current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, total: data?.pagination.total ?? 0, showSizeChanger: false, onChange: setPage }}
+      sticky={standalone ? { offsetHeader: stickyHeight } : undefined}
       onRow={(r) => ({ onClick: () => onOpen(r.id), style: { cursor: "pointer" } })}
-      locale={{ emptyText: "Không có hồ sơ nào đang chờ kích hoạt" }}
+      locale={{ emptyText: !standalone ? "Không có hồ sơ nào đang chờ kích hoạt" : search ? "Chưa có hồ sơ nào khớp" : <EmptyState icon={<Hourglass size={24} />} title="Không có hồ sơ nào đang chờ kích hoạt" /> }}
       columns={[
         { title: "Hồ sơ", render: (_, r) => <div><div style={{ fontWeight: 600 }}>{r.businessName}</div><div style={{ fontSize: 12, color: palette.textSubtle }}>{r.applicationCode} · {r.representativeName}</div><div style={{ fontSize: 12, color: palette.textSubtle }}>{r.representativeEmail} · {r.representativePhone}</div></div> },
         { title: "Gói", render: (_, r) => r.approvedPlan ? <div>{r.approvedPlan.name}<div style={{ fontSize: 12, color: palette.textSubtle }}>{formatVnd(r.approvedPlan.monthlyPrice)}/tháng</div></div> : "—" },
@@ -62,5 +67,12 @@ export default function AwaitingActivationTable({ search, reloadKey, onOpen }: {
         { title: "QR kỳ đầu", render: (_, r) => { const q = qrLabel(r.firstPeriodQr); return <div><Tag color={q.color}>{q.text}</Tag>{r.firstPeriodQr.createdAt && <div style={{ fontSize: 12, color: palette.textSubtle }}>{formatDateTime(r.firstPeriodQr.createdAt)}</div>}</div>; } },
       ]}
     />
+  );
+  return standalone ? (
+    <TableCard testId="awaiting" unit="hồ sơ" fixedSize loading={loading} paging={{ total: data?.pagination.total ?? 0, current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, onChange: (next) => setPage(next) }}>
+      {table}
+    </TableCard>
+  ) : (
+    table
   );
 }

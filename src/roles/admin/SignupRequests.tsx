@@ -423,9 +423,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
       {isStaff && <WorkQueue key={awaitingReload} select={next => { setStatus(next); setSearch(""); setPage(1); }} />}
 
       {status === "APPROVED" ? (
-        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
-          <AwaitingActivationTable search={search} reloadKey={awaitingReload} onOpen={setOpenId} />
-        </Card>
+        <AwaitingActivationTable search={search} reloadKey={awaitingReload} onOpen={setOpenId} stickyHeight={stickyHeight} />
       ) : (
         <TableCard
           testId="signups"
@@ -616,7 +614,7 @@ const REGISTRATION_STATUS_TEXT: Record<string, string> = {
   PENDING: "Chờ duyệt",
   APPROVED: "Đã duyệt",
   ACTIVATED: "Đã kích hoạt",
-  REJECTED: "Đã từ chối",
+  REJECTED: "Bị từ chối",
 };
 
 /** PA01-02: cảnh báo hồ sơ trùng mã số thuế với hồ sơ/doanh nghiệp khác. Chỉ cảnh báo, không chặn duyệt. */
