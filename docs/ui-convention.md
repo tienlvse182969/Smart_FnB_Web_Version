@@ -222,3 +222,14 @@ Cùng bảng C.3 (dùng chung `adminUi.tsx`). Riêng Staff:
 - Đọc code, chưa mở trình duyệt, chưa chạy test.
 - Không rà `ActivationScreen`, trang đăng ký/đăng nhập (không thuộc 2 vai trò sau đăng nhập), `RemoveAccountModal`, `useReportSection`.
 - Số dòng lấy từ working tree hiện tại (đang ở `feat/ui-sync-store-manager`).
+
+### C.4 Đã áp cho Platform Admin (lượt UI 3)
+
+- Cả 8 màn dùng `SectionTitle large`; `password-reset-requests` đổi từ `PageHeader` sang `SectionTitle large` (không còn breadcrumb), không sửa `RoleLayout`.
+- Danh sách theo khuôn A.2: `plans`, `billing`, `staff`, `signups`, `tenants` (`TableCard`, phân trang BE cỡ cố định dùng `fixedSize`). `platform-revenue` giữ bố cục báo cáo; `overview` giữ nguyên, hai khối nhúng truyền `embedded`.
+- `TenantsTable` và `SignupRequests` có prop `embedded` (mặc định false): `true` = thẻ nhỏ như cũ (Tổng quan Admin).
+- `AccountIdentity`: `name` tuỳ chọn; không có thì email là dòng chính, không dòng phụ (dùng ở `staff`).
+- Các hộp `Modal` thường ở 5 màn Admin và `password-reset-requests` đã chuyển `FormModal`.
+- Tách hàm dùng chung: `lib/platformInvoiceStatus.ts` (nhãn trạng thái hoá đơn thuê bao), `lib/usageLabel.ts` (hiển thị hạn mức). Chưa áp cho Platform Staff (`Businesses.tsx`, `PlatformStaffPlans.tsx`).
+- Chữ: "Khoá / Bị khoá / Hoá đơn", "Chờ kích hoạt", "dùng thử", "Tạm ngưng · chỉ đọc".
+- Còn lại: khi lọc "Đã duyệt" ở `signups`, `AwaitingActivationTable` vẫn có bảng và phân trang riêng (bọc `Card`, chưa gộp vào `TableCard`); `REGISTRATION_STATUS_TEXT` ("Đã từ chối") khác chip ("Bị từ chối"); `Businesses.tsx:147` còn hiện mã trạng thái tiếng Anh. Ba việc này thuộc lượt Platform Staff.
