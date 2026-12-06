@@ -4,7 +4,6 @@ import { Store } from "lucide-react";
 import { useAppStore } from "../../store";
 import { branchApi, describeApiError } from "../../api";
 import type { ApiBranchDetail } from "../../types";
-import { SectionTitle } from "../../components/bits";
 import { inkAlpha, palette } from "../../theme";
 import { absoluteLogoUrl } from "../../api/modules/branding/mapper";
 import { branchTitle } from "../../lib/branchTitle";
@@ -128,7 +127,6 @@ export default function BranchInfo() {
 
   return (
     <div>
-      <SectionTitle title="Thông tin chi nhánh" sub="Dữ liệu lấy trực tiếp từ hệ thống" />
       <BranchPhoto url={absoluteLogoUrl(branch.imageUrl)} name={branch.name} chainName={branch.chain.name} />
       {/* Hai card chia đôi cùng hàng (cao bằng nhau); màn hẹp dưới ~2×360px thì tự xuống dòng. */}
       <div data-testid="branch-info-cards" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 16, alignItems: "stretch" }}>

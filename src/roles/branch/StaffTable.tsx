@@ -1,16 +1,21 @@
 import { App, Button, Card, Input, Select, Table, Tag } from "antd";
 import FormModal from "../../components/FormModal";
-import { KeyRound, Lock, Pencil, Plus, Unlock, Trash2 } from "lucide-react";
+import { KeyRound, Lock, Pencil, Plus, Unlock, Trash2, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STAFF_ROLE_LABEL, type AccountQuota, type AccountStatus, type StaffEmployee, type StaffInput, type StaffRole } from "../../types";
 import { accountApi, modeOf, showApiError } from "../../api";
 import { splitName, staffName, validateStaffInput, validateStaffPatch } from "../../api/modules/account/staffRules";
 import { formatDateTime } from "../../lib/reportFormat";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import AccountIdentity from "../../components/AccountIdentity";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { useAppStore } from "../../store";
 import ActionButton from "../../plan/ActionButton";
 import RemoveAccountModal from "../../components/RemoveAccountModal";
 import { palette } from "../../theme";
+import { branchTitle } from "../../lib/branchTitle";
 import StaffReasonModal from "./StaffReasonModal";
 
 /** Cùng nhãn với màn Owner quản Manager (`ManagerAccounts.tsx`): INACTIVE = chưa đặt mật khẩu (BE: `UserStatus.INACTIVE` lúc mời). */
@@ -71,6 +76,8 @@ export default function StaffTable() {
   const [role, setRole] = useState<StaffRole | undefined>();
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, paging } = useListPaging(items, `${role ?? ""}|${search}`);
   const [editing, setEditing] = useState<StaffEmployee | null>(null);
   /** Hộp nhập lý do cho khoá / mở khoá / gửi lại email (BE bắt buộc `reason`). */
   const [reasonFor, setReasonFor] = useState<{ kind: "lock" | "unlock" | "reset" | "cancel-invite"; staff: StaffEmployee } | null>(null);
@@ -170,16 +177,10 @@ export default function StaffTable() {
   const planUnavailable = sampleOnly && plan?.subscriptionUnavailable === true;
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-      <SectionTitle
-        title="Nhân viên"
-        sub="Tài khoản Cashier và Barista của chi nhánh này"
-        extra={
-          <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="staff-add" onClick={() => setCreating(true)}>
-            Thêm nhân viên
-          </ActionButton>
-        }
-      />
+    <FillHeight>
+      <StickyTop onHeight={setStickyHeight}>
+      <SectionTitle large title="Nhân viên" sub="Tài khoản Cashier và Barista của chi nhánh này" />
+      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
       <div data-testid="staff-quota" style={{ fontSize: 13, marginBottom: 14, color: limitReached ? palette.error.text : palette.textMuted }}>
         {planUnavailable ? (
           // Lỗi đọc gói KHÔNG chặn màn (quyết định 53): nút Thêm vẫn bấm được, BE chặn thật nếu vượt hạn mức; không toast.
@@ -204,7 +205,7 @@ export default function StaffTable() {
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <Select<StaffRole | "all">
           style={{ width: 170 }}
           value={role ?? "all"}
@@ -213,28 +214,48 @@ export default function StaffTable() {
           options={[{ value: "all", label: "Mọi vai trò" }, { value: "CASHIER", label: "Cashier" }, { value: "BARISTA", label: "Barista" }]}
         />
         <Input.Search allowClear placeholder="Tìm theo tên, email, mã" style={{ maxWidth: 300 }} onSearch={setSearch} />
+        <div style={{ marginLeft: "auto" }}>
+          <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="staff-add" onClick={() => setCreating(true)}>
+            Thêm nhân viên
+          </ActionButton>
+        </div>
       </div>
+      </Card>
+      </StickyTop>
 
+      <TableCard paging={paging} unit="nhân viên" testId="staff" loading={loading}>
       <Table<StaffEmployee>
-        dataSource={items}
+        dataSource={pageItems}
         rowKey="id"
         loading={loading}
         pagination={false}
+        sticky={{ offsetHeader: stickyHeight }}
         size="middle"
         scroll={{ x: 900 }}
-        locale={{ emptyText: "Chưa có nhân viên nào khớp" }}
+        locale={{
+          emptyText:
+            role || search ? (
+              "Chưa có nhân viên nào khớp"
+            ) : (
+              <EmptyState
+                icon={<UsersRound size={24} />}
+                title="Chưa có nhân viên nào"
+                description="Thêm tài khoản Cashier hoặc Barista để họ đăng nhập app của chi nhánh."
+                actionNode={
+                  <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" onClick={() => setCreating(true)}>
+                    Thêm nhân viên
+                  </ActionButton>
+                }
+              />
+            ),
+        }}
         columns={[
           {
             title: "Nhân viên",
             render: (_, s) => (
-              <div>
-                <div style={{ fontWeight: 600 }}>{staffName(s)}</div>
-                <div style={{ fontSize: 12, color: palette.textSubtle }}>
-                  {s.email}
-                  {s.phone ? ` · ${s.phone}` : ""}
-                </div>
+              <AccountIdentity name={staffName(s)} email={s.phone ? `${s.email} · ${s.phone}` : s.email}>
                 {(s.emailSendStatus === "FAILED" || s.emailSendStatus === "PENDING") && <Tag color="warning">Chưa gửi được email</Tag>}
-              </div>
+              </AccountIdentity>
             ),
           },
           { title: "Vai trò", dataIndex: "role", render: (r: StaffRole) => <Tag>{STAFF_ROLE_LABEL[r]}</Tag> },
@@ -301,6 +322,7 @@ export default function StaffTable() {
           },
         ]}
       />
+      </TableCard>
 
       <RemoveAccountModal
         target={removeTarget}
@@ -325,7 +347,7 @@ export default function StaffTable() {
               title: `Tạo tài khoản ${input.firstName} ${input.lastName}?`,
               content: (
                 <div data-testid="confirm-staff" style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-                  {STAFF_ROLE_LABEL[input.role]} · <b>{input.email}</b> · chi nhánh <b>{branchName}</b>
+                  {STAFF_ROLE_LABEL[input.role]} · <b>{input.email}</b> · <b>{branchTitle(branchName)}</b>
                   <br />
                   Không có mật khẩu: nhân viên nhận email đặt mật khẩu một lần (hiệu lực 24 giờ). Tài khoản mới tính vào hạn mức gói.
                 </div>
@@ -391,7 +413,7 @@ export default function StaffTable() {
           })
         }
       />
-    </Card>
+    </FillHeight>
   );
 }
 
@@ -425,7 +447,7 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
   const canSave = validateStaffInput(input).length === 0 && !saving;
 
   return (
-    <FormModal title="Thêm nhân viên" open={open} onClose={onClose} width={420}
+    <FormModal title="Thêm nhân viên" open={open} onClose={() => { if (!saving) onClose(); }} closable={!saving} maskClosable={!saving} width={420}
       footer={
         <ActionButton
         type="primary"
@@ -467,7 +489,7 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
         />
       </Field>
       <Field label="Chi nhánh">
-        <Input value={branchName} disabled />
+        <Input value={branchTitle(branchName)} disabled />
       </Field>
       {errors.length > 0 && (
         <ul data-testid="staff-errors" style={{ margin: "0 0 12px", paddingLeft: 18, color: palette.error.text, fontSize: 12.5 }}>
@@ -498,7 +520,7 @@ function EditDrawer({ staff, onClose, onSubmit }: { staff: StaffEmployee | null;
   // BE `fb7cae9` (#63): `PATCH` nhận `phone: null` nên xoá trắng ô số điện thoại là xoá số đã có (cả real lẫn mock).
   const clearsPhone = !!staff && !!staff.phone && !phone.trim();
   return (
-    <FormModal title={staff ? `Sửa · ${staffName(staff)}` : ""} open={!!staff} onClose={onClose} width={420}
+    <FormModal title={staff ? `Sửa · ${staffName(staff)}` : ""} open={!!staff} onClose={() => { if (!saving) onClose(); }} closable={!saving} maskClosable={!saving} width={420}
       footer={
         staff ? (
           <ActionButton

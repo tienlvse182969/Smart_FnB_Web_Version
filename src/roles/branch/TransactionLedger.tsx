@@ -5,9 +5,10 @@ import dayjs from "dayjs";
 import { RefreshCw } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { accountApi, describeApiError, ledgerApi, managerReportApi } from "../../api";
-import { LEDGER_PAGE_SIZES } from "../../api/modules/ledger/query";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
 import { SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import TableCard from "../../components/ListPaging";
 import { RANGE_PRESETS, formatDateTime, formatVnd, presetRange, todayInVn, type RangePreset } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -219,7 +220,7 @@ export function LedgerPanel({
   const tableColumns = useMemo(() => columns(orderLink), [orderLink]);
 
   return (
-    <div data-testid="ledger-panel">
+    <div data-testid="ledger-panel" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <Card style={{ borderRadius: 14, marginBottom: 16 }} styles={{ body: { padding: 16 } }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
           <Segmented
@@ -316,27 +317,28 @@ export function LedgerPanel({
       )}
       {crossCheck && summary && !hasFilter(filters) && <CrossCheck range={filters.range} summary={summary} />}
 
-      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+      <TableCard
+        testId="ledger"
+        unit="dòng"
+        loading={loading}
+        paging={{
+          total: data?.pagination.total ?? 0,
+          current: data?.pagination.page ?? filters.page,
+          pageSize: filters.pageSize,
+          onChange: (page, pageSize) => setFilters((f) => ({ ...f, page: pageSize !== f.pageSize ? 1 : page, pageSize })),
+        }}
+      >
         <Table<LedgerEntry>
-          size="small"
+          size="middle"
           rowKey="id"
           loading={loading}
           dataSource={data?.items ?? []}
           columns={tableColumns}
           scroll={{ x: 960 }}
-          onChange={(p) => setFilters((f) => ({ ...f, page: p.current ?? 1, pageSize: p.pageSize ?? f.pageSize }))}
-          pagination={{
-            current: data?.pagination.page ?? filters.page,
-            pageSize: filters.pageSize,
-            total: data?.pagination.total ?? 0,
-            showSizeChanger: true,
-            pageSizeOptions: [...LEDGER_PAGE_SIZES],
-            hideOnSinglePage: true,
-            showTotal: (total) => `${total} dòng`,
-          }}
+          pagination={false}
           locale={{ emptyText: <span style={{ color: palette.textMuted }}>{error ? "Không tải được sổ giao dịch" : "Không có giao dịch trong khoảng ngày này"}</span> }}
         />
-      </Card>
+      </TableCard>
     </div>
   );
 }
@@ -366,9 +368,9 @@ export default function TransactionLedger() {
   );
 
   return (
-    <div data-testid="ledger-page">
-      <SectionTitle title="Sổ giao dịch" sub="Mọi khoản tiền vào, ra của chi nhánh qua hệ thống — chỉ xem, không sửa hay xoá" />
+    <FillHeight testId="ledger-page">
+      <SectionTitle large title="Sổ giao dịch" sub="Mọi khoản tiền vào, ra của chi nhánh qua hệ thống — chỉ xem, không sửa hay xoá" />
       {branchId ? <LedgerPanel branchId={branchId} orderLink={orderLink} cashiers={cashiers} crossCheck /> : <Alert type="warning" showIcon message="Tài khoản chưa được gán chi nhánh nào" />}
-    </div>
+    </FillHeight>
   );
 }

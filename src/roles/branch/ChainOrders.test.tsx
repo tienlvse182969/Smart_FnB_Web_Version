@@ -99,7 +99,7 @@ describe("Brand Manager: danh sách Đơn hàng (GAP-310)", () => {
     expect(screen.getByText("STT đơn", { selector: "th" })).toBeTruthy();
     expect(screen.queryByText("Số gọi", { selector: "th" })).toBeNull();
     expect((screen.getByTestId("order-call") as HTMLInputElement).placeholder).toBe("STT đơn");
-    expect([...document.querySelectorAll('[data-testid="order-branch"]')].map((n) => n.textContent)).toEqual(["CN Một", "CN Hai"]);
+    expect([...document.querySelectorAll('[data-testid="order-branch"]')].map((n) => n.textContent)).toEqual(["Chi nhánh CN Một", "Chi nhánh CN Hai"]);
     expect(screen.getByTestId("order-total").textContent).toContain("2 đơn");
     expect(screen.getByText("Đơn hàng")).toBeTruthy();
   });
@@ -131,7 +131,7 @@ describe("Brand Manager: danh sách Đơn hàng (GAP-310)", () => {
     // Gọn: phân trang cỡ nhỏ để chân bảng cố định không chiếm nhiều chỗ.
     expect(pager.className).toMatch(/ant-pagination-(mini|sm|small)/);
     // Tổng số đơn (trái) và phân trang (phải) cùng một hàng: con trực tiếp của chân bảng, tổng đứng trước.
-    expect(total.parentElement).toBe(footer);
+    expect(total.parentElement?.parentElement).toBe(footer);
     expect(pager.parentElement).toBe(footer);
     expect(footer.style.display).toBe("flex");
     expect(total.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -148,8 +148,8 @@ describe("Brand Manager: danh sách Đơn hàng (GAP-310)", () => {
     const select = screen.getByTestId("order-branch-filter");
     fireEvent.mouseDown(within(select).getByRole("combobox"));
     expect(await screen.findByText("Tất cả chi nhánh", { selector: ".ant-select-item-option-content" })).toBeTruthy();
-    expect(screen.getByText("CN Hai", { selector: ".ant-select-item-option-content" })).toBeTruthy();
-    fireEvent.click(screen.getByText("CN Hai", { selector: ".ant-select-item-option-content" }));
+    expect(screen.getByText("Chi nhánh CN Hai", { selector: ".ant-select-item-option-content" })).toBeTruthy();
+    fireEvent.click(screen.getByText("Chi nhánh CN Hai", { selector: ".ant-select-item-option-content" }));
     await waitFor(() => expect(list.mock.calls.at(-1)![1].branchId).toBe(BRANCH_2.id));
     expect(screen.getByTestId("probe").textContent).toBe(`/brand-manager/orders?branch=${BRANCH_2.id}`);
   });
@@ -194,7 +194,7 @@ describe("Brand Manager: chi tiết đơn (GAP-310)", () => {
     await waitFor(() => expect(screen.getByTestId("order-detail")).toBeTruthy());
     expect(get).toHaveBeenCalledWith("c1", "o1");
     expect(branchGet).not.toHaveBeenCalled();
-    expect(screen.getByTestId("order-detail-branch").textContent).toBe("CN Một");
+    expect(screen.getByTestId("order-detail-branch").textContent).toBe("Chi nhánh CN Một");
     // Trang chi tiết của Brand Manager cũng dùng tiêu đề to (28px).
     expect(screen.getByTestId("section-title-large").style.fontSize).toBe("28px");
     // Nút Quay lại nằm bên trái tiêu đề "Đơn số …" (đứng trước trong DOM, cùng một hàng).

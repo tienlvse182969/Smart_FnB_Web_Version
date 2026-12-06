@@ -1,11 +1,15 @@
-import { App, Card, Input, Modal, Radio, Table, Tag, Tooltip } from "antd";
-import { Link2, Pencil, Plus, Unlink } from "lucide-react";
+import { App, Input, Radio, Table, Tag, Tooltip } from "antd";
+import { Link2, Monitor, Pencil, Plus, Unlink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PRINTER_CONNECTION_LABEL, type BranchDevice, type PrinterConnection, type Station, type StationDevice, type StationInput, type StationPatch } from "../../types";
 import { branchDeviceState, showApiError, stationsApi, validateStationInput, validateStationPatch } from "../../api";
 import { describePairingError, formatCountdown, isPairingCode, pairingLockedUntil } from "../../api/modules/stations/pairing";
 import ActionButton from "../../plan/ActionButton";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FormModal from "../../components/FormModal";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import PairingCodeInput from "../../components/PairingCodeInput";
 import { formatDateTime } from "../../lib/reportFormat";
 import { relativeTime } from "../../lib/relativeTime";
@@ -24,6 +28,8 @@ export default function Stations() {
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pairing, setPairing] = useState<Station | null>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, paging } = useListPaging(stations);
 
   const revoke = (station: Station, device: StationDevice) => {
     modal.confirm({
@@ -143,8 +149,10 @@ export default function Stations() {
     });
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+    <FillHeight>
+      <StickyTop onHeight={setStickyHeight}>
       <SectionTitle
+        large
         title="Quầy và máy in"
         sub="Mỗi quầy gồm một tablet POS, tối đa một màn hình khách và một máy in; thu ngân chọn quầy khi đăng nhập POS"
         extra={
@@ -153,14 +161,32 @@ export default function Stations() {
           </ActionButton>
         }
       />
+      </StickyTop>
+      <TableCard paging={paging} unit="quầy" testId="stations" loading={loading}>
       <Table<Station>
-        dataSource={stations}
+        dataSource={pageItems}
         rowKey="id"
         loading={loading}
         pagination={false}
+        sticky={{ offsetHeader: stickyHeight }}
         size="middle"
         scroll={{ x: 980 }}
-        locale={{ emptyText: <span data-testid="stations-empty">Chưa có quầy nào — thêm quầy để thu ngân chọn khi đăng nhập POS</span> }}
+        locale={{
+          emptyText: (
+            <div data-testid="stations-empty">
+              <EmptyState
+                icon={<Monitor size={24} />}
+                title="Chưa có quầy nào"
+                description="Thêm quầy để thu ngân chọn khi đăng nhập POS."
+                actionNode={
+                  <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setAdding(true)}>
+                    Thêm quầy
+                  </ActionButton>
+                }
+              />
+            </div>
+          ),
+        }}
         expandable={{
           // Mở rộng để xem màn hình khách đã ghép: tên, ngày ghép, lần cuối thấy, nút thu hồi (không bao giờ có token).
           rowExpandable: (r) => r.devices.length > 0,
@@ -235,6 +261,7 @@ export default function Stations() {
           },
         ]}
       />
+      </TableCard>
 
       <EditStationModal station={editing} existing={stations} onClose={() => setEditing(null)} onSubmit={async (patch) => (editing ? patchStation(editing, patch, "Đã lưu quầy") : false)} />
 
@@ -247,7 +274,7 @@ export default function Stations() {
           await load();
         }}
       />
-    </Card>
+    </FillHeight>
   );
 }
 
@@ -285,7 +312,7 @@ export function PairModal({ target, onClose, onPaired }: { target: Station | nul
     return () => window.clearInterval(timer);
   }, [lockedUntil]);
 
-  if (!target) return <Modal open={false} footer={null} />;
+  if (!target) return null;
   const station = target;
   const replaced = station.devices.find((d) => d.type === "CUSTOMER_DISPLAY");
   const label = "màn hình khách";
@@ -331,7 +358,18 @@ export function PairModal({ target, onClose, onPaired }: { target: Station | nul
   };
 
   return (
-    <Modal data-testid="pair-modal" title={`Ghép màn hình khách · ${station.name}`} open onCancel={onClose} footer={null} destroyOnHidden>
+    <FormModal
+      testId="pair-modal"
+      title={`Ghép màn hình khách · ${station.name}`}
+      open
+      onClose={onClose}
+      destroyOnHidden
+      footer={
+        <ActionButton type="primary" disabled={!isPairingCode(code) || locked} data-testid="pair-submit" onClick={submit}>
+          Ghép {label}
+        </ActionButton>
+      }
+    >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 14 }}>
         Mở app ở chế độ {label} trên thiết bị: màn hình hiện mã 6 số (hết hạn sau 5 phút). Nhập hoặc dán mã vào đây.
       </div>
@@ -352,10 +390,7 @@ export function PairModal({ target, onClose, onPaired }: { target: Station | nul
           {error}
         </div>
       )}
-      <ActionButton type="primary" block style={{ marginTop: 16 }} disabled={!isPairingCode(code) || locked} data-testid="pair-submit" onClick={submit}>
-        Ghép {label}
-      </ActionButton>
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -374,7 +409,7 @@ function EditStationModal({ station, existing, onClose, onSubmit }: { station: S
     }
   }, [station]);
 
-  if (!station) return <Modal open={false} footer={null} />;
+  if (!station) return null;
   const next = { name, printerConnection: connection, printerAddress: connection === "NONE" ? undefined : address };
   const errors = validateStationPatch(station, next, existing);
   const patch: StationPatch = {};
@@ -387,8 +422,40 @@ function EditStationModal({ station, existing, onClose, onSubmit }: { station: S
   const changed = Object.keys(patch).length > 0;
   const label = (text: string) => <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, margin: "14px 0 6px" }}>{text}</div>;
 
+  const save = async () => {
+    if (!changed || errors.length > 0 || saving) return;
+    setSaving(true);
+    try {
+      if (await onSubmit(patch)) onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Modal data-testid="edit-station-modal" title={`Sửa quầy · ${station.name}`} open onCancel={onClose} footer={null} destroyOnHidden>
+    <FormModal
+      testId="edit-station-modal"
+      title={`Sửa quầy · ${station.name}`}
+      open
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      closable={!saving}
+      maskClosable={!saving}
+      destroyOnHidden
+      footer={
+        <ActionButton type="primary" htmlType="submit" form="edit-station-form" loading={saving} disabled={!changed || errors.length > 0 || saving} data-testid="edit-station-save">
+          Lưu thay đổi
+        </ActionButton>
+      }
+    >
+      <form
+        id="edit-station-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
       {label("Tên quầy")}
       <Input data-testid="edit-station-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       {label("Máy in")}
@@ -412,25 +479,8 @@ function EditStationModal({ station, existing, onClose, onSubmit }: { station: S
           ))}
         </ul>
       )}
-      <ActionButton
-        type="primary"
-        block
-        style={{ marginTop: 16 }}
-        loading={saving}
-        disabled={!changed || errors.length > 0 || saving}
-        data-testid="edit-station-save"
-        onClick={async () => {
-          setSaving(true);
-          try {
-            if (await onSubmit(patch)) onClose();
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        Lưu thay đổi
-      </ActionButton>
-    </Modal>
+      </form>
+    </FormModal>
   );
 }
 
@@ -454,8 +504,39 @@ function AddStationModal({ open, existing, onClose, onSubmit }: { open: boolean;
 
   const label = (text: string) => <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, margin: "14px 0 6px" }}>{text}</div>;
 
+  const save = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await onSubmit({ ...input, name: name.trim() });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <Modal title="Thêm quầy" open={open} onCancel={onClose} footer={null} destroyOnHidden>
+    <FormModal
+      title="Thêm quầy"
+      open={open}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      closable={!saving}
+      maskClosable={!saving}
+      destroyOnHidden
+      footer={
+        <ActionButton type="primary" htmlType="submit" form="add-station-form" loading={saving} disabled={!canSave} data-testid="station-save">
+          Tạo quầy
+        </ActionButton>
+      }
+    >
+      <form
+        id="add-station-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
       {label("Tên quầy")}
       <Input data-testid="station-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="VD: Quầy 1" />
 
@@ -493,24 +574,7 @@ function AddStationModal({ open, existing, onClose, onSubmit }: { open: boolean;
           ))}
         </ul>
       )}
-      <ActionButton
-        type="primary"
-        block
-        style={{ marginTop: 16 }}
-        loading={saving}
-        disabled={!canSave}
-        data-testid="station-save"
-        onClick={async () => {
-          setSaving(true);
-          try {
-            await onSubmit({ ...input, name: name.trim() });
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        Tạo quầy
-      </ActionButton>
-    </Modal>
+      </form>
+    </FormModal>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Badge, Button, Card, DatePicker, Input, Pagination, Popover, Select, Table } from "antd";
+import { Alert, Badge, Button, Card, DatePicker, Input, Popover, Select, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { Info, Search, SlidersHorizontal, X } from "lucide-react";
@@ -8,10 +8,11 @@ import { describeApiError, modeOf, orderApi } from "../../api";
 import { useOrderRealtime } from "../../api/realtime/useOrderRealtime";
 import RealtimeBadge from "../../components/RealtimeBadge";
 import { orderListStatusInfo, receivedPaymentMethods, ORDER_PAYMENT_FILTER, ORDER_STATUS_FILTER, PAYMENT_METHOD_FILTER, REFUND_STATUS_FILTER } from "../../api/modules/order/codes";
-import { ORDER_PAGE_SIZES } from "../../api/modules/order/query";
 import { SectionTitle } from "../../components/bits";
 import FillHeight from "../../components/FillHeight";
 import StickyTop from "../../components/StickyTop";
+import TableCard from "../../components/ListPaging";
+import { branchTitle } from "../../lib/branchTitle";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -52,7 +53,7 @@ const buildColumns = (search: string, withBranch: boolean): ColumnsType<OrderSum
     ),
   },
   { title: "Mã đơn", dataIndex: "orderCode", render: (v: string) => <span style={{ fontFamily: "monospace", fontSize: 12.5 }}>{v}</span> },
-  ...(withBranch ? [{ title: "Chi nhánh", key: "branch", width: 190, render: (_: unknown, o: OrderSummary) => <span data-testid="order-branch">{o.branch?.name ?? "—"}</span> }] : []),
+  ...(withBranch ? [{ title: "Chi nhánh", key: "branch", width: 190, render: (_: unknown, o: OrderSummary) => <span data-testid="order-branch">{o.branch?.name ? branchTitle(o.branch.name) : "—"}</span> }] : []),
   { title: "Thời gian đặt", dataIndex: "placedAt", width: 150, render: (v: string | null) => formatDateTime(v) },
   { title: "Tổng tiền", dataIndex: "total", align: "right", width: 120, render: (v: number) => formatVnd(v) },
   {
@@ -195,7 +196,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                 aria-label="Chi nhánh"
                 style={{ width: 200 }}
                 value={filters.branch || ALL_BRANCHES}
-                options={[{ value: ALL_BRANCHES, label: "Tất cả chi nhánh" }, ...chainBranches.map((b) => ({ value: b.id, label: b.name }))]}
+                options={[{ value: ALL_BRANCHES, label: "Tất cả chi nhánh" }, ...chainBranches.map((b) => ({ value: b.id, label: branchTitle(b.name) }))]}
                 onChange={(v) => apply({ branch: v === ALL_BRANCHES ? "" : v })}
               />
             )}
@@ -263,46 +264,58 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                   }}
                   content={
                     <div data-testid="order-more-panel" style={{ display: "grid", gap: 10, width: 240 }}>
-                      <Select
-                        data-testid="order-status"
-                        aria-label="Trạng thái đơn"
-                        placeholder="Trạng thái đơn"
-                        allowClear
-                        value={filters.status || undefined}
-                        options={ORDER_STATUS_FILTER}
-                        getPopupContainer={(node) => node.parentElement ?? document.body}
-                        onChange={(v) => apply({ status: v ?? "" })}
-                      />
-                      <Select
-                        data-testid="order-payment"
-                        aria-label="Thanh toán"
-                        placeholder="Thanh toán"
-                        allowClear
-                        value={filters.payment || undefined}
-                        options={ORDER_PAYMENT_FILTER}
-                        getPopupContainer={(node) => node.parentElement ?? document.body}
-                        onChange={(v) => apply({ payment: v ?? "" })}
-                      />
-                      <Select
-                        data-testid="order-method"
-                        aria-label="Hình thức"
-                        placeholder="Hình thức"
-                        allowClear
-                        value={filters.method || undefined}
-                        options={PAYMENT_METHOD_FILTER}
-                        getPopupContainer={(node) => node.parentElement ?? document.body}
-                        onChange={(v) => apply({ method: v ?? "" })}
-                      />
-                      <Select
-                        data-testid="order-refund"
-                        aria-label="Hoàn tiền"
-                        placeholder="Hoàn tiền"
-                        allowClear
-                        value={filters.refund || undefined}
-                        options={REFUND_STATUS_FILTER}
-                        getPopupContainer={(node) => node.parentElement ?? document.body}
-                        onChange={(v) => apply({ refund: v ?? "" })}
-                      />
+                      <div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Trạng thái đơn</div>
+                        <Select
+                          data-testid="order-status"
+                          aria-label="Trạng thái đơn"
+                          placeholder="Trạng thái đơn"
+                          allowClear
+                          value={filters.status || undefined}
+                          options={ORDER_STATUS_FILTER}
+                          getPopupContainer={(node) => node.parentElement ?? document.body}
+                          onChange={(v) => apply({ status: v ?? "" })}
+                        />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Thanh toán</div>
+                        <Select
+                          data-testid="order-payment"
+                          aria-label="Thanh toán"
+                          placeholder="Thanh toán"
+                          allowClear
+                          value={filters.payment || undefined}
+                          options={ORDER_PAYMENT_FILTER}
+                          getPopupContainer={(node) => node.parentElement ?? document.body}
+                          onChange={(v) => apply({ payment: v ?? "" })}
+                        />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Hình thức thanh toán</div>
+                        <Select
+                          data-testid="order-method"
+                          aria-label="Hình thức"
+                          placeholder="Hình thức"
+                          allowClear
+                          value={filters.method || undefined}
+                          options={PAYMENT_METHOD_FILTER}
+                          getPopupContainer={(node) => node.parentElement ?? document.body}
+                          onChange={(v) => apply({ method: v ?? "" })}
+                        />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Hoàn tiền</div>
+                        <Select
+                          data-testid="order-refund"
+                          aria-label="Hoàn tiền"
+                          placeholder="Hoàn tiền"
+                          allowClear
+                          value={filters.refund || undefined}
+                          options={REFUND_STATUS_FILTER}
+                          getPopupContainer={(node) => node.parentElement ?? document.body}
+                          onChange={(v) => apply({ refund: v ?? "" })}
+                        />
+                      </div>
                       <Button icon={<X size={15} />} onClick={clearAll} disabled={isDefaultFilters(filters) && !callInput && !codeInput} data-testid="order-clear">
                         Xoá bộ lọc
                       </Button>
@@ -338,8 +351,20 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
           }
         />
       ) : (
-        <Card style={{ borderRadius: 14, flex: 1, display: "flex", flexDirection: "column" }} styles={{ body: { padding: 0, flex: 1, display: "flex", flexDirection: "column" } }}>
-          <div style={{ flex: 1 }}>
+        <TableCard
+          testId="order"
+          unit="đơn"
+          loading={loading || !data}
+          paging={{
+            total: data?.total ?? 0,
+            current: filters.page,
+            pageSize: filters.limit,
+            onChange: (page, pageSize) => {
+              if (pageSize !== filters.limit) apply({ limit: pageSize });
+              else apply({ page }, { keepPage: true });
+            },
+          }}
+        >
           <Table<OrderSummary>
             data-testid="order-table"
             rowKey="id"
@@ -356,47 +381,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
             pagination={false}
             sticky={{ offsetHeader: stickyHeight }}
           />
-          </div>
-          {/*
-            Chân bảng dính đáy vùng cuộn: dòng phân trang rồi tới dòng tổng số đơn bên dưới. Luôn thấy dù bảng dài;
-            nền đặc để dòng đơn cuộn qua không lộ phía sau.
-          */}
-          <div
-            data-testid="order-footer"
-            style={{
-              position: "sticky",
-              bottom: 0,
-              zIndex: 99,
-              // Tổng số đơn (trái) và phân trang (phải) cùng một hàng cho chân bảng thấp nhất có thể.
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "4px 16px",
-              padding: "8px 16px",
-              background: palette.surface,
-              borderTop: "1px solid var(--ant-color-border-secondary)",
-              borderRadius: "0 0 14px 14px",
-            }}
-          >
-            <span data-testid="order-total" style={{ fontSize: 13, color: palette.textMuted }}>
-              {data ? `${data.total.toLocaleString("vi-VN")} đơn` : "Đang tải…"}
-            </span>
-            <Pagination
-              size="small"
-              current={filters.page}
-              pageSize={filters.limit}
-              total={data?.total ?? 0}
-              showSizeChanger
-              pageSizeOptions={ORDER_PAGE_SIZES.map(String)}
-              showTotal={(total, range) => `${range[0]}–${range[1]} / ${total}`}
-              onChange={(page, pageSize) => {
-                if (pageSize !== filters.limit) apply({ limit: pageSize });
-                else apply({ page }, { keepPage: true });
-              }}
-            />
-          </div>
-        </Card>
+        </TableCard>
       )}
     </FillHeight>
   );

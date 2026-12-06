@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, Table, Tag } from "antd";
+import { Alert, Button, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { RefreshCw } from "lucide-react";
+import { CircleCheck, RefreshCw } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError, describeApiError, modeOf, orderApi } from "../../api";
 import {
@@ -13,7 +13,10 @@ import {
 } from "../../api/modules/order/attention";
 import { useOrderRealtime } from "../../api/realtime/useOrderRealtime";
 import RealtimeBadge from "../../components/RealtimeBadge";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { formatVnd } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -37,6 +40,9 @@ export default function AttentionOrders() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  // BE vẫn chỉ được hỏi trang đầu 100 đơn (limit ở lời gọi API không đổi); danh sách đó chia trang phía client.
+  const { pageItems, paging } = useListPaging(rows ?? []);
 
   const load = useCallback(
     async (silent: boolean) => {
@@ -143,20 +149,25 @@ export default function AttentionOrders() {
 
   if (!branchId) return <Alert type="warning" showIcon message="Tài khoản chưa được gán chi nhánh nào" />;
 
+  const truncated = rows !== null && total > rows.length;
+
   return (
-    <div data-testid="attention-page">
-      <SectionTitle
-        title="Đơn cần xử lý"
-        sub="Lệch số tiền, hết món khi đơn đã trả, tiền về sau khi QR hết hạn hoặc sau khi đơn đã huỷ. Bấm Xử lý để xác nhận, hoàn tiền mặt hoặc làm tiếp món. Cũ nhất ở trên."
-        extra={
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-            {realtimeOn && <RealtimeBadge {...realtime} />}
-            <Button icon={<RefreshCw size={15} />} onClick={() => void load(false)} data-testid="attention-refresh">
-              Làm mới
-            </Button>
-          </span>
-        }
-      />
+    <FillHeight testId="attention-page">
+      <StickyTop onHeight={setStickyHeight}>
+        <SectionTitle
+          large
+          title="Đơn cần xử lý"
+          sub="Lệch số tiền, hết món khi đơn đã trả, tiền về sau khi QR hết hạn hoặc sau khi đơn đã huỷ. Bấm Xử lý để xác nhận, hoàn tiền mặt hoặc làm tiếp món. Cũ nhất ở trên."
+          extra={
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+              {realtimeOn && <RealtimeBadge {...realtime} />}
+              <Button icon={<RefreshCw size={15} />} onClick={() => void load(false)} data-testid="attention-refresh">
+                Làm mới
+              </Button>
+            </span>
+          }
+        />
+      </StickyTop>
       {error && (
         <Alert
           data-testid="attention-error"
@@ -173,26 +184,43 @@ export default function AttentionOrders() {
         />
       )}
       {!error && (
-        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 0 } }}>
+        <TableCard
+          paging={paging}
+          unit="đơn"
+          testId="attention"
+          loading={loading}
+          hint={
+            truncated
+              ? {
+                  id: "attention-truncated",
+                  content: <>Hiện {rows!.length}/{total} đơn (trang đầu 100 đơn). Dùng Tra cứu đơn lọc "Cần xử lý" để xem phần còn lại.</>,
+                }
+              : undefined
+          }
+        >
           <Table<AttentionRow>
             data-testid="attention-table"
             rowKey="id"
             size="middle"
             loading={loading}
             columns={columns}
-            dataSource={rows ?? []}
+            dataSource={pageItems}
             pagination={false}
+            sticky={{ offsetHeader: stickyHeight }}
             scroll={{ x: 1000 }}
-            locale={{ emptyText: loading ? " " : <span data-testid="attention-empty">Không có đơn nào cần xử lý.</span> }}
+            locale={{
+              emptyText: loading ? (
+                " "
+              ) : (
+                <div data-testid="attention-empty">
+                  <EmptyState icon={<CircleCheck size={24} />} title="Không có đơn nào cần xử lý." />
+                </div>
+              ),
+            }}
           />
-          {rows !== null && total > rows.length && (
-            <div style={{ padding: "10px 16px", color: palette.textMuted, fontSize: 13 }}>
-              Hiện {rows.length}/{total} đơn (trang đầu 100 đơn). Dùng Tra cứu đơn lọc "Cần xử lý" để xem phần còn lại.
-            </div>
-          )}
-        </Card>
+        </TableCard>
       )}
       <PendingRefunds refreshKey={rows} />
-    </div>
+    </FillHeight>
   );
 }

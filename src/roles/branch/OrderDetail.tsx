@@ -27,6 +27,7 @@ import {
   refundStatusInfo,
 } from "../../api/modules/order/codes";
 import { SectionTitle } from "../../components/bits";
+import { branchTitle } from "../../lib/branchTitle";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -303,7 +304,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
   if (error?.kind === "notfound") {
     return (
       <>
-        <SectionTitle large={isChain} title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
+        <SectionTitle large title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
         <Alert
           data-testid="order-detail-notfound"
           type="warning"
@@ -322,7 +323,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
   if (error?.kind === "other") {
     return (
       <>
-        <SectionTitle large={isChain} title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
+        <SectionTitle large title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
         <Alert
           data-testid="order-detail-error"
           type="error"
@@ -341,7 +342,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
   if (!order) {
     return (
       <>
-        <SectionTitle large={isChain} title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
+        <SectionTitle large title="Chi tiết đơn" leading={backButton} extra={realtimeBadge} />
         <Card loading={loading} style={{ borderRadius: 14 }} />
       </>
     );
@@ -396,7 +397,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
 
   return (
     <div data-testid="order-detail">
-      <SectionTitle large={isChain} title={`Đơn số ${order.callNumber ?? "—"}`} sub={order.orderCode} leading={backButton} extra={realtimeBadge} />
+      <SectionTitle large title={`Đơn số ${order.callNumber ?? "—"}`} sub={order.orderCode} leading={backButton} extra={realtimeBadge} />
       <Card style={{ borderRadius: 14, marginBottom: 16 }}>
         <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small">
           <Descriptions.Item label={isChain ? "STT đơn" : "Số gọi"}>
@@ -409,7 +410,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
           </Descriptions.Item>
           {order.branch && (
             <Descriptions.Item label="Chi nhánh">
-              <span data-testid="order-detail-branch">{order.branch.name}</span>
+              <span data-testid="order-detail-branch">{branchTitle(order.branch.name)}</span>
             </Descriptions.Item>
           )}
           <Descriptions.Item label="Thu ngân tạo đơn">

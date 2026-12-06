@@ -129,6 +129,7 @@ export default function ReceiptSettings() {
   return (
     <div>
       <SectionTitle
+        large
         title="Tuỳ biến hoá đơn"
         sub="Thông tin in thêm ở cuối hoá đơn của chi nhánh. Ô nào để trống thì hoá đơn không in dòng đó."
       />

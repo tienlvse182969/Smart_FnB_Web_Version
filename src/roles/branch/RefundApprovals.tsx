@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, App, Button, Card, Input, Modal, Segmented, Space, Table } from "antd";
+import { Alert, App, Button, Card, Input, Segmented, Space, Table } from "antd";
+import { Undo2 } from "lucide-react";
 import type { ColumnsType } from "antd/es/table";
 import { Link } from "react-router-dom";
 import { describeApiError, modeOf } from "../../api";
 import { listManagerRefundApprovals, reviewManagerRefundApproval, type RefundApprovalRequest } from "../../api/modules/order/refundApprovals";
 import { useOrderRealtime } from "../../api/realtime/useOrderRealtime";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FormModal from "../../components/FormModal";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { Chip } from "../admin/adminUi";
 import type { StatusColorKey } from "../../theme";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
@@ -53,6 +58,7 @@ export default function RefundApprovals() {
   const [decision, setDecision] = useState<{ request: RefundApprovalRequest; approved: boolean } | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [stickyHeight, setStickyHeight] = useState(0);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -95,6 +101,7 @@ export default function RefundApprovals() {
     [rows, filter],
   );
   const pendingCount = rows.filter((row) => row.status === "PENDING").length;
+  const { pageItems, paging } = useListPaging(shown, filter);
 
   const columns: ColumnsType<RefundApprovalRequest> = [
     { title: "Số gọi", key: "callNumber", width: 80, render: (_, row) => row.order.callNumber ?? "—" },
@@ -122,33 +129,59 @@ export default function RefundApprovals() {
   const amountText = decision ? formatVnd(Number(decision.request.amount)) : "";
 
   return (
-    <div data-testid="refund-approvals">
-      <SectionTitle title="Yêu cầu hoàn tiền" sub="Store Manager duyệt yêu cầu của Thu ngân. Thu ngân là người trả tiền mặt và xác nhận hoàn tất." />
+    <FillHeight testId="refund-approvals">
+      <StickyTop onHeight={setStickyHeight}>
+        <SectionTitle large title="Yêu cầu hoàn tiền" sub="Store Manager duyệt yêu cầu của Thu ngân. Thu ngân là người trả tiền mặt và xác nhận hoàn tất." />
+        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+            <Segmented
+              value={filter}
+              onChange={(value) => setFilter(value as Filter)}
+              options={[
+                { label: `Chờ duyệt (${pendingCount})`, value: "PENDING" },
+                { label: "Đã duyệt", value: "APPROVED" },
+                { label: "Đã từ chối", value: "REJECTED" },
+                { label: "Tất cả", value: "ALL" },
+              ]}
+            />
+            <Button onClick={() => void load()} loading={loading} data-testid="refund-approvals-refresh">Làm mới</Button>
+          </div>
+        </Card>
+      </StickyTop>
       {error && <Alert type="error" showIcon message="Không tải được yêu cầu" description={error} action={<Button onClick={() => void load()}>Thử lại</Button>} style={{ marginBottom: 16 }} />}
-      <Card style={{ borderRadius: 14 }}>
-        <Space style={{ marginBottom: 12, width: "100%", justifyContent: "space-between" }} wrap>
-          <Segmented
-            value={filter}
-            onChange={(value) => setFilter(value as Filter)}
-            options={[
-              { label: `Chờ duyệt (${pendingCount})`, value: "PENDING" },
-              { label: "Đã duyệt", value: "APPROVED" },
-              { label: "Đã từ chối", value: "REJECTED" },
-              { label: "Tất cả", value: "ALL" },
-            ]}
-          />
-          <Button onClick={() => void load()} loading={loading} data-testid="refund-approvals-refresh">Làm mới</Button>
-        </Space>
-        <Table rowKey="id" loading={loading} columns={columns} dataSource={shown} scroll={{ x: 1100 }} pagination={{ pageSize: 20 }} locale={{ emptyText: "Chưa có yêu cầu hoàn tiền" }} />
-      </Card>
-      <Modal
+      <TableCard paging={paging} unit="yêu cầu" testId="refund-approvals-list" loading={loading}>
+        <Table
+          rowKey="id"
+          loading={loading}
+          columns={columns}
+          dataSource={pageItems}
+          scroll={{ x: 1100 }}
+          pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
+          locale={{
+            emptyText:
+              rows.length === 0 ? (
+                <EmptyState icon={<Undo2 size={24} />} title="Chưa có yêu cầu hoàn tiền" description="Yêu cầu hoàn tiền mặt của Thu ngân sẽ hiện ở đây để bạn duyệt." />
+              ) : (
+                "Chưa có yêu cầu hoàn tiền nào khớp"
+              ),
+          }}
+        />
+      </TableCard>
+      <FormModal
         open={!!decision}
         title={decision?.approved ? "Duyệt yêu cầu hoàn tiền" : "Từ chối yêu cầu hoàn tiền"}
-        okText={decision?.approved ? `Duyệt hoàn ${amountText}` : "Từ chối"}
-        okButtonProps={{ danger: !decision?.approved, loading: saving }}
         cancelText="Đóng"
-        onCancel={() => { if (!saving) setDecision(null); }}
-        onOk={() => void submit()}
+        onClose={() => {
+          if (!saving) setDecision(null);
+        }}
+        closable={!saving}
+        maskClosable={!saving}
+        footer={
+          <Button type="primary" danger={!decision?.approved} loading={saving} onClick={() => void submit()}>
+            {decision?.approved ? `Duyệt hoàn ${amountText}` : "Từ chối"}
+          </Button>
+        }
       >
         <p>
           {decision?.approved
@@ -156,7 +189,7 @@ export default function RefundApprovals() {
             : `Từ chối hoàn ${amountText} cho đơn ${decision?.request.order.orderCode}. Thu ngân sẽ thấy yêu cầu bị từ chối và có thể gửi yêu cầu mới.`}
         </p>
         <Input.TextArea aria-label="Ghi chú duyệt hoàn tiền" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} showCount rows={3} placeholder="Ghi chú cho Thu ngân (không bắt buộc, tối đa 500 ký tự)" />
-      </Modal>
-    </div>
+      </FormModal>
+    </FillHeight>
   );
 }

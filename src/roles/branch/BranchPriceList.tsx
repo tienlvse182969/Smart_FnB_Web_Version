@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Card, Input, Table, Tag } from "antd";
 import type { BranchPriceRow } from "../../types";
 import { branchPricesApi, describeApiError } from "../../api";
-import { SectionTitle } from "../../components/bits";
-import { money } from "../../data";
+import { Tags } from "lucide-react";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
+import { formatVnd } from "../../lib/reportFormat";
 import ActionButton from "../../plan/ActionButton";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -18,6 +22,7 @@ export default function BranchPriceList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [stickyHeight, setStickyHeight] = useState(0);
 
   const load = useCallback(async () => {
     if (!branchId) return;
@@ -41,28 +46,43 @@ export default function BranchPriceList() {
     return rows.filter((r) => !needle || r.name.toLowerCase().includes(needle)).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
   }, [rows, search]);
 
+  const { pageItems, paging } = useListPaging(shown, search);
+
   return (
-    <div data-testid="branch-price-list">
-      <SectionTitle title="Bảng giá chi nhánh" sub="Giá đang áp dụng tại chi nhánh của bạn. Chỉ chủ chuỗi (Brand Manager) đổi được giá." />
+    <FillHeight testId="branch-price-list">
+      <StickyTop onHeight={setStickyHeight}>
+        <SectionTitle large title="Bảng giá chi nhánh" sub="Giá đang áp dụng tại chi nhánh của bạn. Chỉ chủ chuỗi (Brand Manager) đổi được giá." />
+        <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+          <Input.Search allowClear placeholder="Tìm món hoặc combo" style={{ maxWidth: 280 }} onChange={(e) => setSearch(e.target.value)} />
+        </Card>
+      </StickyTop>
       {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} message="Không tải được bảng giá" description={error} action={<ActionButton onClick={() => void load()}>Thử lại</ActionButton>} />}
-      <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
-        <Input.Search allowClear placeholder="Tìm món hoặc combo" style={{ maxWidth: 280, marginBottom: 12 }} onChange={(e) => setSearch(e.target.value)} />
+      <TableCard paging={paging} unit="sản phẩm" testId="branch-prices" loading={loading}>
         <Table<BranchPriceRow>
           rowKey={(r) => `${r.type}:${r.productId}`}
           loading={loading}
-          dataSource={shown}
+          dataSource={pageItems}
           pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
           size="middle"
-          locale={{ emptyText: error ? "—" : "Chi nhánh chưa bán món hoặc combo nào" }}
+          locale={{
+            emptyText: error ? (
+              "—"
+            ) : search.trim() ? (
+              "Chưa có sản phẩm nào khớp"
+            ) : (
+              <EmptyState icon={<Tags size={24} />} title="Chi nhánh chưa bán món hoặc combo nào" description="Brand Manager gán món và combo cho chi nhánh ở mục Món & danh mục." />
+            ),
+          }}
           columns={[
             { title: "Tên", dataIndex: "name", render: (name: string, r) => <span><b>{name}</b> <span style={{ fontSize: 12, color: palette.textSubtle }}>{r.type === "COMBO" ? "Combo" : "Món"}</span></span> },
-            { title: "Giá chuỗi", dataIndex: "chainPrice", align: "right", render: (v: number) => money(v) },
+            { title: "Giá chuỗi", dataIndex: "chainPrice", align: "right", render: (v: number) => formatVnd(v) },
             {
               title: "Giá tại chi nhánh",
               align: "right",
               render: (_, r) => (
                 <span style={{ fontWeight: r.priceOverride !== null ? 700 : 400 }} data-testid={`branch-price-${r.productId}`}>
-                  {money(r.effectivePrice)}
+                  {formatVnd(r.effectivePrice)}
                   {r.priceOverride !== null && (
                     <Tag style={{ marginLeft: 8 }} color="default">
                       Giá riêng
@@ -73,7 +93,7 @@ export default function BranchPriceList() {
             },
           ]}
         />
-      </Card>
-    </div>
+      </TableCard>
+    </FillHeight>
   );
 }

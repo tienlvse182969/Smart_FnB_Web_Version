@@ -9,6 +9,7 @@ import { describeApiError, managerReportApi } from "../../api";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
 import { SectionTitle, StatCard } from "../../components/bits";
 import GreetingTitle from "../../components/GreetingTitle";
+import { branchTitle } from "../../lib/branchTitle";
 import { RANGE_PRESETS, changeRatio, describeRange, describeRangeFull, formatCount, formatDateTime, formatVnd, formatVndCompact, type RangePreset } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
@@ -179,7 +180,7 @@ export default function ManagerDashboard() {
       <GreetingTitle />
       <SectionTitle
         title="Báo cáo chi nhánh"
-        sub={`${data?.branchName ?? "Chi nhánh"} · ${describeRangeFull({ from: filters.from, to: filters.to })}`}
+        sub={`${data?.branchName ? branchTitle(data.branchName) : "Chi nhánh"} ·${describeRangeFull({ from: filters.from, to: filters.to })}`}
         extra={
           <Button icon={<RefreshCw size={15} />} onClick={() => setNonce((n) => n + 1)} loading={loading && !!data} data-testid="report-refresh">
             Làm mới
