@@ -1,14 +1,17 @@
-import { App, Card, Input, InputNumber, Switch, Table } from "antd";
+import { App, Input, InputNumber, Switch, Table } from "antd";
 import FormModal from "../../components/FormModal";
 import MoneyInput from "../../components/MoneyInput";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Minus, Package, Plus } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { PLAN_TIER_LABEL, type ServicePlan, type ServicePlanInput } from "../../types";
 import { adminApi, showApiError } from "../../api";
 import ActionButton from "../../plan/ActionButton";
 import { FEATURE_KEYS, featuresForTier, suggestPlanCode, tierFromCode } from "../../plan/tiers";
 import { FEATURE_LABEL } from "../../plan/FeatureGate";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
+import TableCard, { useListPaging } from "../../components/ListPaging";
 import { formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { Chip } from "./adminUi";
@@ -23,6 +26,8 @@ export default function PlansTable() {
   const [plans, setPlans] = useState<ServicePlan[]>([]);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<ServicePlan | "new" | null>(null);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const { pageItems, paging } = useListPaging(plans);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -40,8 +45,10 @@ export default function PlansTable() {
   }, [load]);
 
   return (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+    <FillHeight>
+      <StickyTop onHeight={setStickyHeight}>
       <SectionTitle
+        large
         title="Gói dịch vụ"
         sub="Giá tháng và hạn mức chi nhánh / tài khoản — áp cho mọi doanh nghiệp dùng gói này"
         extra={
@@ -50,11 +57,27 @@ export default function PlansTable() {
           </ActionButton>
         }
       />
+      </StickyTop>
+      <TableCard paging={paging} unit="gói" testId="plans" loading={loading}>
       <Table<ServicePlan>
-        dataSource={plans}
+        dataSource={pageItems}
         rowKey="id"
         loading={loading}
         pagination={false}
+        sticky={{ offsetHeader: stickyHeight }}
+        locale={{
+          emptyText: (
+            <EmptyState
+              icon={<Package size={24} />}
+              title="Chưa có gói dịch vụ nào"
+              actionNode={
+                <ActionButton type="primary" icon={<Plus size={15} />} onClick={() => setEditing("new")}>
+                  Thêm gói
+                </ActionButton>
+              }
+            />
+          ),
+        }}
         size="middle"
         scroll={{ x: 760 }}
         onRow={(r) => ({ onClick: () => setEditing(r), style: { cursor: "pointer" } })}
@@ -72,6 +95,7 @@ export default function PlansTable() {
           { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean) => <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip> },
         ]}
       />
+      </TableCard>
 
       <PlanDrawer
         plan={editing}
@@ -115,7 +139,7 @@ export default function PlansTable() {
           })
         }
       />
-    </Card>
+    </FillHeight>
   );
 }
 

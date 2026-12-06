@@ -34,6 +34,7 @@ export default function PlatformRevenue() {
 
   return <div data-testid="platform-revenue">
     <SectionTitle
+      large
       title="Doanh thu nền tảng"
       sub="Chỉ tính phí thuê bao Smart F&B đã thu; không gồm doanh thu bán hàng của các quán"
       extra={<Button icon={<RefreshCw size={15} />} loading={loading && !!data} onClick={reload}>Làm mới</Button>}

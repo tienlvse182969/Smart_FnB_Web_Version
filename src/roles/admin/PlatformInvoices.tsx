@@ -1,20 +1,20 @@
-import { App, Button, Card, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
-import { CheckCircle2, RefreshCw } from "lucide-react";
+import { App, Button, Card, Input, Select, Table, Tag, Tooltip, Typography } from "antd";
+import { CheckCircle2, ReceiptText, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { adminAnalyticsApi } from "../../api/adminAnalytics";
 import { showApiError } from "../../api";
-import { SectionTitle } from "../../components/bits";
+import { EmptyState, SectionTitle } from "../../components/bits";
+import FillHeight from "../../components/FillHeight";
+import FormModal from "../../components/FormModal";
+import StickyTop from "../../components/StickyTop";
+import TableCard from "../../components/ListPaging";
+import { PLATFORM_INVOICE_STATUS_TEXT } from "../../lib/platformInvoiceStatus";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import type { Paginated, PlatformInvoice, PlatformInvoiceStatus } from "../../types";
 import { reviewReasonText } from "./invoiceReview";
 
 const PAGE_SIZE = 12;
-const STATUS_OPTIONS = [
-  { value: "PENDING", label: "Chưa thanh toán" },
-  { value: "PAID", label: "Đã thanh toán" },
-  { value: "NEEDS_REVIEW", label: "Cần xem xét" },
-  { value: "FAILED", label: "Đã huỷ / thất bại" },
-];
+const STATUS_OPTIONS = (["PENDING", "PAID", "NEEDS_REVIEW", "FAILED"] as const).map((value) => ({ value, label: PLATFORM_INVOICE_STATUS_TEXT[value] }));
 
 export default function PlatformInvoices() {
   const { message } = App.useApp();
@@ -29,6 +29,7 @@ export default function PlatformInvoices() {
   const [selected, setSelected] = useState<PlatformInvoice>();
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [stickyHeight, setStickyHeight] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,22 +51,36 @@ export default function PlatformInvoices() {
     finally { setSaving(false); }
   };
 
-  return <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 20 } }}>
+  return <FillHeight>
+    <StickyTop onHeight={setStickyHeight}>
     <SectionTitle
+      large
       title="Hoá đơn thuê bao"
       sub="Theo dõi thanh toán kỳ đầu và gia hạn. Hoá đơn “Cần xem xét” là khoản khách đã trả nhưng hệ thống không tự kích hoạt được; rê chuột lên nhãn để xem lý do"
       extra={<Button icon={<RefreshCw size={15} />} onClick={() => void load()} loading={loading}>Làm mới</Button>}
     />
-    <Space wrap style={{ marginBottom: 14 }}>
+    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
+    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
       <Input.Search allowClear placeholder="Mã hoá đơn, doanh nghiệp" style={{ width: 320 }} onSearch={(value) => { setSearch(value); setPage(1); }} />
       <Select allowClear placeholder="Tất cả trạng thái" style={{ width: 190 }} value={status} options={STATUS_OPTIONS} onChange={(value) => { setStatus(value); setPage(1); }} />
-    </Space>
+    </div>
+    </Card>
+    </StickyTop>
+    <TableCard
+      testId="invoices"
+      unit="hoá đơn"
+      fixedSize
+      loading={loading}
+      paging={{ total: data?.pagination.total ?? 0, current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, onChange: (next) => setPage(next) }}
+    >
     <Table<PlatformInvoice>
       rowKey={(row) => `${row.source}-${row.id}`}
       loading={loading}
       dataSource={data?.items ?? []}
       scroll={{ x: 1050 }}
-      pagination={{ current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, total: data?.pagination.total ?? 0, showSizeChanger: false, onChange: setPage }}
+      pagination={false}
+      sticky={{ offsetHeader: stickyHeight }}
+      locale={{ emptyText: search || status ? "Chưa có hoá đơn nào khớp" : <EmptyState icon={<ReceiptText size={24} />} title="Chưa có hoá đơn thuê bao nào" /> }}
       columns={[
         { title: "Doanh nghiệp", render: (_, row) => <><strong>{row.businessName}</strong><br /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{row.businessCode}</Typography.Text></> },
         { title: "Loại", render: (_, row) => row.source === "REGISTRATION" ? "Kỳ đầu" : "Gia hạn" },
@@ -88,24 +103,27 @@ export default function PlatformInvoices() {
         },
       ]}
     />
-    <Modal title="Xác nhận hoá đơn cần đối chiếu" open={!!selected} onCancel={() => setSelected(undefined)} onOk={() => void confirm()} okText="Xác nhận đã thu" confirmLoading={saving} okButtonProps={{ disabled: note.trim().length < 3 }}>
+    </TableCard>
+    <FormModal
+      title="Xác nhận hoá đơn cần đối chiếu"
+      open={!!selected}
+      onClose={() => { if (!saving) setSelected(undefined); }}
+      closable={!saving}
+      maskClosable={!saving}
+      footer={<Button type="primary" loading={saving} disabled={note.trim().length < 3} onClick={() => void confirm()}>Xác nhận đã thu</Button>}
+    >
       {selected && <>
         <Typography.Paragraph>Doanh nghiệp <strong>{selected.businessName}</strong> · {selected.planName} · <strong>{formatVnd(selected.amount)}</strong></Typography.Paragraph>
         <Typography.Paragraph type="secondary">Lý do hệ thống đưa vào kiểm tra: {reviewReasonText(selected.reviewReason)} Chỉ xác nhận sau khi đã đối chiếu khoản tiền với PayOS hoặc sao kê; xác nhận sẽ kích hoạt hoặc gia hạn đúng một kỳ.</Typography.Paragraph>
         <Typography.Text strong>Ghi chú đối chiếu bắt buộc</Typography.Text>
         <Input.TextArea aria-label="Ghi chú đối chiếu" rows={4} maxLength={1000} showCount value={note} onChange={(event) => setNote(event.target.value)} style={{ marginTop: 8 }} />
       </>}
-    </Modal>
-  </Card>;
+    </FormModal>
+  </FillHeight>;
 }
 
 function InvoiceStatus({ value, reason }: { value: PlatformInvoiceStatus; reason?: string | null }) {
-  const labels: Record<PlatformInvoiceStatus, [string, string]> = {
-    PENDING: ["gold", "Chưa thanh toán"],
-    PAID: ["green", "Đã thanh toán"],
-    FAILED: ["default", "Đã huỷ / thất bại"],
-    NEEDS_REVIEW: ["red", "Cần xem xét"],
-  };
-  const tag = <Tag color={labels[value][0]} data-testid={`invoice-status-${value}`}>{labels[value][1]}</Tag>;
+  const colors: Record<PlatformInvoiceStatus, string> = { PENDING: "gold", PAID: "green", FAILED: "default", NEEDS_REVIEW: "red" };
+  const tag = <Tag color={colors[value]} data-testid={`invoice-status-${value}`}>{PLATFORM_INVOICE_STATUS_TEXT[value]}</Tag>;
   return value === "NEEDS_REVIEW" ? <Tooltip title={`Khách đã trả, cần xác nhận: ${reviewReasonText(reason)}`}>{tag}</Tooltip> : tag;
 }
