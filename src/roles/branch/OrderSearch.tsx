@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Badge, Button, Card, DatePicker, Input, Popover, Select, Table } from "antd";
+import { Alert, Badge, Button, Card, DatePicker, Input, Popover, Select, Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { Info, Search, SlidersHorizontal, X } from "lucide-react";
@@ -53,7 +53,21 @@ const buildColumns = (search: string, withBranch: boolean): ColumnsType<OrderSum
     ),
   },
   { title: "Mã đơn", dataIndex: "orderCode", render: (v: string) => <span style={{ fontFamily: "monospace", fontSize: 12.5 }}>{v}</span> },
-  ...(withBranch ? [{ title: "Chi nhánh", key: "branch", width: 190, render: (_: unknown, o: OrderSummary) => <span data-testid="order-branch">{o.branch?.name ? branchTitle(o.branch.name) : "—"}</span> }] : []),
+  ...(withBranch ? [{
+        title: "Chi nhánh",
+        key: "branch",
+        width: 210,
+        render: (_: unknown, o: OrderSummary) => {
+          const name = o.branch?.name ? branchTitle(o.branch.name) : "—";
+          return (
+            <Tooltip title={name}>
+              <span data-testid="order-branch" style={{ display: "inline-block", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "bottom" }}>
+                {name}
+              </span>
+            </Tooltip>
+          );
+        },
+      }] : []),
   { title: "Thời gian đặt", dataIndex: "placedAt", width: 150, render: (v: string | null) => formatDateTime(v) },
   { title: "Tổng tiền", dataIndex: "total", align: "right", width: 120, render: (v: number) => formatVnd(v) },
   {
@@ -177,7 +191,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
     setHintOpen(false);
   };
   // Số lọc phụ (trong popover "Bộ lọc") đang bật, hiện trên nút để không bị quên.
-  const moreFilterCount = [filters.status, filters.payment, filters.method, filters.refund].filter(Boolean).length;
+  const moreFilterCount = [filters.status, filters.method, filters.refund].filter(Boolean).length;
   const emptyText = hasExtraFilters(filters) ? EMPTY_FILTER_TEXT : EMPTY_RANGE_TEXT;
 
   return (
@@ -275,19 +289,6 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                           options={ORDER_STATUS_FILTER}
                           getPopupContainer={(node) => node.parentElement ?? document.body}
                           onChange={(v) => apply({ status: v ?? "" })}
-                        />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Thanh toán</div>
-                        <Select
-                          data-testid="order-payment"
-                          aria-label="Thanh toán"
-                          placeholder="Thanh toán"
-                          allowClear
-                          value={filters.payment || undefined}
-                          options={ORDER_PAYMENT_FILTER}
-                          getPopupContainer={(node) => node.parentElement ?? document.body}
-                          onChange={(v) => apply({ payment: v ?? "" })}
                         />
                       </div>
                       <div>

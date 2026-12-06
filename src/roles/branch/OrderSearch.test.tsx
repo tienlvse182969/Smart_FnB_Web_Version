@@ -180,7 +180,7 @@ describe("màn Tra cứu đơn (BM-04)", () => {
     expect(screen.queryByTestId("order-more-panel")).toBeNull();
     fireEvent.click(screen.getByTestId("order-more-filters"));
     const panel = await screen.findByTestId("order-more-panel");
-    for (const id of ["order-status", "order-payment", "order-method", "order-refund", "order-clear"]) {
+    for (const id of ["order-status", "order-method", "order-refund", "order-clear"]) {
       expect(panel.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
     }
   });
