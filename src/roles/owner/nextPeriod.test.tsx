@@ -112,3 +112,29 @@ describe("NextPeriodPanel — tải kỳ tới", () => {
     expect(screen.getByTestId("next-loading")).toBeTruthy();
   });
 });
+
+describe("NextPeriodPanel: gói hiện tại không còn mở bán", () => {
+  const DEMO = plan({ id: "10000000-0000-4000-8000-000000000028", code: "DEMO_OPERATIONS", name: "Demo Operations", monthlyPrice: 0, maxBranches: 5, maxAccounts: 20 });
+
+  it("ô Gói kỳ tới để trống kèm placeholder, không hiện mã; câu cảnh báo bằng tiếng Việt", async () => {
+    const adapter: NextPeriodAdapter = {
+      preview: async () => preview({ plan: DEMO, registered: false, violation: { error: "PLAN_NOT_SOLD", message: "Select an active paid plan" } }),
+      candidates: async () => ({ owners: 1, branches: [], accounts: [] }),
+      save: vi.fn(),
+    };
+    mount(adapter);
+    const select = await screen.findByTestId("next-plan-select");
+    await waitFor(() => expect(screen.getByTestId("next-registered")).toBeTruthy());
+    expect(select.textContent).toContain("Chọn gói cho kỳ tới");
+    expect(select.textContent).not.toContain("10000000-0000-4000-8000-000000000028");
+    const alert = screen.getByTestId("next-registered").textContent ?? "";
+    expect(alert).toContain("Gói hiện tại không còn mở bán. Vui lòng chọn một gói trả phí cho kỳ tới.");
+    expect(alert).not.toContain("Select an active paid plan");
+  });
+
+  it("gói hiện tại có trong danh sách đang bán thì Select hiện đúng gói", async () => {
+    mount({ preview: async () => preview({ plan: STANDARD, extraBranches: 0 }), candidates: async () => ({ owners: 1, branches: [], accounts: [] }), save: vi.fn() });
+    const select = await screen.findByTestId("next-plan-select");
+    await waitFor(() => expect(select.textContent).toContain("Tiêu chuẩn"));
+  });
+});

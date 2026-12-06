@@ -69,6 +69,13 @@ export function keepPlan(candidates: KeepCandidates, limits: { branchLimit: numb
   };
 }
 
+/** BE trả câu tiếng Anh khi gói hiện tại không còn trong danh sách gói trả phí đang bán: hiện câu tiếng Việt thay cho nguyên văn. */
+const PLAN_NOT_SOLD_TEXT = "Gói hiện tại không còn mở bán. Vui lòng chọn một gói trả phí cho kỳ tới.";
+const violationDescription = (violation: { message: string }): string =>
+  violation.message === "Select an active paid plan"
+    ? PLAN_NOT_SOLD_TEXT
+    : `Đăng ký hiện có không còn hợp lệ với giá mới (${violation.message}); vẫn được giữ, chỉ chặn đăng ký mới.`;
+
 /**
  * Gói và phần mua thêm cho kỳ tới (31.4): xem trước hoá đơn nhiều dòng, khoá nút khi vi phạm BR-92 kèm gợi ý nâng gói,
  * bước chọn chi nhánh/tài khoản được giữ khi hạn mức kỳ tới nhỏ hơn số đang dùng (BR-11). Kỳ hiện tại không đổi.
@@ -195,12 +202,14 @@ export default function NextPeriodPanel({ adapter, catalog, requireNote = false,
         type={preview.registered ? "info" : "warning"}
         data-testid="next-registered"
         message={`${preview.registered ? "Đã đăng ký" : "Chưa đăng ký thay đổi"} — kỳ tới: ${preview.plan.name}, ${preview.branchLimit} chi nhánh, ${preview.accountLimit} tài khoản, ${formatVnd(preview.total)}/tháng, từ ${startsAt}`}
-        description={preview.violation ? `Đăng ký hiện có không còn hợp lệ với giá mới (${preview.violation.message}); vẫn được giữ, chỉ chặn đăng ký mới.` : undefined}
+        description={preview.violation ? violationDescription(preview.violation) : undefined}
       />
 
       <label>Gói kỳ tới</label>
       <Select
-        value={selection.planId}
+        // Gói hiện tại (vd. gói demo 0 đ) có thể không nằm trong danh sách gói đang bán: để trống, không hiện mã.
+        value={paidPlans.some((item) => item.id === selection.planId) ? selection.planId : undefined}
+        placeholder="Chọn gói cho kỳ tới"
         onChange={(value) => void changePlan(value)}
         options={paidPlans.map((item) => ({ value: item.id, label: `${item.name} · ${formatVnd(Number(item.monthlyPrice))}/tháng · ${item.maxBranches} chi nhánh · ${item.maxAccounts} tài khoản` }))}
         data-testid="next-plan-select"
