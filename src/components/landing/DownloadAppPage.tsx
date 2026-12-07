@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Check, CircleUserRound, Download, Smartphone, UserCheck } from "lucide-react";
+import { Check, CircleUserRound, Download, UserCheck } from "lucide-react";
 import Logo from "./Logo";
 import Footer from "./Footer";
 import staffIcon from "../../assets/landing/app-icon-staff.png";
 import backscreenIcon from "../../assets/landing/app-icon-backscreen.png";
 import staffShot from "../../assets/landing/app-staff-pos.jpg";
 import backscreenShot from "../../assets/landing/app-backscreen.jpg";
+import preRegisterBadge from "../../assets/landing/badge-preregister-gp-vi.png";
 import { TabletFrame, type Screenshot } from "./DeviceFrame";
 import { palette } from "../../theme";
 
@@ -24,12 +25,12 @@ type MobileApp = {
 
 const APPS: MobileApp[] = [
   {
-    name: "Smart F&B",
+    name: "Smart F&B Staff",
     shot: {
       src: staffShot,
       width: 1600,
       height: 1000,
-      alt: "App Smart F&B trên máy tính bảng: thực đơn có ảnh bên trái, đơn đang tạo và nút thanh toán bên phải",
+      alt: "App Smart F&B Staff trên máy tính bảng: thực đơn có ảnh bên trái, đơn đang tạo và nút thanh toán bên phải",
     },
     audience: "Cho thu ngân và pha chế",
     icon: staffIcon,
@@ -42,12 +43,12 @@ const APPS: MobileApp[] = [
     testingUrl: "https://play.google.com/apps/testing/com.smartfnb.pos",
   },
   {
-    name: "Smart F&B Backscreen",
+    name: "Smart F&B POS Backscreen",
     shot: {
       src: backscreenShot,
       width: 1600,
       height: 1000,
-      alt: "App Smart F&B Backscreen trên màn hình hướng về khách: ảnh quảng cáo món mới bên trái, đơn của khách và tổng tiền bên phải",
+      alt: "App Smart F&B POS Backscreen trên màn hình hướng về khách: ảnh quảng cáo món mới bên trái, đơn của khách và tổng tiền bên phải",
     },
     audience: "Cho màn hình phụ hướng về khách",
     icon: backscreenIcon,
@@ -112,11 +113,9 @@ function AppCard({ app }: { app: MobileApp }) {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Đăng ký thử nghiệm ${app.name}`}
-        className="mt-auto inline-flex items-center justify-center gap-2 self-start rounded-lg px-6 py-3 text-sm font-medium transition-opacity hover:opacity-90"
-        style={{ backgroundColor: "var(--brand-primary)", color: palette.onBrand }}
+        className="mt-auto inline-block self-start transition-opacity hover:opacity-90"
       >
-        <Smartphone className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-        Đăng ký thử nghiệm
+        <img src={preRegisterBadge} alt="Đăng ký trước trên Google Play" width={270} height={80} className="h-14 w-auto" />
       </a>
     </article>
   );
