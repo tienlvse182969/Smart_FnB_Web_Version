@@ -7,6 +7,13 @@ import { useAppStore } from "./store";
 import ApiErrorBridge from "./components/ApiErrorBridge";
 import MockPanel from "./dev/MockPanel";
 import { describePlan } from "./plan/usePlan";
+import type { Locale } from "antd/es/locale";
+
+/**
+ * Chữ của antd đổi sang tiếng Việt theo từng phần: hiện chỉ ô chọn số dòng ở phân trang ("20 / trang").
+ * Các thành phần không khai báo ở đây antd tự dùng chữ mặc định.
+ */
+const ANTD_LOCALE: Locale = { locale: "vi", Pagination: { items_per_page: "/ trang" } };
 
 /** Trang công khai luôn dùng nhận diện nền tảng, kể cả khi trình duyệt đang có phiên tenant (không đụng tới phiên đó). */
 const PLATFORM_BRAND_PATHS = ["/setup-password", "/activate"];
@@ -52,7 +59,7 @@ export default function App() {
   useLayoutEffect(() => applyThemeVars(brand), [brand]);
 
   return (
-    <ConfigProvider theme={theme}>
+    <ConfigProvider theme={theme} locale={ANTD_LOCALE}>
       <BrandContext.Provider value={brand}>
         <AntApp>
           <RouterProvider router={router} />
