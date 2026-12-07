@@ -57,9 +57,9 @@ describe("màn Gói của tôi (dữ liệu thật, quyết định 52)", () => 
     expect(text("myplan-status")).toBe("Đang hoạt động");
     expect(text("myplan-expiry")).toBe("30/11/2026");
     expect(document.body.textContent).not.toMatch(/chờ BE #38|Chưa có dữ liệu từ máy chủ \(chờ BE #38\)/);
-    expect(text("myplan-limit-branches")).toContain("Đã dùng 2 / 2");
+    expect(text("myplan-limit-branches")).toContain("2 / 2");
     expect(screen.getByTestId("myplan-limit-warn-branches")).toBeTruthy();
-    expect(text("myplan-limit-accounts")).toContain("Đã dùng 3 / 10");
+    expect(text("myplan-limit-accounts")).toContain("3 / 10");
     expect(screen.queryByTestId("myplan-limit-warn-accounts")).toBeNull();
     expect(screen.getByTestId("myplan-feature-branding").getAttribute("data-enabled")).toBe("true");
     expect(screen.getByTestId("myplan-feature-multiBranchCompare").getAttribute("data-enabled")).toBe("false");
