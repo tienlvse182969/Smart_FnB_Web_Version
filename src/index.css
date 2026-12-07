@@ -123,3 +123,19 @@ meter::-webkit-meter-optimum-value, meter::-webkit-meter-suboptimum-value, meter
 meter::-moz-meter-bar { background: var(--brand-chart); border-radius: 6px; }
 /* Ô số giữa bộ − / + ở phần mua thêm kỳ tới (NextPeriodPanel). */
 .next-qty-input input { text-align: center; }
+/* Trang chủ: hiện dần khi cuộn (useScrollReveal). Chỉ ẩn khi JS đã bật .reveal-on, nên thiếu JS hay
+   chọn giảm chuyển động vẫn thấy đủ nội dung. --reveal-delay để các thẻ cùng lưới lần lượt hiện ra. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-on [data-reveal] {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+      opacity .7s cubic-bezier(.22, 1, .36, 1) var(--reveal-delay, 0ms),
+      transform .8s cubic-bezier(.22, 1, .36, 1) var(--reveal-delay, 0ms),
+      border-color .15s ease, box-shadow .2s ease;
+  }
+  .reveal-on [data-reveal="left"] { transform: translateX(-40px); }
+  .reveal-on [data-reveal="right"] { transform: translateX(40px); }
+  .reveal-on [data-reveal="zoom"] { transform: scale(.94) translateY(16px); }
+  .reveal-on [data-reveal][data-revealed] { opacity: 1; transform: none; }
+}

@@ -1,13 +1,9 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import SectionHeading from "./SectionHeading";
+import { revealDelay } from "./useScrollReveal";
 
 const faqs = [
-  {
-    question: "Phần mềm có xuất hoá đơn điện tử theo quy định thuế không?",
-    answer:
-      "Chưa. Phần mềm in bill và phiếu số cho mọi đơn đã thanh toán, nhưng chưa xuất hoá đơn điện tử theo quy định thuế.",
-  },
   {
     question: "Phần mềm có quản lý kho nguyên liệu không?",
     answer: "Không. Hệ thống không quản lý kho nguyên liệu, không theo dõi tồn kho hay nhập xuất hàng; chỉ có báo hết món và hết tuỳ chọn.",
@@ -53,7 +49,7 @@ export default function FaqSection() {
           {faqs.map((faq, index) => {
             const isOpen = openIndex === index;
             return (
-              <div key={faq.question}>
+              <div key={faq.question} data-reveal style={revealDelay(index * 60)}>
                 <button
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : index)}

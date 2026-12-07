@@ -1,4 +1,5 @@
 import SectionHeading from "./SectionHeading";
+import { revealDelay } from "./useScrollReveal";
 
 const steps = [
   {
@@ -25,40 +26,33 @@ export default function HowItWorks() {
       <div className="mx-auto max-w-6xl px-6">
         <SectionHeading eyebrow="Quy trình" title="Cách hoạt động" />
 
-        <div className="mt-16">
-          <div className="hidden items-center md:flex">
-            {steps.map((step, index) => (
-              <div key={step.title} className="flex flex-1 items-center last:flex-none">
+        {/* Số và nội dung nằm chung một cột lưới nên luôn thẳng hàng với nhau.
+            Đường nối đi từ sau vòng số tới sát vòng số của bước kế tiếp (băng qua khoảng gap-8). */}
+        <ol className="mt-16 grid grid-cols-1 gap-8 md:grid-cols-4">
+          {steps.map((step, index) => (
+            <li key={step.title} data-reveal style={revealDelay(index * 140)} className="relative flex gap-4 md:block">
+              <span
+                className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white md:h-16 md:w-16 md:text-2xl"
+                style={{ backgroundColor: "var(--brand-primary)" }}
+              >
+                {index + 1}
+              </span>
+              {index < steps.length - 1 && (
                 <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-                  style={{ backgroundColor: "var(--brand-primary)" }}
-                >
-                  {index + 1}
-                </span>
-                {index < steps.length - 1 && <span className="mx-3 h-px flex-1 bg-zinc-200" />}
+                  aria-hidden="true"
+                  className="absolute top-8 hidden h-px bg-zinc-200 md:block"
+                  style={{ left: "calc(4rem + 0.75rem)", right: "calc(-2rem + 0.75rem)" }}
+                />
+              )}
+              <div className="md:mt-6">
+                <h3 className="text-base font-semibold" style={{ color: "var(--fnb-ink)" }}>
+                  {step.title}
+                </h3>
+                <p className="mt-1.5 text-sm text-zinc-600">{step.description}</p>
               </div>
-            ))}
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-4 md:gap-6">
-            {steps.map((step, index) => (
-              <div key={step.title} className="flex gap-4 md:block">
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white md:hidden"
-                  style={{ backgroundColor: "var(--brand-primary)" }}
-                >
-                  {index + 1}
-                </span>
-                <div>
-                  <h3 className="text-base font-semibold" style={{ color: "var(--fnb-ink)" }}>
-                    {step.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm text-zinc-600">{step.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

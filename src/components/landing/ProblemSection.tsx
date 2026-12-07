@@ -1,6 +1,7 @@
 import { FileWarning, HelpCircle, Coins, BarChart3 } from "lucide-react";
 import SectionHeading from "./SectionHeading";
 import { palette } from "../../theme";
+import { revealDelay } from "./useScrollReveal";
 
 const problems = [
   {
@@ -31,9 +32,11 @@ export default function ProblemSection() {
       <div className="mx-auto max-w-6xl px-6">
         <SectionHeading eyebrow="Vấn đề" title="Vấn đề thật ngoài quán" />
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {problems.map((item) => (
+          {problems.map((item, index) => (
             <div
               key={item.title}
+              data-reveal
+              style={revealDelay(index * 90)}
               className="group rounded-[14px] border border-zinc-200 bg-white p-6 transition-colors hover:border-zinc-300"
             >
               <div

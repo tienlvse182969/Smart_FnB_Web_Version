@@ -1,21 +1,19 @@
-import { Layers, QrCode, Store } from "lucide-react";
 import CtaButton from "./CtaButton";
 import { TabletFrame } from "./DeviceFrame";
 import { SCREENSHOTS } from "./screenshots";
 import heroBackground from "../../assets/brand/login-background.jpg";
-import { inkAlpha, palette } from "../../theme";
-
-const highlights = [
-  { icon: Layers, label: "Tự gom ly giống nhau thành mẻ" },
-  { icon: QrCode, label: "Tiền QR về thẳng tài khoản chủ" },
-  { icon: Store, label: "So sánh doanh thu các chi nhánh" },
-];
+import { inkAlpha } from "../../theme";
+import { revealDelay } from "./useScrollReveal";
 
 export default function Hero() {
   return (
     <section
-      className="relative isolate overflow-hidden py-16 md:py-24"
-      style={{ backgroundColor: "var(--brand-primary)" }}
+      className="relative isolate flex items-center overflow-hidden py-16 md:py-24"
+      style={{
+        backgroundColor: "var(--brand-primary)",
+        // Vừa đúng màn hình đầu tiên (trừ header); nội dung dài hơn thì section tự cao thêm.
+        minHeight: "calc(100svh - var(--landing-header-h, 77px))",
+      }}
     >
       <div
         aria-hidden="true"
@@ -29,15 +27,11 @@ export default function Hero() {
           background: `linear-gradient(90deg, ${inkAlpha(94)} 0%, ${inkAlpha(86)} 50%, ${inkAlpha(70)} 100%)`,
         }}
       />
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto w-full max-w-6xl px-6">
         <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="max-w-xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/70">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: palette.statusDone }} />
-              Dành cho chuỗi đồ uống 2–10 chi nhánh
-            </span>
+          <div data-reveal="left" className="max-w-xl">
             <h1
-              className="mt-6 text-4xl font-bold leading-[1.15] text-white md:text-5xl"
+              className="text-4xl font-bold leading-[1.15] text-white md:text-5xl"
               style={{ letterSpacing: "-0.02em" }}
             >
               Bán hàng tại quầy cho chuỗi đồ uống,{" "}
@@ -53,24 +47,12 @@ export default function Hero() {
               Khách gọi món và trả tiền tại quầy, đơn xuống quầy pha chế ngay khi trả tiền, tiền QR về
               thẳng tài khoản của chủ quán — và doanh thu mọi chi nhánh nằm trên một màn hình.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-5">
+            <div className="mt-9">
               <CtaButton variant="inverted" />
-              <span className="text-sm text-white/45">Dùng thử 14 ngày · phản hồi trong 1–2 ngày làm việc</span>
             </div>
-            <ul className="mt-10 flex flex-wrap gap-2.5">
-              {highlights.map((item) => (
-                <li
-                  key={item.label}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm text-white/80"
-                >
-                  <item.icon className="h-4 w-4 text-white/60" strokeWidth={1.75} aria-hidden="true" />
-                  {item.label}
-                </li>
-              ))}
-            </ul>
           </div>
 
-          <figure>
+          <figure data-reveal="zoom" style={revealDelay(180)}>
             <TabletFrame shot={SCREENSHOTS.pos} priority />
             <figcaption className="mt-4 text-center text-xs text-white/45">
               Màn hình bán hàng của thu ngân trên máy tính bảng Android

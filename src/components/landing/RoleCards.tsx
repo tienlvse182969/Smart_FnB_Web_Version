@@ -1,6 +1,7 @@
 import { LayoutGrid, Store, ReceiptText, Coffee } from "lucide-react";
 import SectionHeading from "./SectionHeading";
 import { palette } from "../../theme";
+import { revealDelay } from "./useScrollReveal";
 
 const roles = [
   {
@@ -47,9 +48,11 @@ export default function RoleCards() {
       <div className="mx-auto max-w-6xl px-6">
         <SectionHeading eyebrow="Không gian làm việc" title="Theo vai trò" />
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {roles.map((role) => (
+          {roles.map((role, index) => (
             <div
               key={role.title}
+              data-reveal
+              style={revealDelay(index * 90)}
               className="rounded-[14px] border border-zinc-200 bg-white p-6 transition-colors hover:border-zinc-300"
             >
               <div

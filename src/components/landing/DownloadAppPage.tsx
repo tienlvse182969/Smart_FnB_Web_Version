@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
 import { Check, CircleUserRound, Download, UserCheck } from "lucide-react";
-import Logo from "./Logo";
+import SiteHeader from "./SiteHeader";
 import Footer from "./Footer";
 import staffIcon from "../../assets/landing/app-icon-staff.png";
 import backscreenIcon from "../../assets/landing/app-icon-backscreen.png";
@@ -9,7 +8,8 @@ import staffShot from "../../assets/landing/app-staff-pos.jpg";
 import backscreenShot from "../../assets/landing/app-backscreen.jpg";
 import preRegisterBadge from "../../assets/landing/badge-preregister-gp-vi.png";
 import { TabletFrame, type Screenshot } from "./DeviceFrame";
-import { palette } from "../../theme";
+import productBackground from "../../assets/brand/product-background.jpg";
+import { inkAlpha, palette } from "../../theme";
 
 type MobileApp = {
   name: string;
@@ -82,7 +82,8 @@ const STEPS = [
 
 function AppCard({ app }: { app: MobileApp }) {
   return (
-    <article className="flex flex-col rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
+    // Thẻ kính mờ tối trên nền ảnh, giống thẻ gói ở trang Gói dịch vụ.
+    <article className="flex flex-col rounded-2xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-md sm:p-8">
       <TabletFrame shot={app.shot} priority />
       <div className="mt-8 flex items-center gap-4">
         <img
@@ -90,19 +91,17 @@ function AppCard({ app }: { app: MobileApp }) {
           alt=""
           width={64}
           height={64}
-          className="h-16 w-16 shrink-0 rounded-2xl border border-zinc-200 bg-white"
+          className="h-16 w-16 shrink-0 rounded-2xl border border-white/15 bg-white"
         />
         <div>
-          <h2 className="text-lg font-bold" style={{ color: "var(--fnb-ink)" }}>
-            {app.name}
-          </h2>
-          <p className="text-sm text-zinc-500">{app.audience}</p>
+          <h2 className="text-lg font-bold text-white">{app.name}</h2>
+          <p className="text-sm text-white/60">{app.audience}</p>
         </div>
       </div>
-      <p className="mt-5 text-sm leading-relaxed text-zinc-600">{app.summary}</p>
+      <p className="mt-5 text-sm leading-relaxed text-white/75">{app.summary}</p>
       <ul className="mb-8 mt-5 space-y-2.5">
         {app.features.map((feature) => (
-          <li key={feature} className="flex gap-2.5 text-sm text-zinc-700">
+          <li key={feature} className="flex gap-2.5 text-sm text-white/85">
             <Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color: palette.statusDone }} strokeWidth={2.25} aria-hidden="true" />
             {feature}
           </li>
@@ -124,7 +123,7 @@ function AppCard({ app }: { app: MobileApp }) {
 export default function DownloadAppPage() {
   useEffect(() => {
     const previous = document.title;
-    document.title = "Tải ứng dụng — Smart F&B";
+    document.title = "Sản phẩm — Smart F&B";
     window.scrollTo(0, 0);
     return () => {
       document.title = previous;
@@ -133,32 +132,24 @@ export default function DownloadAppPage() {
 
   return (
     <div className="min-h-full bg-white">
-      <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" aria-label="Về trang chủ Smart F&B">
-            <Logo />
-          </Link>
-          <Link to="/" className="text-sm text-zinc-500 transition-colors hover:text-zinc-900">
-            Trang chủ
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
 
-      <main>
-        <section className="py-16 md:py-24" style={{ backgroundColor: palette.paper }}>
+      <main className="relative isolate overflow-hidden" style={{ backgroundColor: "var(--fnb-ink)" }}>
+        {/* Ảnh quầy cà phê làm nền, cố định theo khung nhìn để không bị phóng to trên trang dài. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-20 bg-cover bg-center md:bg-fixed"
+          style={{ backgroundImage: `url(${productBackground})` }}
+        />
+        <div aria-hidden="true" className="absolute inset-0 -z-10" style={{ backgroundColor: inkAlpha(80) }} />
+        <section className="py-16 md:py-24">
           <div className="mx-auto max-w-6xl px-6">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600">
-                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: palette.statusDone }} />
-                Thử nghiệm khép kín trên Google Play
-              </span>
-              <h1
-                className="mt-6 text-4xl font-bold leading-[1.15] md:text-5xl"
-                style={{ color: "var(--fnb-ink)", letterSpacing: "-0.02em" }}
-              >
+            <div className="mx-auto max-w-2xl text-center">
+              {/* Cỡ chữ tiêu đề và mô tả giống trang Gói dịch vụ (SectionHeading). */}
+              <h1 className="text-2xl font-bold text-white md:text-3xl" style={{ letterSpacing: "-0.01em" }}>
                 Hãy là người dùng đầu tiên trải nghiệm ứng dụng của Smart F&B
               </h1>
-              <p className="mt-6 text-base leading-relaxed text-zinc-600 md:text-lg">
+              <p className="mt-4 text-sm text-white/75">
                 Smart F&B có hai ứng dụng Android cho quầy bán hàng. Đăng ký thử nghiệm ứng dụng bạn cần để dùng trước
                 bản mới nhất và góp ý giúp chúng tôi hoàn thiện sản phẩm. Miễn phí, dành cho máy Android.
               </p>
@@ -169,31 +160,31 @@ export default function DownloadAppPage() {
                 <AppCard key={app.name} app={app} />
               ))}
             </div>
-            <p className="mt-6 text-sm text-zinc-500">
+            <p className="mt-6 text-sm text-white/60">
               Dùng cả máy thu ngân lẫn màn hình phụ? Đăng ký thử nghiệm riêng cho từng ứng dụng.
             </p>
           </div>
         </section>
 
-        <section className="py-16 md:py-20">
+        <section className="pb-16 pt-4 md:pb-24 md:pt-8">
           <div className="mx-auto max-w-6xl px-6">
-            <h2 className="text-2xl font-bold md:text-3xl" style={{ color: "var(--fnb-ink)", letterSpacing: "-0.01em" }}>
+            <h2 className="text-2xl font-bold text-white md:text-3xl" style={{ letterSpacing: "-0.01em" }}>
               Tham gia trong 3 bước
             </h2>
             <ol className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
               {STEPS.map((step, i) => (
-                <li key={step.title} className="rounded-xl border border-zinc-200 p-6">
+                <li key={step.title} className="rounded-xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-md">
                   <div className="flex items-center gap-3">
                     <span
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold"
-                      style={{ backgroundColor: "var(--brand-primary)", color: palette.onBrand }}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-semibold"
+                      style={{ color: "var(--fnb-ink)" }}
                     >
                       {i + 1}
                     </span>
-                    <step.icon className="h-5 w-5 text-zinc-400" strokeWidth={1.75} aria-hidden="true" />
+                    <step.icon className="h-5 w-5 text-white/60" strokeWidth={1.75} aria-hidden="true" />
                   </div>
-                  <h3 className="mt-4 font-semibold text-zinc-900">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-600">{step.body}</p>
+                  <h3 className="mt-4 font-semibold text-white">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/70">{step.body}</p>
                 </li>
               ))}
             </ol>
