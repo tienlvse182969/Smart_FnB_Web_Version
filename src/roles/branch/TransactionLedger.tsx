@@ -73,7 +73,7 @@ const columns = (orderLink?: OrderLink): ColumnsType<LedgerEntry> => [
       return to ? <Link to={to} data-testid="ledger-order-link">{code}</Link> : <span style={{ fontFamily: "monospace", fontSize: 12.5 }}>{code}</span>;
     },
   },
-  { title: "Số gọi", dataIndex: "callNumber", width: 80, render: (v: number | null) => v ?? "—" },
+  { title: "STT đơn", dataIndex: "callNumber", width: 80, render: (v: number | null) => v ?? "—" },
   { title: "Người thao tác", dataIndex: "actorName", width: 150, render: (v: string | null) => v ?? "—" },
   { title: "Ghi chú", dataIndex: "note", render: (v: string | null) => v ?? "—" },
 ];

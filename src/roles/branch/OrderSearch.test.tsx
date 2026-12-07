@@ -141,7 +141,7 @@ describe("màn Tra cứu đơn (BM-04)", () => {
     expect(totalText()).toBe("1 đơn");
   });
 
-  it("ô Số gọi chỉ nhận số; Tìm đưa bộ lọc lên URL và về trang 1", async () => {
+  it("ô STT đơn chỉ nhận số; Tìm đưa bộ lọc lên URL và về trang 1", async () => {
     mount("/manager/orders?page=2");
     await waitFor(() => expect(rows().length).toBeGreaterThan(0));
     expect(probe()).toBe("/manager/orders?page=2");

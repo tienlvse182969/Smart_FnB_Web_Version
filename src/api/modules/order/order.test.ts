@@ -403,7 +403,7 @@ describe("lỗi 400 của tra cứu đơn → tiếng Việt", () => {
   it("tham số sai theo từng ô (class-validator)", () => {
     const text = describeApiError(new ApiError(400, "Bad Request", ["limit must not be greater than 100", "callNumber must be an integer number", "status must be one of the following values: PENDING, SUBMITTED"]));
     expect(text).toMatch(/Số dòng mỗi trang/);
-    expect(text).toMatch(/Số gọi/);
+    expect(text).toMatch(/STT đơn/);
     expect(text).toMatch(/Trạng thái/);
     expect(text).not.toMatch(/must|integer|following/i);
   });

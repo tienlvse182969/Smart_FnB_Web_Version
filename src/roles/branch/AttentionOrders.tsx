@@ -95,7 +95,7 @@ export default function AttentionOrders() {
   const realtime = useOrderRealtime(() => void load(true), { enabled: realtimeOn });
 
   const columns: ColumnsType<AttentionRow> = [
-    { title: "Số gọi", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
+    { title: "STT đơn", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
     { title: "Mã đơn", dataIndex: "orderCode", render: (v: string) => <span style={{ fontFamily: "monospace" }}>{v}</span> },
     // Lý do theo BE (QĐ 123): mỗi loại một nhãn riêng; mã lạ → "Khác (<mã>)".
     {

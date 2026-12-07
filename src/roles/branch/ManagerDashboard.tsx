@@ -89,7 +89,7 @@ const cashDayColumns: ColumnsType<ManagerReportCashDay> = [
 ];
 
 const cancelColumns = (basePath: string): ColumnsType<ManagerReportCancelledOrder> => [
-  { title: "Số gọi", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
+  { title: "STT đơn", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
   {
     title: "Mã đơn",
     dataIndex: "orderCode",

@@ -48,7 +48,7 @@ export default function PendingRefunds({ refreshKey }: { /** Đổi mỗi lần 
   if (rows.length === 0) return null;
 
   const columns: ColumnsType<OrderSummary> = [
-    { title: "Số gọi", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
+    { title: "STT đơn", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
     { title: "Mã đơn", dataIndex: "orderCode", render: (v: string) => <span style={{ fontFamily: "monospace" }}>{v}</span> },
     { title: "Ngày huỷ", dataIndex: "cancelledAt", width: 160, render: (v: string | null) => formatDateTime(v) },
     {
