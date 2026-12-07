@@ -80,7 +80,7 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     mount();
     await waitFor(() => expect(screen.getByTestId("report-kpi-revenue")).toBeTruthy());
     expect(screen.getByTestId("probe").textContent).toBe("/manager/dashboard");
-    for (const id of ["report-kpi-orders", "report-kpi-avg", "report-kpi-prep", "report-revenue-bars", "report-payments", "report-hours-bars", "report-top-items", "report-top-toppings", "report-cancellations"]) {
+    for (const id of ["report-kpi-orders", "report-kpi-avg", "report-kpi-refund", "report-revenue-bars", "report-payments", "report-hours-bars", "report-top-items", "report-top-toppings", "report-cancellations"]) {
       expect(screen.getByTestId(id), id).toBeTruthy();
     }
     expect(document.querySelectorAll('[data-testid="report-hours-bars"] [data-key]')).toHaveLength(24);
@@ -121,21 +121,15 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     expect(screen.queryByTestId("report-error")).toBeNull();
   });
 
-  it("thời gian pha: 0,02 giây → 'Dưới 1 giây'; 125 giây → '2:05'; null → 'Chưa có dữ liệu'; hiện đúng số BE", async () => {
-    const spy = vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report());
+  it("thẻ số hiện đúng số BE; không còn thẻ Thời gian pha TB", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report());
     mount();
-    await waitFor(() => expect(screen.getByTestId("report-kpi-prep")).toBeTruthy());
-    expect(txt("report-kpi-prep")).toContain("Dưới 1 giây");
+    await waitFor(() => expect(screen.getByTestId("report-kpi-revenue")).toBeTruthy());
     expect(txt("report-kpi-revenue")).toContain("1.090.000");
     expect(txt("report-kpi-orders")).toContain("11");
     expect(txt("report-kpi-avg")).toContain("99.091"); // định dạng làm tròn đồng, không tính lại
-    spy.mockResolvedValue(report({ preparation: { averageSeconds: 125, completedUnits: 4 } }));
-    fireEvent.click(screen.getByTestId("report-refresh"));
-    await waitFor(() => expect(txt("report-kpi-prep")).toContain("2:05"));
-    await waitFor(() => expect(screen.getByTestId("report-refresh").className).not.toContain("loading")); // nút đang tải thì bỏ qua cú bấm
-    spy.mockResolvedValue(report({ preparation: { averageSeconds: null, completedUnits: 0 } }));
-    fireEvent.click(screen.getByTestId("report-refresh"));
-    await waitFor(() => expect(txt("report-kpi-prep")).toContain("Chưa có dữ liệu"));
+    expect(screen.queryByTestId("report-kpi-prep")).toBeNull();
+    expect(screen.queryByText("Thời gian pha TB")).toBeNull();
   });
 
   it("Làm mới gửi đúng 1 lần GET, giữ khoảng thời gian", async () => {
