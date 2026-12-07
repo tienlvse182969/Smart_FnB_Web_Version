@@ -400,7 +400,7 @@ export default function OrderDetail({ scope = "branch" }: { scope?: "branch" | "
       <SectionTitle large title={`Đơn số ${order.callNumber ?? "—"}`} sub={order.orderCode} leading={backButton} extra={realtimeBadge} />
       <Card style={{ borderRadius: 14, marginBottom: 16 }}>
         <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small">
-          <Descriptions.Item label={isChain ? "STT đơn" : "Số gọi"}>
+          <Descriptions.Item label="STT đơn">
             <b data-testid="order-detail-call">{order.callNumber ?? "—"}</b>
           </Descriptions.Item>
           <Descriptions.Item label="Mã đơn">

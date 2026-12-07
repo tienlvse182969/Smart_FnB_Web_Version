@@ -104,7 +104,7 @@ export default function RefundApprovals() {
   const { pageItems, paging } = useListPaging(shown, filter);
 
   const columns: ColumnsType<RefundApprovalRequest> = [
-    { title: "Số gọi", key: "callNumber", width: 80, render: (_, row) => row.order.callNumber ?? "—" },
+    { title: "STT đơn", key: "callNumber", width: 80, render: (_, row) => row.order.callNumber ?? "—" },
     { title: "Đơn", key: "order", render: (_, row) => <Link to={`/store-manager/orders/${row.orderId}`}>{row.order.orderCode}</Link> },
     { title: "Thanh toán lúc", key: "paidAt", render: (_, row) => formatDateTime(row.order.paidAt) },
     { title: "Dòng xin hoàn", key: "lines", render: (_, row) => linesText(row) },

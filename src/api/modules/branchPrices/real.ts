@@ -2,6 +2,7 @@
 import { parseAmount } from "../../../lib/reportFormat";
 import { request } from "../../http/client";
 import { ApiError } from "../../http/errors";
+import { absoluteLogoUrl } from "../branding/mapper";
 import type { BranchPriceRow, PriceCell, PriceMatrix, PriceSaved, PriceUpdate } from "../../../types";
 import { MAX_CELLS_PER_REQUEST, validateBranchPrice } from "./rules";
 import type { BranchPricesApi } from "./index";
@@ -47,9 +48,13 @@ export const branchPricesReal: BranchPricesApi = {
 
   async getBranchPrices(branchId) {
     const [menu, combos] = await Promise.all([
-      request<{ categories: { items: { id: string; name: string; chainPrice: string | number; priceOverride: string | number | null; price: string | number }[] }[] }>(`/branches/${branchId}/menu`),
-      request<{ priceOverride: string | number | null; combo: { id: string; name: string; chainPrice: string | number; price: string | number } }[]>("/branch-combos"),
+      request<{
+        categories: { id?: string; name?: string; items: { id: string; name: string; imageUrl?: string | null; chainPrice: string | number; priceOverride: string | number | null; price: string | number }[] }[];
+      }>(`/branches/${branchId}/menu`),
+      request<{ priceOverride: string | number | null; combo: { id: string; name: string; categoryId?: string; imageUrl?: string | null; chainPrice: string | number; price: string | number } }[]>("/branch-combos"),
     ]);
+    // Menu chi nhánh trả mọi danh mục đang bật của chuỗi → dùng để tra tên danh mục của combo theo `categoryId`.
+    const categoryName = new Map(menu.categories.filter((c) => c.id && c.name).map((c) => [c.id!, c.name!]));
     const rows: BranchPriceRow[] = [
       ...menu.categories.flatMap((c) =>
         c.items.map((i) => ({
@@ -59,6 +64,8 @@ export const branchPricesReal: BranchPricesApi = {
           chainPrice: parseAmount(i.chainPrice),
           priceOverride: i.priceOverride === null ? null : parseAmount(i.priceOverride),
           effectivePrice: parseAmount(i.price),
+          imageUrl: absoluteLogoUrl(i.imageUrl) ?? null,
+          categoryName: c.name ?? null,
         })),
       ),
       ...combos.map((r) => ({
@@ -68,6 +75,8 @@ export const branchPricesReal: BranchPricesApi = {
         chainPrice: parseAmount(r.combo.chainPrice),
         priceOverride: r.priceOverride === null ? null : parseAmount(r.priceOverride),
         effectivePrice: parseAmount(r.combo.price),
+        imageUrl: absoluteLogoUrl(r.combo.imageUrl) ?? null,
+        categoryName: (r.combo.categoryId && categoryName.get(r.combo.categoryId)) || null,
       })),
     ];
     return rows;

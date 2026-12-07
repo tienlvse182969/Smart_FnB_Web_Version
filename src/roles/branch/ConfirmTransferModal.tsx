@@ -114,7 +114,7 @@ export default function ConfirmTransferModal({ open, order, payment, submitting,
       <div data-testid={step === "form" ? "confirm-step-form" : "confirm-step-review"}>
         <Descriptions column={1} size="small" style={{ marginBottom: 12 }}>
           <Descriptions.Item label="Mã đơn">{order.orderCode}</Descriptions.Item>
-          <Descriptions.Item label="Số gọi">{order.callNumber ?? "Chưa cấp (cấp khi xác nhận)"}</Descriptions.Item>
+          <Descriptions.Item label="STT đơn">{order.callNumber ?? "Chưa cấp (cấp khi xác nhận)"}</Descriptions.Item>
           <Descriptions.Item label="Tổng đơn">
             <b data-testid="confirm-expected">{formatVnd(expected)}</b>
           </Descriptions.Item>

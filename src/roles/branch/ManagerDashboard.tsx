@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Card, Col, DatePicker, Row, Segmented, Select, Skeleton, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { Banknote, Clock, ReceiptText, RefreshCw, Wallet } from "lucide-react";
+import { Banknote, ReceiptText, RefreshCw, Wallet } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { describeApiError, managerReportApi } from "../../api";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
@@ -17,7 +17,6 @@ import type { ManagerReport, ManagerReportCancelledOrder, ManagerReportCashDay, 
 import {
   GRANULARITY_OPTIONS,
   bucketLabel,
-  formatPrepTime,
   parseReportFilters,
   presetOf,
   reportFiltersToSearch,
@@ -89,7 +88,7 @@ const cashDayColumns: ColumnsType<ManagerReportCashDay> = [
 ];
 
 const cancelColumns = (basePath: string): ColumnsType<ManagerReportCancelledOrder> => [
-  { title: "Số gọi", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
+  { title: "STT đơn", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
   {
     title: "Mã đơn",
     dataIndex: "orderCode",
@@ -254,17 +253,17 @@ export default function ManagerDashboard() {
                     />
                   </div>
                 </Col>
-                <Col xs={12} sm={12} xl={4}>
+                <Col xs={12} sm={12} xl={6}>
                   <div data-testid="report-kpi-orders" style={{ height: "100%" }}>
                     <StatCard large label="Số đơn" value={formatCount(data.summary.orderCount)} icon={<ReceiptText size={18} />} delta={delta(data.summary.orderCount, prev?.orderCount)} hint="đã thanh toán" />
                   </div>
                 </Col>
-                <Col xs={12} sm={12} xl={5}>
+                <Col xs={12} sm={12} xl={6}>
                   <div data-testid="report-kpi-avg" style={{ height: "100%" }}>
                     <StatCard large label="Giá trị đơn trung bình" value={formatVnd(data.summary.averageOrderValue)} icon={<Wallet size={18} />} delta={delta(data.summary.averageOrderValue, prev?.averageOrderValue)} hint="đơn hoàn tất" />
                   </div>
                 </Col>
-                <Col xs={12} sm={12} xl={5}>
+                <Col xs={24} sm={12} xl={6}>
                   <div data-testid="report-kpi-refund" style={{ height: "100%" }}>
                     <StatCard large
                       label="Đã trừ hoàn tiền"
@@ -277,16 +276,6 @@ export default function ManagerDashboard() {
                           <span data-testid="report-kpi-refund-pending">còn chờ hoàn {formatVnd(data.summary.pendingRefundAmount)}</span>
                         </>
                       }
-                    />
-                  </div>
-                </Col>
-                <Col xs={12} sm={12} xl={4}>
-                  <div data-testid="report-kpi-prep" style={{ height: "100%" }}>
-                    <StatCard large
-                      label="Thời gian pha TB"
-                      value={<span style={{ fontSize: 22 }}>{formatPrepTime(data.preparation.averageSeconds)}</span>}
-                      icon={<Clock size={18} />}
-                      hint={data.preparation.averageSeconds === null ? undefined : `${formatCount(data.preparation.completedUnits)} suất đã xong · phút:giây`}
                     />
                   </div>
                 </Col>

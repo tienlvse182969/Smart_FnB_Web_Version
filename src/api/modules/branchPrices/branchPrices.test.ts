@@ -96,14 +96,19 @@ describe("real — fetch giả, không gọi BE", () => {
 
   it("Store Manager: gộp món (GET /branches/:id/menu) và combo (GET /branch-combos) của chi nhánh mình", async () => {
     const fn = stub(
-      json({ categories: [{ items: [{ id: "p1", name: "Trà sữa", chainPrice: "35000.00", priceOverride: "40000.00", price: "40000.00" }] }] }),
-      json([{ priceOverride: null, combo: { id: "k1", name: "Combo Sáng", chainPrice: "39000.00", price: "39000.00" } }]),
+      json({
+        categories: [
+          { id: "c1", name: "Trà sữa", items: [{ id: "p1", name: "Trà sữa", imageUrl: "https://cdn.test/p1.png", chainPrice: "35000.00", priceOverride: "40000.00", price: "40000.00" }] },
+          { id: "c2", name: "Combo", items: [] },
+        ],
+      }),
+      json([{ priceOverride: null, combo: { id: "k1", name: "Combo Sáng", categoryId: "c2", imageUrl: null, chainPrice: "39000.00", price: "39000.00" } }]),
     );
     const rows = await branchPricesReal.getBranchPrices("b1");
     expect(calls(fn).map((c) => c.path).sort()).toEqual(["/branch-combos", "/branches/b1/menu"]);
     expect(rows).toEqual([
-      { type: "ITEM", productId: "p1", name: "Trà sữa", chainPrice: 35000, priceOverride: 40000, effectivePrice: 40000 },
-      { type: "COMBO", productId: "k1", name: "Combo Sáng", chainPrice: 39000, priceOverride: null, effectivePrice: 39000 },
+      { type: "ITEM", productId: "p1", name: "Trà sữa", chainPrice: 35000, priceOverride: 40000, effectivePrice: 40000, imageUrl: "https://cdn.test/p1.png", categoryName: "Trà sữa" },
+      { type: "COMBO", productId: "k1", name: "Combo Sáng", chainPrice: 39000, priceOverride: null, effectivePrice: 39000, imageUrl: null, categoryName: "Combo" },
     ]);
   });
 });

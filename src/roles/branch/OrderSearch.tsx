@@ -27,7 +27,7 @@ const DAY = "YYYY-MM-DD";
 const ALL_BRANCHES = "__all__";
 const EMPTY_RANGE_TEXT = "Không có đơn trong khoảng thời gian này";
 const EMPTY_FILTER_TEXT = "Không có đơn nào khớp bộ lọc";
-/** Tên cột/ô lọc số thứ tự đơn trong ngày ở màn Đơn hàng của Brand Manager. */
+/** Tên cột/ô lọc số thứ tự đơn trong ngày, dùng chung cho Đơn hàng (Brand Manager) và Tra cứu đơn (Store Manager). */
 const CHAIN_CALL_LABEL = "STT đơn";
 
 /** Chỉ tính các khoản đã nhận tiền: lần QR đã huỷ/hết hạn không làm đơn tiền mặt thành "Tiền mặt, Chuyển khoản". */
@@ -42,8 +42,8 @@ export function methodsOf(order: Pick<OrderSummary, "payments">): string {
  */
 const buildColumns = (search: string, withBranch: boolean): ColumnsType<OrderSummary> => [
   {
-    // Brand Manager (xem cả chuỗi) gọi là "STT đơn"; Store Manager giữ "Số gọi".
-    title: withBranch ? CHAIN_CALL_LABEL : "Số gọi",
+    // Cả Brand Manager và Store Manager đều gọi cột này là "STT đơn".
+    title: CHAIN_CALL_LABEL,
     dataIndex: "callNumber",
     width: 90,
     render: (v: number | null, o) => (
@@ -226,8 +226,8 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
             <Input
               data-testid="order-call"
               style={{ width: 120 }}
-              placeholder={isChain ? CHAIN_CALL_LABEL : "Số gọi"}
-              aria-label={isChain ? CHAIN_CALL_LABEL : "Số gọi"}
+              placeholder={CHAIN_CALL_LABEL}
+              aria-label={CHAIN_CALL_LABEL}
               inputMode="numeric"
               maxLength={10}
               value={callInput}
@@ -282,6 +282,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                         <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Trạng thái đơn</div>
                         <Select
                           data-testid="order-status"
+                          style={{ width: "100%" }}
                           aria-label="Trạng thái đơn"
                           placeholder="Trạng thái đơn"
                           allowClear
@@ -295,6 +296,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                         <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Hình thức thanh toán</div>
                         <Select
                           data-testid="order-method"
+                          style={{ width: "100%" }}
                           aria-label="Hình thức"
                           placeholder="Hình thức"
                           allowClear
@@ -308,6 +310,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                         <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Hoàn tiền</div>
                         <Select
                           data-testid="order-refund"
+                          style={{ width: "100%" }}
                           aria-label="Hoàn tiền"
                           placeholder="Hoàn tiền"
                           allowClear

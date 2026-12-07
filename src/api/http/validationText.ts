@@ -97,7 +97,7 @@ export const FIELD_LABELS: Record<string, string> = {
   limit: "Số dòng mỗi trang",
   role: "Vai trò",
   status: "Trạng thái",
-  callNumber: "Số gọi",
+  callNumber: "STT đơn",
   orderCode: "Mã đơn",
   paymentStatus: "Trạng thái thanh toán",
   paymentMethod: "Hình thức thanh toán",
