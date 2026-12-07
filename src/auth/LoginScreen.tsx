@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { App, Button, Input, Modal } from "antd";
 import { Lock, LogIn, User } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ApiError, authApi, showApiError } from "../api";
 import { useAppStore } from "../store";
 import { palette } from "../theme";
@@ -71,14 +72,28 @@ export default function LoginScreen({ onLogin }: { onLogin: (email: string, pass
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
+        position: "relative",
+        overflow: "hidden",
         backgroundColor: palette.ink,
-        backgroundImage: `url(${loginBackground})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
       }}
     >
+      {/* Ảnh nền làm mờ và tối đi một chút để khung đăng nhập nổi lên.
+          Phóng to nhẹ để mép ảnh mờ không lộ viền sáng. */}
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          inset: 0,
+          backgroundImage: `url(${loginBackground})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          filter: "blur(6px) brightness(0.72)",
+          transform: "scale(1.06)",
+        }}
+      />
       <div
         style={{
+          position: "relative",
           width: "100%",
           maxWidth: 440,
           padding: 24,
@@ -94,12 +109,14 @@ export default function LoginScreen({ onLogin }: { onLogin: (email: string, pass
           gap: 16,
         }}
       >
-        <PlatformLogo variant="wordmark" tone="dark" height={78} style={{ alignSelf: "center" }} />
+        <Link to="/" aria-label="Về trang chủ" style={{ alignSelf: "center", display: "inline-flex" }}>
+          <PlatformLogo variant="wordmark" tone="dark" height={78} />
+        </Link>
 
         <div style={{ textAlign: "center" }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: palette.ink }}>Đăng nhập</div>
           <div style={{ color: palette.textStrong, fontSize: 14, marginTop: 2 }}>
-            Dành cho Brand Manager, Store Manager và Admin
+            Dành cho tài khoản Quản lý
           </div>
         </div>
 
@@ -138,13 +155,9 @@ export default function LoginScreen({ onLogin }: { onLogin: (email: string, pass
         >
           Đăng nhập
         </Button>
-        <Button type="link" style={{ alignSelf: "flex-end", marginTop: 12 }} onClick={() => { setForgotEmail(email.includes("@") ? email : ""); setForgotSent(false); setForgotOpen(true); }}>
+        <Button type="link" style={{ alignSelf: "center", marginTop: 12 }} onClick={() => { setForgotEmail(email.includes("@") ? email : ""); setForgotSent(false); setForgotOpen(true); }}>
           Quên mật khẩu?
         </Button>
-
-        <div style={{ textAlign: "center", fontSize: 12.5, color: palette.textStrong }}>
-          Thu ngân &amp; pha chế đăng nhập trên ứng dụng tablet
-        </div>
       </div>
       <Modal title="Quên mật khẩu" open={forgotOpen} onCancel={() => setForgotOpen(false)} onOk={forgotSent ? () => setForgotOpen(false) : sendReset} okText={forgotSent ? "Đóng" : "Gửi yêu cầu"} okButtonProps={{ disabled: !forgotSent && !forgotEmail.trim(), loading: forgotBusy }}>
         {forgotSent ? <p>Nếu email đúng, hướng dẫn đặt lại đã được gửi đi.</p> : <>
