@@ -17,6 +17,14 @@ import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 
 /**
+ * Kiểu kết nối máy in cho chọn khi thêm/sửa quầy. Tạm ẩn WiFi vì nhóm chưa có máy in WiFi để kiểm thử kết nối;
+ * quầy đã lưu WiFi từ trước vẫn hiện và vẫn sửa được (xem `printerOptionsFor`).
+ */
+const PRINTER_OPTIONS: PrinterConnection[] = ["NONE", "BLUETOOTH"];
+const printerOptionsFor = (current?: PrinterConnection): PrinterConnection[] =>
+  current && !PRINTER_OPTIONS.includes(current) ? ["NONE", current, "BLUETOOTH"] : PRINTER_OPTIONS;
+
+/**
  * BM-01: quầy và máy in của chi nhánh (đặc tả 11.10). Real `GET/POST/PATCH /stations`, `GET /display-devices`. Từ BE `fb7cae9`
  * (#27, #28, QĐ 126): đổi tên, ngừng/mở lại quầy (có hộp xác nhận), sửa máy in và ghép màn hình khách.
  * Không giới hạn số quầy (Khánh đã chốt). Hết hạn gói thì chỉ đọc (ActionButton).
@@ -170,7 +178,7 @@ export default function Stations() {
         pagination={false}
         sticky={{ offsetHeader: stickyHeight }}
         size="middle"
-        scroll={{ x: 980 }}
+        scroll={{ x: 1120 }}
         locale={{
           emptyText: (
             <div data-testid="stations-empty">
@@ -184,31 +192,6 @@ export default function Stations() {
                   </ActionButton>
                 }
               />
-            </div>
-          ),
-        }}
-        expandable={{
-          // Mở rộng để xem màn hình khách đã ghép: tên, ngày ghép, lần cuối thấy, nút thu hồi (không bao giờ có token).
-          rowExpandable: (r) => r.devices.length > 0,
-          expandedRowRender: (station) => (
-            <div data-testid={`station-devices-${station.name}`} style={{ display: "grid", gap: 8 }}>
-              {station.devices.map((d) => (
-                <div key={d.id} data-testid="station-device-row" style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-                  <span style={{ fontWeight: 600, minWidth: 180 }}>{d.name ?? "Màn hình khách"}</span>
-                  <span style={{ color: palette.textMuted, fontSize: 13 }}>Ghép {formatDateTime(d.pairedAt)}</span>
-                  <span data-testid="device-last-seen" style={{ color: palette.textMuted, fontSize: 13 }}>
-                    Lần cuối thấy: {relativeTime(d.lastSeenAt)}
-                  </span>
-                  {deviceMeta[d.id]?.tokenExpiresAt && (
-                    <span data-testid="device-token-expiry" style={{ color: branchDeviceState(deviceMeta[d.id]) === "EXPIRED" ? palette.error.text : palette.textMuted, fontSize: 13 }}>
-                      {branchDeviceState(deviceMeta[d.id]) === "EXPIRED" ? "Token đã hết hạn — cần ghép lại" : `Token hết hạn ${formatDateTime(deviceMeta[d.id].tokenExpiresAt)}`}
-                    </span>
-                  )}
-                  <ActionButton size="small" danger icon={<Unlink size={13} />} data-testid="device-revoke" onClick={() => revoke(station, d)}>
-                    Thu hồi
-                  </ActionButton>
-                </div>
-              ))}
             </div>
           ),
         }}
@@ -233,23 +216,52 @@ export default function Stations() {
           },
           {
             title: "Màn hình đã ghép",
-            render: (_, r) =>
-              r.devices.length === 0 ? (
-                <span style={{ color: palette.textSubtle }}>Chưa có</span>
-              ) : (
-                <Tooltip title={r.devices.map((d) => `${d.name ?? "Màn hình khách"} · ghép ${formatDateTime(d.pairedAt)}`).join("\n")}>
-                  <span data-testid="station-devices">{r.devices.length} màn hình</span>
+            // Thông tin màn hình khách nằm ngay ở ô này (lần cuối thấy / token hết hạn) và trong tooltip; không còn dòng mở rộng.
+            render: (_, r) => {
+              if (r.devices.length === 0) return <span style={{ color: palette.textSubtle }}>Chưa có</span>;
+              const expired = r.devices.some((d) => deviceMeta[d.id] && branchDeviceState(deviceMeta[d.id]) === "EXPIRED");
+              const tooltip = r.devices
+                .map((d) => {
+                  const token = deviceMeta[d.id]?.tokenExpiresAt ? ` · token hết hạn ${formatDateTime(deviceMeta[d.id].tokenExpiresAt)}` : "";
+                  return `${d.name ?? "Màn hình khách"} · ghép ${formatDateTime(d.pairedAt)}${token}`;
+                })
+                .join("\n");
+              return (
+                <Tooltip title={tooltip}>
+                  <div>
+                    <div data-testid="station-devices">{r.devices.length} màn hình</div>
+                    {expired ? (
+                      <div data-testid="device-token-expiry" style={{ fontSize: 12, color: palette.error.text }}>
+                        Token đã hết hạn — cần ghép lại
+                      </div>
+                    ) : (
+                      <div data-testid="device-last-seen" style={{ fontSize: 12, color: palette.textSubtle }}>
+                        Lần cuối thấy: {relativeTime(r.devices[0].lastSeenAt)}
+                      </div>
+                    )}
+                  </div>
                 </Tooltip>
-              ),
+              );
+            },
           },
           {
             title: "",
             align: "right",
+            // Cột thao tác có bề rộng cố định và ghim bên phải để 3 nút không đè lên cột "Màn hình đã ghép".
+            width: 410,
+            fixed: "right",
             render: (_, station) => (
-              <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                <ActionButton size="small" icon={<Link2 size={13} />} disabled={station.status !== "ACTIVE"} data-testid="station-pair" onClick={() => setPairing(station)}>
-                  Ghép màn hình khách
-                </ActionButton>
+              <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", whiteSpace: "nowrap" }}>
+                {station.devices.length > 0 ? (
+                  // Quầy đã có màn hình khách (tối đa một): nút ghép đổi thành nút thu hồi.
+                  <ActionButton size="small" danger icon={<Unlink size={13} />} data-testid="device-revoke" onClick={() => revoke(station, station.devices[0])}>
+                    Thu hồi màn hình khách
+                  </ActionButton>
+                ) : (
+                  <ActionButton size="small" icon={<Link2 size={13} />} disabled={station.status !== "ACTIVE"} data-testid="station-pair" onClick={() => setPairing(station)}>
+                    Ghép màn hình khách
+                  </ActionButton>
+                )}
                 <ActionButton size="small" icon={<Pencil size={13} />} data-testid="station-edit" onClick={() => setEditing(station)}>
                   Sửa
                 </ActionButton>
@@ -460,7 +472,7 @@ function EditStationModal({ station, existing, onClose, onSubmit }: { station: S
       <Input data-testid="edit-station-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
       {label("Máy in")}
       <Radio.Group data-testid="edit-station-connection" value={connection} onChange={(e) => setConnection(e.target.value as PrinterConnection)} optionType="button">
-        {(["NONE", "WIFI", "BLUETOOTH"] as PrinterConnection[]).map((c) => (
+        {printerOptionsFor(station.printerConnection).map((c) => (
           <Radio.Button key={c} value={c}>
             {c === "NONE" ? "Không khai báo" : c === "WIFI" ? "WiFi" : "Bluetooth"}
           </Radio.Button>
@@ -542,7 +554,7 @@ function AddStationModal({ open, existing, onClose, onSubmit }: { open: boolean;
 
       {label("Máy in")}
       <Radio.Group data-testid="station-connection" value={connection} onChange={(e) => setConnection(e.target.value as PrinterConnection)} optionType="button">
-        {(["NONE", "WIFI", "BLUETOOTH"] as PrinterConnection[]).map((c) => (
+        {PRINTER_OPTIONS.map((c) => (
           <Radio.Button key={c} value={c} data-testid={`station-conn-${c}`}>
             {c === "NONE" ? "Không khai báo" : c === "WIFI" ? "WiFi" : "Bluetooth"}
           </Radio.Button>
