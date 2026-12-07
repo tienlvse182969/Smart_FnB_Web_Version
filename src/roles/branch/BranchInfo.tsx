@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Alert, Button, Card, Descriptions, Spin, Tag } from "antd";
-import { Store } from "lucide-react";
+import { CircleDot, Hash, LayoutGrid, MapPin, Phone, Store, type LucideIcon } from "lucide-react";
 import { useAppStore } from "../../store";
 import { branchApi, describeApiError } from "../../api";
-import type { ApiBranchDetail } from "../../types";
+import type { ApiBranchDetail, ApiOperatingHour } from "../../types";
 import { inkAlpha, palette } from "../../theme";
 import { absoluteLogoUrl } from "../../api/modules/branding/mapper";
 import { branchTitle } from "../../lib/branchTitle";
@@ -20,6 +20,70 @@ const DAY_LABEL = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "
 const mondayFirst = (dayOfWeek: number) => (dayOfWeek + 6) % 7;
 
 const PHOTO_HEIGHT = 320;
+
+/** Tên ngày viết tắt cho tiêu đề cột của bảng tuần (cột hẹp). */
+const DAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+const WEEK_CELL: CSSProperties = { border: `1px solid ${palette.line}`, padding: "8px 4px", textAlign: "center", fontSize: 13 };
+
+/**
+ * Giờ hoạt động dạng lịch tuần nằm ngang: mỗi ngày một cột (thứ 2 → chủ nhật),
+ * hàng trên là giờ mở cửa, hàng dưới là giờ đóng cửa; ngày nghỉ gộp hai hàng thành một ô "Nghỉ".
+ * Cột của hôm nay được tô nền để dễ nhìn.
+ */
+function WeekHoursTable({ hours, today }: { hours: ApiOperatingHour[]; today: number }) {
+  const days = [...hours].sort((a, b) => mondayFirst(a.dayOfWeek) - mondayFirst(b.dayOfWeek));
+  const todayBg = (d: number): CSSProperties => (d === today ? { background: palette.neutral.bg } : {});
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table data-testid="branch-hours-table" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
+        <thead>
+          <tr>
+            <th style={{ ...WEEK_CELL, width: 64, background: palette.neutral.bg }} />
+            {days.map((h) => (
+              <th key={h.dayOfWeek} title={DAY_LABEL[h.dayOfWeek]} style={{ ...WEEK_CELL, background: palette.neutral.bg, fontWeight: h.dayOfWeek === today ? 700 : 600 }}>
+                {DAY_SHORT[h.dayOfWeek] ?? h.dayOfWeek}
+                {h.dayOfWeek === today && (
+                  <div>
+                    <Tag color="blue" style={{ margin: "2px 0 0", padding: "0 4px", fontSize: 10, lineHeight: "16px" }}>Hôm nay</Tag>
+                  </div>
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" style={{ ...WEEK_CELL, color: palette.textMuted, fontWeight: 500, textAlign: "left", paddingLeft: 8 }}>Mở cửa</th>
+            {days.map((h) =>
+              h.isClosed ? (
+                <td key={h.dayOfWeek} rowSpan={2} style={{ ...WEEK_CELL, ...todayBg(h.dayOfWeek), color: palette.textMuted }}>Nghỉ</td>
+              ) : (
+                <td key={h.dayOfWeek} style={{ ...WEEK_CELL, ...todayBg(h.dayOfWeek) }}>{h.openTime ?? "—"}</td>
+              ),
+            )}
+          </tr>
+          <tr>
+            <th scope="row" style={{ ...WEEK_CELL, color: palette.textMuted, fontWeight: 500, textAlign: "left", paddingLeft: 8 }}>Đóng cửa</th>
+            {days.filter((h) => !h.isClosed).map((h) => (
+              <td key={h.dayOfWeek} style={{ ...WEEK_CELL, ...todayBg(h.dayOfWeek) }}>{h.closeTime ?? "—"}</td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Nhãn một dòng ở card "Thông tin chung": icon nhỏ đứng trước chữ. */
+function InfoLabel({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+      <Icon size={15} strokeWidth={1.75} aria-hidden />
+      {text}
+    </span>
+  );
+}
 
 /**
  * Ảnh đại diện chi nhánh (Brand Manager đặt ở trang Chi nhánh) kèm tên chi nhánh đè ở góc dưới ảnh.
@@ -124,6 +188,7 @@ export default function BranchInfo() {
   const address = [branch.addressLine1, branch.addressLine2, branch.ward, branch.district, branch.city, branch.country]
     .filter((part) => part && part.trim())
     .join(", ");
+  const today = new Date().getDay(); // 0 = chủ nhật, cùng quy ước với dayOfWeek
 
   return (
     <div>
@@ -133,19 +198,17 @@ export default function BranchInfo() {
       <Card style={{ borderRadius: 14, height: "100%" }} styles={{ body: { padding: 20 } }}>
         <div style={{ fontWeight: 700, marginBottom: 12 }}>Thông tin chung</div>
         <Descriptions column={1} size="middle" colon={false}>
-          <Descriptions.Item label="Mã chi nhánh">{branch.code}</Descriptions.Item>
-          <Descriptions.Item label="Trạng thái">
+          <Descriptions.Item label={<InfoLabel icon={Hash} text="Mã chi nhánh" />}>{branch.code}</Descriptions.Item>
+          <Descriptions.Item label={<InfoLabel icon={CircleDot} text="Trạng thái" />}>
             <Tag color={branch.status === "ACTIVE" ? "green" : "default"}>
               {STATUS_LABEL[branch.status] ?? branch.status}
             </Tag>
           </Descriptions.Item>
-          <Descriptions.Item label="Địa chỉ">
+          <Descriptions.Item label={<InfoLabel icon={MapPin} text="Địa chỉ" />}>
             {address || "—"}
           </Descriptions.Item>
-          <Descriptions.Item label="Điện thoại">{branch.phone || "—"}</Descriptions.Item>
-          <Descriptions.Item label="Email">{branch.email || "—"}</Descriptions.Item>
-          <Descriptions.Item label="Múi giờ">{branch.timezone || "—"}</Descriptions.Item>
-          <Descriptions.Item label="Số khu vực">{branch.areas.length}</Descriptions.Item>
+          <Descriptions.Item label={<InfoLabel icon={Phone} text="Điện thoại" />}>{branch.phone || "—"}</Descriptions.Item>
+          <Descriptions.Item label={<InfoLabel icon={LayoutGrid} text="Số khu vực" />}>{branch.areas.length}</Descriptions.Item>
         </Descriptions>
       </Card>
 
@@ -154,14 +217,7 @@ export default function BranchInfo() {
         {branch.operatingHours.length === 0 ? (
           <div style={{ color: palette.textMuted, fontSize: 13 }}>Chưa khai báo giờ hoạt động cho chi nhánh này.</div>
         ) : (
-          <div style={{ display: "grid", gap: 6 }}>
-            {[...branch.operatingHours].sort((a, b) => mondayFirst(a.dayOfWeek) - mondayFirst(b.dayOfWeek)).map((h) => (
-              <div key={h.dayOfWeek} style={{ display: "flex", gap: 12, fontSize: 13 }}>
-                <span style={{ width: 90, color: palette.textMuted }}>{DAY_LABEL[h.dayOfWeek] ?? h.dayOfWeek}</span>
-                <span>{h.isClosed ? "Nghỉ" : `${h.openTime}–${h.closeTime}`}</span>
-              </div>
-            ))}
-          </div>
+          <WeekHoursTable hours={branch.operatingHours} today={today} />
         )}
       </Card>
       </div>

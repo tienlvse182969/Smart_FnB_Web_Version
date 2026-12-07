@@ -48,7 +48,7 @@ describe("Mua thêm theo cấu hình từng gói (Platform Admin đặt)", () =>
     const adapter: NextPeriodAdapter = { preview: async () => preview, candidates: vi.fn(), save: vi.fn() } as unknown as NextPeriodAdapter;
     render(<App><NextPeriodPanel adapter={adapter} catalog={[BASIC]} /></App>);
     await waitFor(() => expect(screen.getByTestId("next-account-packs")).toBeTruthy());
-    expect(document.body.textContent).toMatch(/Gói thêm 10 tài khoản \(90\.000\s₫\/gói, tối đa 2\)/);
-    expect(document.body.textContent).toMatch(/tối đa 3\)/);
+    expect(document.body.textContent).toMatch(/Gói 10 tài khoản90\.000\s₫\/gói · tối đa 2/);
+    expect(document.body.textContent).toMatch(/kèm 8 tài khoản · tối đa 3/);
   });
 });
