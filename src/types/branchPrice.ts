@@ -45,4 +45,8 @@ export type BranchPriceRow = {
   chainPrice: number;
   priceOverride: number | null;
   effectivePrice: number;
+  /** Ảnh món/combo (URL tuyệt đối); không có thì `null`. Mock không có ảnh. */
+  imageUrl?: string | null;
+  /** Tên danh mục của món/combo; không tra được thì `null`. */
+  categoryName?: string | null;
 };

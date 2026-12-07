@@ -9,6 +9,7 @@ import StickyTop from "../../components/StickyTop";
 import TableCard, { useListPaging } from "../../components/ListPaging";
 import { formatVnd } from "../../lib/reportFormat";
 import ActionButton from "../../plan/ActionButton";
+import ProductThumb from "../../components/ProductThumb";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 
@@ -75,7 +76,20 @@ export default function BranchPriceList() {
             ),
           }}
           columns={[
-            { title: "Tên", dataIndex: "name", render: (name: string, r) => <span><b>{name}</b> <span style={{ fontSize: 12, color: palette.textSubtle }}>{r.type === "COMBO" ? "Combo" : "Món"}</span></span> },
+            {
+              title: "Tên",
+              dataIndex: "name",
+              // Ảnh món/combo bên trái; dòng dưới tên: combo ghi "Combo", món ghi tên danh mục (không tra được thì "Món").
+              render: (name: string, r) => (
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <ProductThumb url={r.imageUrl} size={40} />
+                  <div style={{ minWidth: 0 }}>
+                    <b>{name}</b>
+                    <div style={{ fontSize: 12, color: palette.textSubtle }}>{r.type === "COMBO" ? "Combo" : r.categoryName || "Món"}</div>
+                  </div>
+                </div>
+              ),
+            },
             { title: "Giá chuỗi", dataIndex: "chainPrice", align: "right", render: (v: number) => formatVnd(v) },
             {
               title: "Giá tại chi nhánh",
