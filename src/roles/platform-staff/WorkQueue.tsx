@@ -1,11 +1,13 @@
-import { useCallback } from "react"
+import { useCallback, type ReactNode } from "react"
 import { Button, Col, Row } from "antd"
 import { Link } from "react-router-dom"
+import { Clock3, KeyRound, UserCheck } from "lucide-react"
 import { useReportSection } from "../../components/useReportSection"
+import { StatCard } from "../../components/bits"
 import { platformStaffApi } from "../../api/platformStaff"
 import { request } from "../../api/http/client"
 import { modeOf } from "../../api/flags"
-import { palette } from "../../theme"
+import { formatCount } from "../../lib/reportFormat"
 
 export default function WorkQueue({
   select,
@@ -42,42 +44,85 @@ export default function WorkQueue({
       [],
     ),
   )
+
+  const valueOf = (state: typeof pending) =>
+    state.error ? (
+      <Button
+        size="small"
+        onClick={(event) => {
+          // Không để nút "Thử lại" kích hoạt bộ lọc của cả thẻ.
+          event.preventDefault()
+          event.stopPropagation()
+          state.reload()
+        }}
+      >
+        Thử lại
+      </Button>
+    ) : state.data === undefined ? (
+      "…"
+    ) : (
+      formatCount(state.data)
+    )
+
+  // Thẻ bấm được để lọc danh sách bên dưới, cùng kiểu thẻ ở Tổng quan của các vai trò khác.
+  const clickable = (onClick: () => void, card: ReactNode) => (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault()
+          onClick()
+        }
+      }}
+      style={{ height: "100%", cursor: "pointer" }}
+    >
+      {card}
+    </div>
+  )
+
   return (
-    <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-      {([
-        { title: "Hồ sơ chờ duyệt", state: pending, status: "PENDING" },
-        { title: "Chờ kích hoạt", state: approved, status: "APPROVED" },
-        { title: "Yêu cầu mật khẩu đang chờ", state: resets, status: null },
-      ] as const).map(({ title, state, status }) => (
-        <Col key={title} xs={24} md={8}>
-          <div
-            style={{
-              border: `1px solid ${palette.line}`,
-              borderRadius: 10,
-              padding: 12,
-            }}
-          >
-            {status ? (
-              <Button type="link" onClick={() => select(status)}>
-                {title}
-              </Button>
-            ) : (
-              <Link to="/platform-staff/password-reset-requests?status=PENDING">
-                {title}
-              </Link>
-            )}
-            <div style={{ fontSize: 22, fontWeight: 600 }}>
-              {state.error ? (
-                <Button size="small" onClick={state.reload}>
-                  Thử lại
-                </Button>
-              ) : (
-                (state.data ?? "…")
-              )}
-            </div>
-          </div>
-        </Col>
-      ))}
+    <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+      <Col xs={24} md={8}>
+        {clickable(
+          () => select("PENDING"),
+          <StatCard
+            large
+            emphasis
+            label="Hồ sơ chờ duyệt"
+            value={valueOf(pending)}
+            hint="bấm để xem hồ sơ cần duyệt"
+            icon={<Clock3 size={18} />}
+          />,
+        )}
+      </Col>
+      <Col xs={24} md={8}>
+        {clickable(
+          () => select("APPROVED"),
+          <StatCard
+            large
+            label="Chờ kích hoạt"
+            value={valueOf(approved)}
+            hint="đã duyệt, chờ chủ quán kích hoạt"
+            icon={<UserCheck size={18} />}
+          />,
+        )}
+      </Col>
+      <Col xs={24} md={8}>
+        <Link
+          to="/platform-staff/password-reset-requests?status=PENDING"
+          style={{ display: "block", height: "100%" }}
+        >
+          <StatCard
+            large
+            label="Yêu cầu mật khẩu đang chờ"
+            value={valueOf(resets)}
+            hint="xem yêu cầu đặt lại mật khẩu →"
+            icon={<KeyRound size={18} />}
+          />
+        </Link>
+      </Col>
     </Row>
   )
 }

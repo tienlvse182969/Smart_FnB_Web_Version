@@ -1,13 +1,15 @@
+import { useNavigate } from "react-router-dom";
 import { palette } from "../../theme";
+import { SIGNUP_PATH } from "./SiteHeader";
+
 type CtaButtonProps = {
   className?: string;
   variant?: "default" | "inverted";
 };
 
+/** Nút "Nộp hồ sơ đăng ký": mở trang đăng ký riêng (/signup). */
 export default function CtaButton({ className = "", variant = "default" }: CtaButtonProps) {
-  const scrollToForm = () => {
-    document.getElementById("signup-form")?.scrollIntoView({ behavior: "smooth" });
-  };
+  const navigate = useNavigate();
 
   const style =
     variant === "inverted"
@@ -17,7 +19,7 @@ export default function CtaButton({ className = "", variant = "default" }: CtaBu
   return (
     <button
       type="button"
-      onClick={scrollToForm}
+      onClick={() => navigate(SIGNUP_PATH)}
       className={`inline-flex items-center justify-center rounded-lg px-6 py-3 text-sm font-medium transition-opacity hover:opacity-90 ${className}`}
       style={style}
     >

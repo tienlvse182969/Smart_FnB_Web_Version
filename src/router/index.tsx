@@ -12,6 +12,8 @@ import { ROUTE_FLAGS, type RouteFlags } from "../api/flags"
 import LandingPage from "../components/landing/LandingPage"
 import PrivacyPolicyPage from "../components/legal/PrivacyPolicyPage"
 import DownloadAppPage from "../components/landing/DownloadAppPage"
+import PricingPage from "../components/landing/PricingPage"
+import SignupPage from "../components/landing/SignupPage"
 import LoginScreen from "../auth/LoginScreen"
 import SetupPasswordScreen from "../auth/SetupPasswordScreen"
 import ActivationScreen from "../auth/ActivationScreen"
@@ -114,6 +116,10 @@ export function buildRoutes(flags: RouteFlags): RouteObject[] {
   { path: "/privacy-policy", element: <Navigate to="/privacy" replace /> },
   // Công khai: giới thiệu app Android và link đăng ký kênh thử nghiệm khép kín trên Google Play.
   { path: "/download", element: <DownloadAppPage /> },
+  // Công khai: bảng gói dịch vụ, mở từ link "Gói dịch vụ" trên header trang chủ.
+  { path: "/pricing", element: <PricingPage /> },
+  // Công khai: form nộp hồ sơ đăng ký, mở từ header và các nút "Nộp hồ sơ đăng ký".
+  { path: "/signup", element: <SignupPage /> },
   ...(flags.orderTracking ? [{ path: "/t/:token", element: <OrderTrackingScreen /> }] : []),
   roleArea("admin"),
   roleArea("platform-staff"),

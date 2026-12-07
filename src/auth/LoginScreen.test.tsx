@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App as AntApp } from "antd";
+import { MemoryRouter } from "react-router-dom";
 import { ApiError } from "../api/http/errors";
 import { authApi } from "../api";
 import LoginScreen from "./LoginScreen";
@@ -11,7 +12,7 @@ vi.stubGlobal(
 );
 
 const openForgot = async () => {
-  render(<AntApp><LoginScreen onLogin={() => undefined} /></AntApp>);
+  render(<MemoryRouter><AntApp><LoginScreen onLogin={() => undefined} /></AntApp></MemoryRouter>);
   fireEvent.click(screen.getByText("Quên mật khẩu?"));
   return (await screen.findByPlaceholderText("Email tài khoản")) as HTMLInputElement;
 };
