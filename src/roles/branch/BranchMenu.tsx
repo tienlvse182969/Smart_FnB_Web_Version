@@ -42,11 +42,15 @@ function OwnerLockedSwitch({ testId }: { testId: string }) {
   );
 }
 
-function SwitchCell({ children }: { children: ReactNode }) {
+/**
+ * Ô công tắc kinh doanh: chữ đổi theo trạng thái công tắc (`on`). Khối bám mép phải ô (thẳng với tiêu đề cột);
+ * chữ nằm trong khung rộng cố định, căn trái, không xuống dòng để chữ và công tắc của mọi dòng thẳng hàng.
+ */
+function SwitchCell({ on, children }: { on: boolean; children: ReactNode }) {
   return (
-    <span style={{ width: 170, display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, fontSize: 13 }}>
-      Còn bán hôm nay
-      {children}
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, verticalAlign: "middle" }}>
+      <span style={{ width: 120, textAlign: "left", whiteSpace: "nowrap" }}>{on ? "Đang kinh doanh" : "Ngừng kinh doanh"}</span>
+      <span style={{ display: "inline-flex", width: 28, justifyContent: "flex-end" }}>{children}</span>
     </span>
   );
 }
@@ -226,7 +230,7 @@ export default function BranchMenu() {
       group: category,
       price: priceCell(formatVnd(item.price)),
       sw: (
-        <SwitchCell>
+        <SwitchCell on={!item.ownerDisabled && item.isAvailable}>
           {item.ownerDisabled ? (
             <OwnerLockedSwitch testId="branch-menu-switch" />
           ) : (
@@ -246,7 +250,7 @@ export default function BranchMenu() {
       group: g.groupName,
       price: priceCell(o.priceDelta === 0 ? "Không cộng thêm" : `+${formatVnd(o.priceDelta)}`),
       sw: (
-        <SwitchCell>
+        <SwitchCell on={!o.ownerDisabled && o.isAvailable}>
           {o.ownerDisabled ? (
             <OwnerLockedSwitch testId="branch-option-switch" />
           ) : (
@@ -266,7 +270,7 @@ export default function BranchMenu() {
       name: nameCell(extra.name, !extra.chainAvailable, extra.imageUrl ?? null),
       price: priceCell(formatVnd(Number(extra.price))),
       sw: (
-        <SwitchCell>
+        <SwitchCell on={extra.chainAvailable && extra.branchAvailable}>
           {extra.chainAvailable ? (
             <ActionSwitch size="small" checked={extra.branchAvailable} onChange={(on) => toggleExtra(extra, on)} />
           ) : (
@@ -282,10 +286,10 @@ export default function BranchMenu() {
       key: row.comboId,
       testId: "branch-combo-row",
       ownerDisabled: !row.combo.isActive,
-      name: nameCell(row.combo.name, !row.combo.isActive),
+      name: nameCell(row.combo.name, !row.combo.isActive, row.combo.imageUrl ?? null),
       price: priceCell(formatVnd(Number(row.combo.price))),
       sw: (
-        <SwitchCell>
+        <SwitchCell on={row.combo.isActive && row.isAvailable}>
           {row.combo.isActive ? (
             <ActionSwitch size="small" checked={row.isAvailable} onChange={(on) => toggleCombo(row, on)} />
           ) : (
@@ -310,7 +314,7 @@ export default function BranchMenu() {
     { title: info.nameTitle, key: "name", render: (_, r) => r.name },
     ...(info.groupTitle ? [{ title: info.groupTitle, key: "group", width: 200, render: (_: unknown, r: Row) => r.group }] : []),
     { title: tab === "options" ? "Giá cộng thêm" : "Giá", key: "price", align: "right" as const, width: 160, render: (_, r) => r.price },
-    { title: "Hôm nay", key: "sw", align: "right" as const, width: 220, render: (_, r) => r.sw },
+    { title: "Kinh doanh", key: "sw", align: "right" as const, width: 220, render: (_, r) => r.sw },
   ];
 
   return (

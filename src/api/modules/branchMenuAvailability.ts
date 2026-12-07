@@ -17,7 +17,7 @@ export type BranchCombo = {
   isEnabled: boolean;
   isAvailable: boolean;
   effectiveAvailable: boolean;
-  combo: { name: string; price: string; chainPrice: string; isActive: boolean };
+  combo: { name: string; price: string; chainPrice: string; isActive: boolean; imageUrl?: string | null };
 };
 
 export async function listBranchExtras(): Promise<BranchExtra[]> {
@@ -33,7 +33,8 @@ export async function setBranchExtraAvailability(id: string, isAvailable: boolea
 
 export async function listBranchCombos(): Promise<BranchCombo[]> {
   if (modeOf("branch_options") === "mock") return [];
-  return request<BranchCombo[]>("/branch-combos");
+  const combos = await request<BranchCombo[]>("/branch-combos");
+  return combos.map((row) => ({ ...row, combo: { ...row.combo, imageUrl: absoluteLogoUrl(row.combo.imageUrl) ?? null } }));
 }
 
 export async function setBranchComboAvailability(id: string, isAvailable: boolean): Promise<void> {
