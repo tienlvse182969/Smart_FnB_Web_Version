@@ -20,6 +20,8 @@ import { palette } from "../../theme";
  * Kiểu kết nối máy in cho chọn khi thêm/sửa quầy. Tạm ẩn WiFi vì nhóm chưa có máy in WiFi để kiểm thử kết nối;
  * quầy đã lưu WiFi từ trước vẫn hiện và vẫn sửa được (xem `printerOptionsFor`).
  */
+/** Khai báo máy in trên web đang tạm ẩn: tạo quầy chỉ cần tên (máy in = Không khai báo). Đổi thành true để hiện lại. */
+const SHOW_PRINTER = false;
 const PRINTER_OPTIONS: PrinterConnection[] = ["NONE", "BLUETOOTH"];
 const printerOptionsFor = (current?: PrinterConnection): PrinterConnection[] =>
   current && !PRINTER_OPTIONS.includes(current) ? ["NONE", current, "BLUETOOTH"] : PRINTER_OPTIONS;
@@ -131,9 +133,13 @@ export default function Stations() {
         title: `Tạo quầy "${input.name.trim()}"?`,
         content: (
           <div data-testid="confirm-station" style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-            Máy in: <b>{PRINTER_CONNECTION_LABEL[input.printerConnection]}</b>
-            {input.printerConnection !== "NONE" && <> · <b>{input.printerAddress?.trim()}</b></>}
-            <br />
+            {SHOW_PRINTER && (
+              <>
+                Máy in: <b>{PRINTER_CONNECTION_LABEL[input.printerConnection]}</b>
+                {input.printerConnection !== "NONE" && <> · <b>{input.printerAddress?.trim()}</b></>}
+                <br />
+              </>
+            )}
             Quầy mới ở trạng thái đang dùng; thu ngân chọn quầy này trên POS.
           </div>
         ),
@@ -202,9 +208,9 @@ export default function Stations() {
             dataIndex: "status",
             render: (s: Station["status"]) => <Tag color={s === "ACTIVE" ? "green" : undefined}>{s === "ACTIVE" ? "Đang dùng" : "Ngừng dùng"}</Tag>,
           },
-          {
+          ...(!SHOW_PRINTER ? [] : [{
             title: "Máy in",
-            render: (_, r) =>
+            render: (_: unknown, r: Station) =>
               r.printerConnection === "NONE" ? (
                 <span style={{ color: palette.textSubtle }}>{PRINTER_CONNECTION_LABEL.NONE}</span>
               ) : (
@@ -213,7 +219,7 @@ export default function Stations() {
                   <div style={{ fontSize: 12, color: palette.textSubtle }}>{r.printerAddress}</div>
                 </div>
               ),
-          },
+          }]),
           {
             title: "Màn hình đã ghép",
             // Thông tin màn hình khách nằm ngay ở ô này (lần cuối thấy / token hết hạn) và trong tooltip; không còn dòng mở rộng.
@@ -470,15 +476,15 @@ function EditStationModal({ station, existing, onClose, onSubmit }: { station: S
       >
       {label("Tên quầy")}
       <Input data-testid="edit-station-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-      {label("Máy in")}
-      <Radio.Group data-testid="edit-station-connection" value={connection} onChange={(e) => setConnection(e.target.value as PrinterConnection)} optionType="button">
+      {SHOW_PRINTER && label("Máy in")}
+      {SHOW_PRINTER && <Radio.Group data-testid="edit-station-connection" value={connection} onChange={(e) => setConnection(e.target.value as PrinterConnection)} optionType="button">
         {printerOptionsFor(station.printerConnection).map((c) => (
           <Radio.Button key={c} value={c}>
             {c === "NONE" ? "Không khai báo" : c === "WIFI" ? "WiFi" : "Bluetooth"}
           </Radio.Button>
         ))}
-      </Radio.Group>
-      {connection !== "NONE" && (
+      </Radio.Group>}
+      {SHOW_PRINTER && connection !== "NONE" && (
         <>
           {label(connection === "WIFI" ? "Địa chỉ IP (có thể kèm cổng)" : "Địa chỉ MAC")}
           <Input data-testid="edit-station-address" value={address} maxLength={255} onChange={(e) => setAddress(e.target.value)} />
@@ -552,16 +558,16 @@ function AddStationModal({ open, existing, onClose, onSubmit }: { open: boolean;
       {label("Tên quầy")}
       <Input data-testid="station-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="VD: Quầy 1" />
 
-      {label("Máy in")}
-      <Radio.Group data-testid="station-connection" value={connection} onChange={(e) => setConnection(e.target.value as PrinterConnection)} optionType="button">
+      {SHOW_PRINTER && label("Máy in")}
+      {SHOW_PRINTER && <Radio.Group data-testid="station-connection" value={connection} onChange={(e) => setConnection(e.target.value as PrinterConnection)} optionType="button">
         {PRINTER_OPTIONS.map((c) => (
           <Radio.Button key={c} value={c} data-testid={`station-conn-${c}`}>
             {c === "NONE" ? "Không khai báo" : c === "WIFI" ? "WiFi" : "Bluetooth"}
           </Radio.Button>
         ))}
-      </Radio.Group>
+      </Radio.Group>}
 
-      {connection !== "NONE" && (
+      {SHOW_PRINTER && connection !== "NONE" && (
         <>
           {label(connection === "WIFI" ? "Địa chỉ IP (có thể kèm cổng)" : "Địa chỉ MAC")}
           <Input
