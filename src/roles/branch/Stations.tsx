@@ -167,8 +167,8 @@ export default function Stations() {
       <StickyTop onHeight={setStickyHeight}>
       <SectionTitle
         large
-        title="Quầy và máy in"
-        sub="Mỗi quầy gồm một tablet POS, tối đa một màn hình khách và một máy in; thu ngân chọn quầy khi đăng nhập POS"
+        title="Quầy"
+        sub="Mỗi quầy gồm một tablet POS và tối đa một màn hình khách; thu ngân chọn quầy khi đăng nhập POS"
         extra={
           <ActionButton type="primary" icon={<Plus size={15} />} data-testid="station-add" onClick={() => setAdding(true)}>
             Thêm quầy

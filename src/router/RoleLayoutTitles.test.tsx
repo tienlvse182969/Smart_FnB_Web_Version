@@ -38,7 +38,7 @@ describe("RoleLayout: kiểu tiêu đề theo vai trò", () => {
 
   it("Store Manager: giữ breadcrumb và tiêu đề 20px như cũ", () => {
     mountAt("manager", "stations");
-    expect(screen.getByTestId("page-breadcrumb").textContent).toBe("Chi nhánh / Quầy và máy in");
+    expect(screen.getByTestId("page-breadcrumb").textContent).toBe("Chi nhánh / Quầy");
     expect(screen.getByRole("heading", { level: 1, name: "Tiêu đề thử" }).style.fontSize).toBe("20px");
   });
 });
