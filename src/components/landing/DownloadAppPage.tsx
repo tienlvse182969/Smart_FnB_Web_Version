@@ -1,5 +1,7 @@
 import { useEffect } from "react";
-import { Check, CircleUserRound, Download, UserCheck } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { Check, CircleUserRound, Download, Mail, UserCheck, type LucideIcon } from "lucide-react";
 import SiteHeader from "./SiteHeader";
 import Footer from "./Footer";
 import staffIcon from "../../assets/landing/app-icon-staff.png";
@@ -7,7 +9,9 @@ import backscreenIcon from "../../assets/landing/app-icon-backscreen.png";
 import staffShot from "../../assets/landing/app-staff-pos.jpg";
 import backscreenShot from "../../assets/landing/app-backscreen.jpg";
 import preRegisterBadge from "../../assets/landing/badge-preregister-gp-vi.png";
-import { TabletFrame, type Screenshot } from "./DeviceFrame";
+import managerIcon from "../../assets/landing/app-icon-manager.png";
+import managerShot from "../../assets/landing/app-manager.webp";
+import { BrowserFrame, TabletFrame, type Screenshot } from "./DeviceFrame";
 import productBackground from "../../assets/brand/product-background.jpg";
 import { inkAlpha, palette } from "../../theme";
 
@@ -29,8 +33,8 @@ const APPS: MobileApp[] = [
     shot: {
       src: staffShot,
       width: 1600,
-      height: 1000,
-      alt: "App Smart F&B Staff trên máy tính bảng: thực đơn có ảnh bên trái, đơn đang tạo và nút thanh toán bên phải",
+      height: 998,
+      alt: "App Smart F&B Staff trên máy tính bảng: danh mục món, thực đơn có ảnh và giỏ hàng ở cuối màn hình",
     },
     audience: "Cho thu ngân và pha chế",
     icon: staffIcon,
@@ -47,7 +51,7 @@ const APPS: MobileApp[] = [
     shot: {
       src: backscreenShot,
       width: 1600,
-      height: 1000,
+      height: 1050,
       alt: "App Smart F&B POS Backscreen trên màn hình hướng về khách: ảnh quảng cáo món mới bên trái, đơn của khách và tổng tiền bên phải",
     },
     audience: "Cho màn hình phụ hướng về khách",
@@ -62,7 +66,86 @@ const APPS: MobileApp[] = [
   },
 ];
 
-const STEPS = [
+/** Sản phẩm web dành cho người quản lý: dùng ngay trên trình duyệt, không cần cài đặt hay đăng ký thử nghiệm. */
+const WEB_APP = {
+  name: "Smart F&B Manager",
+  audience: "Cho brand manager và store manager",
+  summary:
+    "Ứng dụng web quản lý chuỗi: chủ chuỗi theo dõi doanh thu và thiết lập thực đơn cho toàn chuỗi, quản lý chi nhánh điều hành quầy và nhân viên của chi nhánh mình.",
+  features: [
+    "Brand manager: xem doanh thu, so sánh các chi nhánh, quản lý thực đơn, tuỳ chọn và giá toàn chuỗi",
+    "Store manager: tra cứu đơn, xử lý đơn huỷ và hoàn tiền, tạo tài khoản thu ngân và pha chế",
+    "Tạo quầy, máy in và ghép màn hình phía khách cho từng chi nhánh",
+  ],
+  shot: {
+    src: managerShot,
+    width: 1600,
+    height: 864,
+    alt: "Smart F&B Manager trên web: tổng quan doanh thu, số đơn hoàn tất và giá trị đơn trung bình của cả chuỗi, thanh bên gồm chi nhánh, đơn hàng, thực đơn, nhân sự và thương hiệu",
+  } satisfies Screenshot,
+};
+
+function WebAppCard() {
+  return (
+    <article className="grid grid-cols-1 items-center gap-8 rounded-2xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-md sm:p-8 lg:grid-cols-5 lg:gap-10">
+      <div className="lg:col-span-3">
+        <BrowserFrame shot={WEB_APP.shot} />
+      </div>
+      <div className="lg:col-span-2">
+        <div className="flex items-center gap-4">
+          <img
+            src={managerIcon}
+            alt=""
+            width={64}
+            height={64}
+            className="h-16 w-16 shrink-0 rounded-2xl border border-white/15 bg-white"
+          />
+          <div>
+            <h2 className="text-lg font-bold text-white">{WEB_APP.name}</h2>
+            <p className="text-sm text-white/60">{WEB_APP.audience}</p>
+          </div>
+        </div>
+        <p className="mt-5 text-sm leading-relaxed text-white/75">{WEB_APP.summary}</p>
+        <ul className="mb-8 mt-5 space-y-2.5">
+          {WEB_APP.features.map((feature) => (
+            <li key={feature} className="flex gap-2.5 text-sm text-white/85">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color: palette.statusDone }} strokeWidth={2.25} aria-hidden="true" />
+              {feature}
+            </li>
+          ))}
+        </ul>
+        {/* Màu chữ đặt bằng style: antd tô màu toàn cục cho thẻ <a> nên class Tailwind thường sẽ thua. */}
+        <Link
+          to="/login"
+          className="inline-flex items-center justify-center rounded-lg px-6 py-3 text-sm font-medium transition-opacity hover:opacity-90"
+          style={{ backgroundColor: palette.surface, color: "var(--fnb-ink)" }}
+        >
+          Đăng nhập Smart F&B Manager
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+/** Email nhận yêu cầu thêm người thử nghiệm vào danh sách tester của kênh thử nghiệm khép kín trên Google Play. */
+const TESTER_EMAIL = "tranhuudangquan123@gmail.com";
+
+const STEPS: { icon: LucideIcon; title: string; body: ReactNode }[] = [
+  {
+    icon: Mail,
+    title: "Gửi email đăng ký tester",
+    body: (
+      <>
+        Gửi email đến{" "}
+        {/* Màu chữ đặt bằng style: antd tô màu toàn cục cho thẻ <a> nên class Tailwind thường sẽ thua. */}
+        <a href={`mailto:${TESTER_EMAIL}`} className="break-words font-medium underline underline-offset-2" style={{ color: "#fff" }}>
+          {TESTER_EMAIL}
+        </a>{" "}
+        kèm địa chỉ Gmail bạn dùng trên máy Android để được thêm vào danh sách người thử nghiệm của kênh thử nghiệm
+        khép kín trên Google Play.
+      </>
+    ),
+  },
   {
     icon: CircleUserRound,
     title: "Đăng nhập tài khoản Google",
@@ -147,31 +230,28 @@ export default function DownloadAppPage() {
             <div className="mx-auto max-w-2xl text-center">
               {/* Cỡ chữ tiêu đề và mô tả giống trang Gói dịch vụ (SectionHeading). */}
               <h1 className="text-2xl font-bold text-white md:text-3xl" style={{ letterSpacing: "-0.01em" }}>
-                Hãy là người dùng đầu tiên trải nghiệm ứng dụng của Smart F&B
+                Hãy là người dùng đầu tiên trải nghiệm nền tảng của chúng tôi
               </h1>
-              <p className="mt-4 text-sm text-white/75">
-                Smart F&B có hai ứng dụng Android cho quầy bán hàng. Đăng ký thử nghiệm ứng dụng bạn cần để dùng trước
-                bản mới nhất và góp ý giúp chúng tôi hoàn thiện sản phẩm. Miễn phí, dành cho máy Android.
-              </p>
             </div>
 
-            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="mt-12">
+              <WebAppCard />
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
               {APPS.map((app) => (
                 <AppCard key={app.name} app={app} />
               ))}
             </div>
-            <p className="mt-6 text-sm text-white/60">
-              Dùng cả máy thu ngân lẫn màn hình phụ? Đăng ký thử nghiệm riêng cho từng ứng dụng.
-            </p>
           </div>
         </section>
 
         <section className="pb-16 pt-4 md:pb-24 md:pt-8">
           <div className="mx-auto max-w-6xl px-6">
             <h2 className="text-2xl font-bold text-white md:text-3xl" style={{ letterSpacing: "-0.01em" }}>
-              Tham gia trong 3 bước
+              Tham gia thử nghiệm ứng dụng Android trong 4 bước
             </h2>
-            <ol className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <ol className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
               {STEPS.map((step, i) => (
                 <li key={step.title} className="rounded-xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur-md">
                   <div className="flex items-center gap-3">
