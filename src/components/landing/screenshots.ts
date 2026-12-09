@@ -10,24 +10,24 @@ import type { Screenshot } from "./DeviceFrame";
  * đã cắt thanh trạng thái Android / sidebar web và chuyển sang webp).
  */
 export const SCREENSHOTS = {
-  pos: { src: pos, width: 1600, height: 999, alt: "Màn hình bán hàng của thu ngân: thực đơn có ảnh và đơn đang tạo với tuỳ chọn từng món" },
+  pos: { src: pos, width: 1600, height: 998, alt: "Màn hình bán hàng của thu ngân: thực đơn có ảnh, danh mục món và giỏ hàng ở cuối màn hình" },
   baristaQueue: {
     src: baristaQueue,
     width: 1600,
-    height: 999,
+    height: 998,
     alt: "Hàng đợi làm món của pha chế: mỗi thẻ một món kèm số phiếu, thẻ chờ lâu được viền vàng",
   },
   baristaStarted: {
     src: baristaStarted,
     width: 1600,
-    height: 999,
+    height: 998,
     alt: "Pha chế đang làm từng ly và cột Sẵn sàng nhận với máy báo rung, nút Đã giao",
   },
-  options: { src: options, width: 1400, height: 564, alt: "Trang Tuỳ chọn trên web: nhóm kích cỡ, mức đường, mức đá kèm giá cộng thêm" },
+  options: { src: options, width: 1400, height: 555, alt: "Trang Tuỳ chọn trên web: nhóm kích cỡ, mức đường, mức đá kèm giá cộng thêm" },
   reports: {
     src: reports,
     width: 1400,
-    height: 894,
+    height: 904,
     alt: "Báo cáo doanh thu theo thời gian và theo chi nhánh trên web của chủ chuỗi",
   },
 } satisfies Record<string, Screenshot>;
