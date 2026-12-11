@@ -120,12 +120,14 @@ describe("ReceiptSettings (BM-08)", () => {
     expect(screen.getByTestId("receipt-preview").textContent).toContain("178.000 ₫");
   });
 
-  it("phần đầu và tiền giống bill PDF: tiêu đề, mã đơn / thời gian / thu ngân, tiền khách đưa và tiền thừa", async () => {
+  it("phần đầu và tiền giống bill PDF: tiêu đề, mã đơn / thời gian / quầy thu ngân / thu ngân, tiền khách đưa và tiền thừa", async () => {
     vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
     mount();
     const preview = await screen.findByTestId("receipt-preview");
     expect(preview.textContent).toContain("HÓA ĐƠN");
-    expect(screen.getByTestId("preview-meta").textContent).toMatch(/^Mã đơn: CTR-0042Thời gian: .+Thu ngân: /);
+    expect(screen.getByTestId("preview-meta").textContent).toMatch(
+      /^Mã đơn: CTR-0042Thời gian: .+Quầy thu ngân: .+Thu ngân: /,
+    );
     expect(preview.textContent).toContain("Tiền khách đưa200.000 ₫");
     expect(preview.textContent).toContain("Tiền thừa22.000 ₫");
     expect(preview.textContent).toContain("không phải hóa đơn điện tử");
