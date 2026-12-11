@@ -477,6 +477,7 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
       <div data-testid="preview-meta">
         <div>Mã đơn: CTR-0042</div>
         <div>Thời gian: 08:30:00 28/11/2026</div>
+        <div>Quầy thu ngân: Quầy 1</div>
         <div>Thu ngân: Nguyễn Lan</div>
       </div>
       {dash}
