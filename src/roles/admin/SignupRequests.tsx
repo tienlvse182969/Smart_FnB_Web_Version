@@ -1,20 +1,25 @@
 import WorkQueue from "../platform-staff/WorkQueue";
-import { Alert, App, Card, Input, Select, Table } from "antd";
+import { Alert, App, Card, Checkbox, Input, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import FormModal from "../../components/FormModal";
 
-import { CheckCircle2, UserPlus, X } from "lucide-react";
+import { CheckCircle2, Eye, FileQuestion, UserPlus, X } from "lucide-react";
 
 import { useCallback, useEffect, useState } from "react";
 
 import type {
+  ApprovalChecklist,
   Paginated,
   RegistrationApplication,
   RegistrationDetail,
+  RegistrationDocumentType,
   RegistrationStatus,
 } from "../../types";
 
 import { adminApi, showApiError } from "../../api";
+import { ApiError } from "../../api/http/client";
+import { DOCUMENT_LABEL, DOCUMENT_TYPES, reviewDocumentsApi } from "../../api/registration";
+import EvidenceViewer from "../../components/registration/EvidenceViewer";
 import { platformStaffApi, changeApprovedPlan, resendActivation } from "../../api/platformStaff";
 import { useAppStore } from "../../store";
 import type { ServicePlan } from "../../types";
@@ -37,11 +42,14 @@ const PAGE_SIZE = 10;
 
 const STATUS_OPTIONS: { value: RegistrationStatus | "ALL"; label: string }[] = [
   { value: "PENDING", label: "Chờ duyệt" },
+  { value: "NEEDS_INFO", label: "Cần bổ sung" },
 
   { value: "APPROVED", label: "Đã duyệt · chờ kích hoạt" },
   { value: "ACTIVATED", label: "Đã kích hoạt" },
 
   { value: "REJECTED", label: "Bị từ chối" },
+  { value: "CANCELLED", label: "Đã hủy" },
+  { value: "EXPIRED", label: "Hết hạn" },
 
   { value: "ALL", label: "Tất cả" },
 ];
@@ -83,6 +91,9 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
   const [approving, setApproving] = useState(false);
 
   const [rejecting, setRejecting] = useState(false);
+  const [requestingInfo, setRequestingInfo] = useState(false);
+  const [viewing, setViewing] = useState<{ applicationId: string; documentId: string; title: string } | null>(null);
+  const viewerName = useAppStore((s) => s.currentUser?.name || s.currentUser?.email || "Nhân viên nền tảng");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -155,6 +166,20 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
     finally { setSupportSaving(false); }
   };
 
+  /** Hai người xử lý cùng lúc: tải lại hồ sơ và nói rõ ai đã xử lý; các lỗi khác báo như thường. */
+  const reviewError = async (err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.code === "ALREADY_HANDLED") {
+      const body = err.body as { handledBy?: string | null } | null;
+      message.warning(`Đã được ${body?.handledBy ?? "người khác"} xử lý. Đã tải lại hồ sơ.`);
+      if (detail) { try { setDetail(await reviewApi.getRegistration(detail.id)); } catch { /* giữ nguyên */ } }
+      setApproving(false); setRejecting(false); setRequestingInfo(false);
+      await load();
+      setAwaitingReload((n) => n + 1);
+      return;
+    }
+    showApiError(message.error, err, fallback);
+  };
+
   const afterReview = async (updated: RegistrationDetail) => {
     setDetail(updated);
     setAwaitingReload((n) => n + 1);
@@ -221,6 +246,9 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
               <ActionButton danger icon={<X size={15} />} onClick={() => setRejecting(true)}>
                 Từ chối
               </ActionButton>
+              <ActionButton icon={<FileQuestion size={15} />} onClick={() => setRequestingInfo(true)}>
+                Yêu cầu bổ sung
+              </ActionButton>
               <ActionButton type="primary" icon={<CheckCircle2 size={15} />} onClick={() => setApproving(true)}>
                 Duyệt
               </ActionButton>
@@ -236,6 +264,8 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
             <Field label="Mã hồ sơ">{detail.applicationCode}</Field>
             <Field label="Mã số thuế">{dash(detail.taxCode)}</Field>
             <TaxCodeWarning matches={detail.taxCodeMatches} />
+            <Field label="Loại hình">{detail.businessType === "HOUSEHOLD" ? "Hộ kinh doanh" : detail.businessType === "ENTERPRISE" ? "Doanh nghiệp" : "—"}</Field>
+            <Field label="Số chi nhánh dự kiến">{dash(detail.expectedBranchCount)}</Field>
             <Field label="Địa chỉ trụ sở">
               {dash(detail.headquartersAddress)}
             </Field>
@@ -253,6 +283,16 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
             {detail.approvedPlan && <Field label="Gói đã duyệt">{`${detail.approvedPlan.name} · ${formatVnd(detail.approvedPlan.monthlyPrice)}/tháng`}</Field>}
             {detail.activationExpiresAt && detail.status === "APPROVED" && <Field label="Link hết hạn">{formatDateTime(detail.activationExpiresAt)}</Field>}
             <Field label="Ngày nộp">{formatDateTime(detail.createdAt)}</Field>
+            {detail.needsInfo && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ margin: "10px 0" }}
+                message={`Đang chờ người nộp bổ sung: ${detail.needsInfo.documentTypes.map((type) => DOCUMENT_LABEL[type]).join(", ")}`}
+                description={<div><div style={{ whiteSpace: "pre-wrap" }}>{detail.needsInfo.note}</div>{detail.needsInfo.expiresAt && <div>Hạn: {formatDateTime(detail.needsInfo.expiresAt)}</div>}</div>}
+              />
+            )}
+            <EvidenceList detail={detail} onView={(document) => setViewing({ applicationId: detail.id, documentId: document.id, title: DOCUMENT_LABEL[document.type] })} />
             {detail.reviewedAt && (
               <Field label="Xử lý lúc">
                 {formatDateTime(detail.reviewedAt)}
@@ -285,9 +325,13 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
                 : <Select placeholder="Đổi gói đã duyệt" value={supportPlanId} onChange={setSupportPlanId} options={plans.filter((p) => p.isActive && p.id !== detail.approvedPlan?.id).map((p) => ({ value: p.id, label: p.code === "TRIAL" ? p.name : `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
               <Input.TextArea placeholder="Ghi chú hỗ trợ bắt buộc" value={supportNote} onChange={(e) => setSupportNote(e.target.value)} maxLength={1000} rows={2} />
               {!detail.hasFirstPeriodInvoice && <ActionButton disabled={!supportPlanId || supportNote.trim().length < 3} loading={supportSaving} onClick={() => void support("plan")}>Đổi gói được duyệt</ActionButton>}
-              <ActionButton loading={supportSaving} onClick={() => void support("resend")}>Gửi lại link kích hoạt</ActionButton>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <ActionButton loading={supportSaving} onClick={() => void support("resend")}>Gửi lại link kích hoạt</ActionButton>
+                {detail.emailDeliveryStatus === "FAILED" && <Tag color="error" style={{ margin: 0 }}>Chưa gửi được email</Tag>}
+                {detail.emailDeliveryStatus === "PENDING" && <Tag style={{ margin: 0 }}>Email đang chờ gửi</Tag>}
+              </div>
             </div>}
-            {detail.supportActions.length > 0 && <div style={{ marginTop: 20 }}><strong>Lịch sử hỗ trợ</strong>{detail.supportActions.map((entry) => <div key={entry.id} style={{ padding: "8px 0", borderBottom: `1px solid ${palette.line}`, fontSize: 12 }}>{formatDateTime(entry.createdAt)} · {entry.actor.email}<br />{entry.note}</div>)}</div>}
+            {detail.supportActions.length > 0 && <div style={{ marginTop: 20 }}><strong>Lịch sử hỗ trợ</strong>{detail.supportActions.map((entry) => <div key={entry.id} style={{ padding: "8px 0", borderBottom: `1px solid ${palette.line}`, fontSize: 12 }}>{formatDateTime(entry.createdAt)} · {entry.actor?.email ?? (entry.actorType === "APPLICANT" ? "Người nộp hồ sơ" : "Hệ thống")}<br />{entry.note}</div>)}</div>}
 
           </>
         )}
@@ -298,7 +342,8 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
           open={approving}
           application={detail}
           plans={plans}
-          approve={(planId) => reviewApi.approveRegistration(detail.id, { planId })}
+          approve={(planId, checklist) => reviewApi.approveRegistration(detail.id, { planId, checklist })}
+          onError={(err) => reviewError(err, "Không duyệt được hồ sơ")}
           onClose={() => setApproving(false)}
           onDone={async (updated) => {
             setApproving(false);
@@ -314,10 +359,26 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
         />
       )}
       {detail && (
+        <RequestInfoModal
+          open={requestingInfo}
+          application={detail}
+          submit={(types, note) => reviewDocumentsApi.requestInfo(basePath, detail.id, types, note)}
+          onError={(err) => reviewError(err, "Không gửi được yêu cầu bổ sung")}
+          onClose={() => setRequestingInfo(false)}
+          onDone={async () => {
+            setRequestingInfo(false);
+            await afterReview(await reviewApi.getRegistration(detail.id));
+            message.success("Đã gửi yêu cầu bổ sung tới người nộp hồ sơ");
+          }}
+        />
+      )}
+      <EvidenceViewer target={viewing} viewerName={viewerName} onClose={() => setViewing(null)} />
+      {detail && (
         <RejectModal
           open={rejecting}
           application={detail}
           reject={(reason) => reviewApi.rejectRegistration(detail.id, reason)}
+          onError={(err) => reviewError(err, "Không từ chối được hồ sơ")}
           onClose={() => setRejecting(false)}
           onDone={async (updated) => {
             setRejecting(false);
@@ -460,46 +521,79 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
   );
 }
 
+export const CHECKLIST_ITEMS: { key: keyof ApprovalChecklist; label: string; hint: string }[] = [
+  { key: "mstActive", label: "Mã số thuế đang hoạt động", hint: "Tra cứu trên cổng thông tin thuế, trạng thái đang hoạt động." },
+  { key: "businessNameMatches", label: "Tên doanh nghiệp khớp giấy chứng nhận", hint: "Tên đã nhập giống tên trên giấy chứng nhận đăng ký." },
+  { key: "representativeMatchesId", label: "Tên người đại diện khớp CCCD", hint: "Họ tên người đại diện giống họ tên trên CCCD." },
+  { key: "idCardValid", label: "CCCD hợp lệ", hint: "Còn hạn, không bị chỉnh sửa, hai mặt thuộc cùng một thẻ." },
+  { key: "noDuplicateConcern", label: "Không có nghi vấn trùng lặp", hint: "Đã xem cảnh báo trùng mã số thuế và không thấy dấu hiệu gian lận." },
+];
+const EMPTY_CHECKLIST: ApprovalChecklist = { mstActive: false, businessNameMatches: false, representativeMatchesId: false, idCardValid: false, noDuplicateConcern: false };
+export const checklistComplete = (checklist: ApprovalChecklist) => CHECKLIST_ITEMS.every((item) => checklist[item.key]);
+
+/** Danh sách minh chứng của hồ sơ; chỉ bấm "Xem" mới xin link ký (BR-97). */
+function EvidenceList({ detail, onView }: { detail: RegistrationDetail; onView: (document: RegistrationDetail["documents"][number]) => void }) {
+  return (
+    <div style={{ margin: "14px 0 4px" }}>
+      <strong>Minh chứng</strong>
+      {detail.documents.length === 0 && (
+        <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 6 }}>
+          Hồ sơ này chưa có minh chứng (nộp trước khi có quy định mới). Dùng "Yêu cầu bổ sung" để người nộp tải đủ 3 loại.
+        </div>
+      )}
+      {detail.documents.map((document) => (
+        <div key={document.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: `1px solid ${palette.line}`, fontSize: 13 }}>
+          <span>{DOCUMENT_LABEL[document.type]} · bản {document.version}</span>
+          {document.deletedAt
+            ? <span style={{ color: palette.textMuted }}>Đã xoá theo hạn lưu trữ</span>
+            : <ActionButton size="small" icon={<Eye size={14} />} onClick={() => onView(document)}>Xem</ActionButton>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ApproveModal({
   open,
-
   application,
   plans,
   approve,
-
+  onError,
   onClose,
-
   onDone,
 }: {
   open: boolean;
-
   application: RegistrationDetail;
   plans: ServicePlan[];
-  approve: (planId: string) => Promise<RegistrationDetail>;
-
+  approve: (planId: string, checklist: ApprovalChecklist) => Promise<RegistrationDetail>;
+  onError: (err: unknown) => void | Promise<void>;
   onClose: () => void;
-
   onDone: (updated: RegistrationDetail) => void | Promise<void>;
 }) {
   const { message } = App.useApp();
-
   const [saving, setSaving] = useState(false);
-
+  const [checklist, setChecklist] = useState<ApprovalChecklist>(EMPTY_CHECKLIST);
   const [planId, setPlanId] = useState<string | undefined>(application.requestedPlan?.id);
-  useEffect(() => { if (open) setPlanId(application.requestedPlan?.id); }, [open, application.id, application.requestedPlan?.id]);
+  useEffect(() => {
+    if (open) { setPlanId(application.requestedPlan?.id); setChecklist(EMPTY_CHECKLIST); }
+  }, [open, application.id, application.requestedPlan?.id]);
+
+  const ready = checklistComplete(checklist) && Boolean(planId);
 
   const submit = async () => {
+    if (!ready || saving) return;
     setSaving(true);
-
     try {
       if (!planId) { message.warning("Chọn gói dịch vụ"); return; }
-      await onDone(await approve(planId));
+      await onDone(await approve(planId, checklist));
     } catch (err) {
-      showApiError(message.error, err, "Không duyệt được hồ sơ");
+      await onError(err);
     } finally {
       setSaving(false);
     }
   };
+
+  const paidPlan = application.requestedPlan && application.requestedPlan.code !== "TRIAL" ? application.requestedPlan : null;
 
   return (
     <FormModal
@@ -510,23 +604,88 @@ function ApproveModal({
       maskClosable={!saving}
       destroyOnHidden
       footer={
-        <ActionButton type="primary" loading={saving} onClick={submit}>
+        <ActionButton type="primary" loading={saving} disabled={!ready} onClick={submit}>
           Duyệt và gửi link kích hoạt
         </ActionButton>
       }
     >
-      <p>{application.requestedPlan ? `Người đăng ký đã chọn ${application.requestedPlan.name}. Sau khi duyệt, họ sẽ nhận link ${application.requestedPlan.code === "TRIAL" ? "kích hoạt dùng thử" : "thanh toán kỳ đầu qua PayOS"}.` : "Hồ sơ cũ chưa chọn gói: hãy chọn gói trả phí trước khi duyệt."} Doanh nghiệp và Brand Manager được tạo khi kích hoạt.</p>
-      {application.requestedPlan ? <div style={{ fontWeight: 600 }}>{application.requestedPlan.name}{application.requestedPlan.code !== "TRIAL" ? ` · ${formatVnd(application.requestedPlan.monthlyPrice)}/tháng` : " · Miễn phí 14 ngày"}</div> : <Select style={{ width: "100%" }} placeholder="Gói dịch vụ" value={planId} onChange={setPlanId} options={plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
-      <div
-        style={{
-          marginTop: 12,
-          padding: "10px 14px",
-          background: palette.paperSubtle,
-          borderRadius: 10,
-          fontSize: 13.5,
-        }}
-      >
-        Link kích hoạt có hiệu lực 7 ngày kể từ khi duyệt.
+      <p>
+        {paidPlan ? `Người đăng ký chọn gói ${paidPlan.name}.` : "Hồ sơ chưa chọn gói trả phí: hãy chọn gói trước khi duyệt."}{" "}
+        Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản). Doanh nghiệp và Brand Manager được tạo khi kích hoạt.
+      </p>
+      {paidPlan
+        ? <div style={{ fontWeight: 600 }}>{paidPlan.name} · {formatVnd(paidPlan.monthlyPrice)}/tháng</div>
+        : <Select style={{ width: "100%" }} placeholder="Gói dịch vụ" value={planId} onChange={setPlanId} options={plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
+      <div style={{ margin: "16px 0 6px", fontSize: 12.5, fontWeight: 600, color: palette.textMuted }}>Xác nhận đã kiểm tra (bắt buộc đủ 5 mục)</div>
+      <div style={{ display: "grid", gap: 10 }}>
+        {CHECKLIST_ITEMS.map((item) => (
+          <Checkbox key={item.key} checked={checklist[item.key]} disabled={saving} onChange={(event) => setChecklist((prev) => ({ ...prev, [item.key]: event.target.checked }))}>
+            <span style={{ fontWeight: 500 }}>{item.label}</span>
+            <span style={{ display: "block", fontSize: 12.5, color: palette.textMuted }}>{item.hint}</span>
+          </Checkbox>
+        ))}
+      </div>
+      <div style={{ marginTop: 12, padding: "10px 14px", background: palette.paperSubtle, borderRadius: 10, fontSize: 13.5 }}>
+        Link kích hoạt có hiệu lực 7 ngày kể từ khi duyệt. Kết quả kiểm tra được lưu cùng nhật ký duyệt.
+      </div>
+    </FormModal>
+  );
+}
+
+function RequestInfoModal({
+  open,
+  application,
+  submit,
+  onError,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  application: RegistrationDetail;
+  submit: (types: RegistrationDocumentType[], note: string) => Promise<unknown>;
+  onError: (err: unknown) => void | Promise<void>;
+  onClose: () => void;
+  onDone: () => void | Promise<void>;
+}) {
+  const [types, setTypes] = useState<RegistrationDocumentType[]>([]);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (open) { setTypes([]); setNote(""); } }, [open]);
+  const noteOk = note.trim().length >= 3;
+  const ready = types.length > 0 && noteOk;
+
+  const send = async () => {
+    if (!ready || saving) return;
+    setSaving(true);
+    try {
+      await submit(types, note);
+      await onDone();
+    } catch (err) {
+      await onError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <FormModal
+      title={`Yêu cầu bổ sung · ${application.businessName}`}
+      open={open}
+      onClose={() => { if (!saving) onClose(); }}
+      closable={!saving}
+      maskClosable={!saving}
+      destroyOnHidden
+      footer={<ActionButton type="primary" loading={saving} disabled={!ready} onClick={send}>Gửi yêu cầu bổ sung</ActionButton>}
+    >
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, margin: "4px 0 8px" }}>Loại minh chứng cần nộp lại</div>
+      <Checkbox.Group value={types} onChange={(values) => setTypes(values as RegistrationDocumentType[])} style={{ display: "grid", gap: 8 }}>
+        {DOCUMENT_TYPES.map((type) => <Checkbox key={type} value={type}>{DOCUMENT_LABEL[type]}</Checkbox>)}
+      </Checkbox.Group>
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, margin: "16px 0 6px" }}>Ghi chú cho người nộp (tối thiểu 3 ký tự)</div>
+      <Input.TextArea rows={3} maxLength={1000} showCount value={note} status={note.length > 0 && !noteOk ? "error" : undefined} onChange={(event) => setNote(event.target.value)} />
+      {note.length > 0 && !noteOk && <div role="alert" style={{ marginTop: 4, fontSize: 12.5, color: palette.error.text }}>Nhập ít nhất 3 ký tự</div>}
+      <div style={{ marginTop: 12, padding: "10px 14px", background: palette.paperSubtle, borderRadius: 10, fontSize: 13.5 }}>
+        Người nộp nhận email kèm link theo dõi, có 7 ngày để bổ sung. Quá hạn, hồ sơ tự đóng.
       </div>
     </FormModal>
   );
@@ -534,42 +693,35 @@ function ApproveModal({
 
 function RejectModal({
   open,
-
   application,
   reject,
-
+  onError,
   onClose,
-
   onDone,
 }: {
   open: boolean;
-
   application: RegistrationDetail;
   reject: (reason: string) => Promise<RegistrationDetail>;
-
+  onError: (err: unknown) => void | Promise<void>;
   onClose: () => void;
-
   onDone: (updated: RegistrationDetail) => void | Promise<void>;
 }) {
-  const { message } = App.useApp();
-
   const [reason, setReason] = useState("");
-
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) setReason("");
   }, [open]);
 
-  const submit = async () => {
-    setSaving(true);
+  const reasonOk = reason.trim().length >= 3;
 
+  const submit = async () => {
+    if (!reasonOk || saving) return;
+    setSaving(true);
     try {
-      await onDone(
-        await reject(reason.trim()),
-      );
+      await onDone(await reject(reason.trim()));
     } catch (err) {
-      showApiError(message.error, err, "Không từ chối được hồ sơ");
+      await onError(err);
     } finally {
       setSaving(false);
     }
@@ -584,28 +736,16 @@ function RejectModal({
       maskClosable={!saving}
       destroyOnHidden
       footer={
-        <ActionButton danger type="primary" loading={saving} disabled={!reason.trim()} onClick={submit}>
+        <ActionButton danger type="primary" loading={saving} disabled={!reasonOk} onClick={submit}>
           Từ chối hồ sơ
         </ActionButton>
       }
     >
-      <div
-        style={{
-          fontSize: 12.5,
-          fontWeight: 600,
-          color: palette.textMuted,
-          margin: "8px 0 6px",
-        }}
-      >
-        Lý do (bắt buộc)
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, margin: "8px 0 6px" }}>
+        Lý do (bắt buộc, tối thiểu 3 ký tự)
       </div>
-      <Input.TextArea
-        rows={3}
-        maxLength={1000}
-        showCount
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
+      <Input.TextArea rows={3} maxLength={1000} showCount value={reason} status={reason.length > 0 && !reasonOk ? "error" : undefined} onChange={(e) => setReason(e.target.value)} />
+      {reason.length > 0 && !reasonOk && <div role="alert" style={{ marginTop: 4, fontSize: 12.5, color: palette.error.text }}>Nhập ít nhất 3 ký tự</div>}
     </FormModal>
   );
 }
@@ -615,6 +755,9 @@ const REGISTRATION_STATUS_TEXT: Record<string, string> = {
   APPROVED: "Đã duyệt",
   ACTIVATED: "Đã kích hoạt",
   REJECTED: "Bị từ chối",
+  NEEDS_INFO: "Cần bổ sung",
+  CANCELLED: "Đã hủy",
+  EXPIRED: "Hết hạn",
 };
 
 /** PA01-02: cảnh báo hồ sơ trùng mã số thuế với hồ sơ/doanh nghiệp khác. Chỉ cảnh báo, không chặn duyệt. */

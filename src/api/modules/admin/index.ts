@@ -16,7 +16,6 @@ import type {
   RenewInput,
   ServicePlan,
   ServicePlanInput,
-  SubmitRegistrationInput,
 } from "../../../types";
 import { defineApi } from "../../define";
 import { adminMock } from "./mock";
@@ -29,8 +28,6 @@ export interface AdminApi {
   approveRegistration(id: string, input: ApproveRegistrationInput): Promise<RegistrationDetail>;
   /** `reason` bắt buộc (BR-04). BE xếp email từ chối vào outbox; worker gửi mail vẫn đang chờ BE. */
   rejectRegistration(id: string, reason: string): Promise<RegistrationDetail>;
-  /** GU-01 — công khai, chưa đăng nhập. */
-  submitRegistration(input: SubmitRegistrationInput): Promise<RegistrationApplication>;
 
   // PA-05 — doanh nghiệp
   listBusinesses(query?: PageQuery): Promise<Paginated<Business>>;

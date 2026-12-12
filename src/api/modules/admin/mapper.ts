@@ -11,7 +11,11 @@ import type {
   Paginated,
   Pagination,
   RegistrationApplication,
+  RegistrationBusinessType,
   RegistrationDetail,
+  RegistrationDocument,
+  RegistrationDocumentType,
+  RegistrationStatus,
   ServicePlan,
   SubscriptionState,
 } from "../../../types";
@@ -70,14 +74,21 @@ export interface RawRegistration {
   representativeEmail: string;
   representativePhone: string;
   headquartersAddress?: string | null;
-  status: "PENDING" | "APPROVED" | "ACTIVATED" | "REJECTED";
+  businessType?: RegistrationBusinessType | null;
+  expectedBranchCount?: number | null;
+  status: RegistrationStatus;
+  needsInfoTypes?: RegistrationDocumentType[] | null;
+  needsInfoNote?: string | null;
+  needsInfoExpiresAt?: string | null;
+  documents?: RegistrationDocument[];
+  emailDeliveryStatus?: "PENDING" | "SENT" | "FAILED" | null;
   rejectionReason?: string | null;
   createdAt: string;
   reviewedAt?: string | null;
   requestedPlan?: RawPlan | null;
   approvedPlan?: RawPlan | null;
   activationExpiresAt?: string | null;
-  supportActions?: { id: string; action: string; note: string; createdAt: string; actor: { email: string } }[];
+  supportActions?: { id: string; action: string; actorType?: "USER" | "APPLICANT" | "SYSTEM"; note: string; createdAt: string; actor: { email: string } | null }[];
   /** Hồ sơ/doanh nghiệp khác cùng mã số thuế (so theo chữ số), chỉ có ở API chi tiết hồ sơ. */
   taxCodeMatches?: {
     applications?: { id: string; applicationCode: string; businessName: string; status: string }[];
@@ -189,6 +200,8 @@ export function mapRegistration(raw: RawRegistration): RegistrationApplication {
     representativeEmail: raw.representativeEmail,
     representativePhone: raw.representativePhone,
     headquartersAddress: raw.headquartersAddress ?? null,
+    businessType: raw.businessType ?? null,
+    expectedBranchCount: raw.expectedBranchCount ?? null,
     status: raw.status,
     rejectionReason: raw.rejectionReason ?? null,
     createdAt: raw.createdAt,
@@ -205,7 +218,10 @@ export function mapRegistrationDetail(raw: RawRegistration): RegistrationDetail 
     ...mapRegistration(raw),
     hasFirstPeriodInvoice: Boolean(raw.activationCheckouts?.length),
     activationExpiresAt: raw.activationExpiresAt ?? null,
-    supportActions: raw.supportActions ?? [],
+    supportActions: (raw.supportActions ?? []).map((entry) => ({ ...entry, actorType: entry.actorType ?? "USER", note: entry.note ?? "", actor: entry.actor ?? null })),
+    documents: raw.documents ?? [],
+    needsInfo: raw.status === "NEEDS_INFO" && raw.needsInfoTypes?.length ? { documentTypes: raw.needsInfoTypes, note: raw.needsInfoNote ?? "", expiresAt: raw.needsInfoExpiresAt ?? null } : null,
+    emailDeliveryStatus: raw.emailDeliveryStatus ?? null,
     taxCodeMatches: {
       applications: (raw.taxCodeMatches?.applications ?? []).map((a) => ({
         id: a.id,

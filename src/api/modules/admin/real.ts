@@ -51,16 +51,6 @@ export const adminReal: AdminApi = {
     return mapRegistrationDetail(raw);
   },
 
-  async submitRegistration(input) {
-    // Công khai: không gắn Bearer.
-    const raw = await request<RawRegistration>("/registration-applications", {
-      method: "POST",
-      body: input,
-      anonymous: true,
-    });
-    return mapRegistration(raw);
-  },
-
   async listBusinesses({ page = 1, limit = 20, search } = {}) {
     const raw = await request<RawPage<RawBusiness>>(`/admin/businesses${query({ page, limit, search: search?.trim() })}`);
     return mapPage(raw, (b) => mapBusiness(b));
