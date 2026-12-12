@@ -40,7 +40,8 @@ it("dates MRR at the period end and shows trial conversion by start month (30.4)
   // Gia hạn thủ công thành ghi chú của thẻ thực thu.
   expect(screen.getByText("2 hoá đơn đã trả · không gồm 2 kỳ gia hạn thủ công")).toBeTruthy();
   // Thực thu so với kỳ trước: 798k vs 399k.
-  await waitFor(() => expect(screen.getAllByTestId("stat-delta")[0].textContent).toContain("+100%"));
+  await waitFor(() => expect(screen.getAllByTestId("stat-delta")[0].textContent).toContain("▲ +399.000\u00a0₫ (+100%)"));
+  expect(screen.getAllByTestId("stat-previous")[0].textContent).toBe("Kỳ trước: 399.000\u00a0₫");
   const [current, before] = vi.mocked(adminAnalyticsApi.revenue).mock.calls.map((c) => c[0]);
   expect(before.groupBy).toBe(current.groupBy);
   expect(before.to! < current.from!).toBe(true);

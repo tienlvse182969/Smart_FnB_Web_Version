@@ -30,7 +30,7 @@ export default function PlatformRevenue() {
   ));
   const prev = previous.error ? undefined : previous.data?.summary;
   const delta = (current: number, before: number | undefined) =>
-    prev ? { ratio: changeRatio(current, before), label: `so với ${describeRange(prevRange)}` } : undefined;
+    prev ? { ratio: changeRatio(current, before), label: `so với ${describeRange(prevRange)}`, current, previous: before, format: formatVnd } : undefined;
 
   return <div data-testid="platform-revenue">
     <SectionTitle

@@ -237,8 +237,9 @@ export default function ManagerDashboard() {
         <div style={{ opacity: loading ? 0.6 : 1 }} data-loading={loading}>
           {(() => {
             const prev = data.previousSummary;
-            const delta = (current: number, before: number | undefined, higherIsBetter = true) =>
-              prev ? { ratio: changeRatio(current, before), higherIsBetter, label: `so với ${describeRange({ from: prev.from, to: prev.to })}` } : undefined;
+            const orders = (value: number) => `${formatCount(value)} đơn`;
+            const delta = (current: number, before: number | undefined, higherIsBetter = true, format: (value: number) => string = formatVnd) =>
+              prev ? { ratio: changeRatio(current, before), higherIsBetter, label: `so với ${describeRange({ from: prev.from, to: prev.to })}`, current, previous: before, format } : undefined;
             return (
               <Row gutter={[16, 16]}>
                 <Col xs={24} sm={12} xl={6}>
@@ -255,7 +256,7 @@ export default function ManagerDashboard() {
                 </Col>
                 <Col xs={12} sm={12} xl={6}>
                   <div data-testid="report-kpi-orders" style={{ height: "100%" }}>
-                    <StatCard large label="Số đơn" value={formatCount(data.summary.orderCount)} icon={<ReceiptText size={18} />} delta={delta(data.summary.orderCount, prev?.orderCount)} hint="đã thanh toán" />
+                    <StatCard large label="Số đơn" value={formatCount(data.summary.orderCount)} icon={<ReceiptText size={18} />} delta={delta(data.summary.orderCount, prev?.orderCount, true, orders)} hint="đã thanh toán" />
                   </div>
                 </Col>
                 <Col xs={12} sm={12} xl={6}>
