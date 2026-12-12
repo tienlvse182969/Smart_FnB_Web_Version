@@ -47,7 +47,6 @@ const initialValues: FormValues = {
 };
 
 const STEPS = ["Thông tin", "Xác thực email", "Minh chứng", "Xem lại và nộp"];
-const BUSINESS_TYPE_LABEL: Record<RegistrationBusinessType, string> = { ENTERPRISE: "Doanh nghiệp", HOUSEHOLD: "Hộ kinh doanh" };
 const DOCUMENT_HINT: Record<RegistrationDocumentType, string> = {
   BUSINESS_CERT: "Ảnh chụp hoặc bản quét rõ nét, thấy đủ tên đơn vị và mã số thuế.",
   ID_FRONT: "Chụp mặt có ảnh của CCCD người đại diện, đủ bốn góc, không loá.",
@@ -350,17 +349,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
             {step === 1 && (
               <div className="grid grid-cols-1 gap-x-10 gap-y-5 md:grid-cols-2">
                 <div className="space-y-5">
-                  <fieldset>
-                    <legend className={`mb-2 block text-sm font-medium ${tone.label}`}>Loại hình</legend>
-                    <div className="flex gap-2">
-                      {(Object.keys(BUSINESS_TYPE_LABEL) as RegistrationBusinessType[]).map((type) => (
-                        <label key={type} className={`flex flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${tone.option}`}>
-                          <input type="radio" name="businessType" value={type} checked={values.businessType === type} onChange={() => { setValues((prev) => ({ ...prev, businessType: type })); setErrors((prev) => ({ ...prev, taxCode: undefined })); }} />
-                          {BUSINESS_TYPE_LABEL[type]}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
                   <Field glass={glass} id="businessName" label="Tên doanh nghiệp" value={values.businessName} onChange={setText("businessName")} error={errors.businessName} />
                   <Field glass={glass} id="taxCode" label="Mã số thuế" value={values.taxCode} onChange={setText("taxCode")} error={errors.taxCode} hint="Có thể nhập cả dấu cách hoặc dấu gạch, hệ thống tự bỏ" />
                   <Field glass={glass} id="headquartersAddress" label="Địa chỉ trụ sở" value={values.headquartersAddress} onChange={setText("headquartersAddress")} error={errors.headquartersAddress} />
@@ -470,7 +458,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
               <div className="space-y-6">
                 <h3 className="text-lg font-semibold" style={inkStyle}>Xem lại và nộp</h3>
                 <Summary title="Thông tin doanh nghiệp" onEdit={() => setStep(1)} disabled={submitting} rows={[
-                  ["Loại hình", BUSINESS_TYPE_LABEL[values.businessType]],
                   ["Tên", values.businessName.trim()],
                   ["Mã số thuế", normalizeTaxCode(values.taxCode)],
                   ["Địa chỉ trụ sở", values.headquartersAddress.trim()],

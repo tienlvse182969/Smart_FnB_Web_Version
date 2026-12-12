@@ -94,11 +94,8 @@ describe("SignupForm wizard", () => {
     await fillInfo("12345");
     next();
     expect(await screen.findByText(/Mã số thuế doanh nghiệp gồm 10 hoặc 13 chữ số/)).toBeTruthy();
-    // 12 số: hộ kinh doanh hợp lệ, doanh nghiệp thì không.
-    change("Mã số thuế", "0312 3456 7890");
-    next();
-    expect(await screen.findByText(/Mã số thuế doanh nghiệp gồm 10 hoặc 13 chữ số/)).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Hộ kinh doanh"));
+    // Biểu mẫu không còn chọn loại hình: gửi mặc định ENTERPRISE (10 hoặc 13 số).
+    change("Mã số thuế", "0312 345-678");
     next();
     await heading("Xác thực email");
     expect(api.sendOtp).not.toHaveBeenCalled();
