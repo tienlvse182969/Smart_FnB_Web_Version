@@ -4,7 +4,17 @@
  */
 import { ApiError } from "../../http/errors";
 import { mockDelay } from "../../mock/control";
-import type { CashDrawerApi, CashDrawerOverview, DrawerCount, DrawerMovement, DrawerPolicy, DrawerRequest, DrawerTotals } from "./index";
+import type {
+  CashDrawerApi,
+  CashDrawerOverview,
+  ChainBranchDrawers,
+  ChainDrawerCount,
+  DrawerCount,
+  DrawerMovement,
+  DrawerPolicy,
+  DrawerRequest,
+  DrawerTotals,
+} from "./index";
 
 interface MockStation {
   id: string;
@@ -16,7 +26,14 @@ interface MockStation {
 }
 
 type MockMovement = DrawerMovement & { stationId: string };
-type MockState = { policy: DrawerPolicy; stations: MockStation[]; movements: MockMovement[]; counts: DrawerCount[]; requests: DrawerRequest[] };
+/** Phần chuỗi (Brand Manager): chi nhánh mẫu là chi nhánh của Store Manager ở trên + một chi nhánh khác cố định. */
+type MockChain = { policyIsDefault: boolean; policyUpdatedAt: string | null; otherCounts: ChainDrawerCount[]; resolvedByBm: string[] };
+type MockState = { policy: DrawerPolicy; stations: MockStation[]; movements: MockMovement[]; counts: DrawerCount[]; requests: DrawerRequest[]; chain: MockChain };
+
+const DEFAULT_POLICY: DrawerPolicy = { blindCount: true, defaultKeep: 500_000, cashierSpendLimit: 100_000, autoAcceptVariance: 5_000, recountThreshold: 10_000 };
+const BRAND_MANAGER = "Nguyễn Hoàng Long";
+const HOME_BRANCH = { id: "b-1", name: "Chi nhánh Quận 1" };
+const OTHER_BRANCH = { id: "b-2", name: "Chi nhánh Thủ Đức" };
 
 const SELF = "Trần Minh Quân";
 const ago = (hours: number, minutes = 0) => new Date(Date.now() - (hours * 60 + minutes) * 60_000).toISOString();
@@ -56,7 +73,7 @@ function seed(): MockState {
   const q2 = "st-2";
   const q3 = "st-3";
   return {
-    policy: { blindCount: true, defaultKeep: 500_000, cashierSpendLimit: 100_000, autoAcceptVariance: 5_000, recountThreshold: 10_000 },
+    policy: { ...DEFAULT_POLICY },
     stations: [
       { id: q1, name: "Quầy 1", initialized: true, periodStartedAt: ago(14, 20), openingAmount: 500_000, defaultKeep: 500_000 },
       // quầy 2 quên chốt két từ hôm qua → kỳ kéo dài hơn một ngày
@@ -133,6 +150,56 @@ function seed(): MockState {
     requests: [
       { id: "r-1", stationId: q1, stationName: "Quầy 1", kind: "CASH_OUT", reason: "OPERATING", requestedAt: ago(0, 12), requestedBy: "Lê Văn Bình", amount: 150_000, note: "Mua sữa tươi bổ sung" },
     ],
+    chain: {
+      policyIsDefault: true,
+      policyUpdatedAt: null,
+      resolvedByBm: [],
+      otherCounts: [
+        {
+          ...count({
+            id: "c-b2-2",
+            stationId: "st-b2-1",
+            stationName: "Quầy chính",
+            countedAt: ago(9, 30),
+            countedBy: "Đỗ Thanh Tâm",
+            expected: 1_620_000,
+            counted: 1_575_000,
+            attempts: [
+              { attempt: 1, amount: 1_560_000 },
+              { attempt: 2, amount: 1_575_000 },
+            ],
+            kept: 500_000,
+            handover: 1_075_000,
+            varianceStatus: "NEEDS_EXPLANATION",
+          }),
+          branchId: OTHER_BRANCH.id,
+          branchName: OTHER_BRANCH.name,
+          escalated: true,
+          resolvedByBrandManager: false,
+        },
+        {
+          ...count({
+            id: "c-b2-1",
+            stationId: "st-b2-2",
+            stationName: "Quầy mang đi",
+            countedAt: ago(33, 0),
+            countedBy: "Vũ Ngọc Mai",
+            expected: 840_000,
+            counted: 840_000,
+            attempts: [{ attempt: 1, amount: 840_000 }],
+            kept: 300_000,
+            handover: 540_000,
+            handoverReceived: 540_000,
+            handoverReceivedAt: ago(32, 30),
+            handoverReceivedBy: "Đỗ Thanh Tâm",
+          }),
+          branchId: OTHER_BRANCH.id,
+          branchName: OTHER_BRANCH.name,
+          escalated: false,
+          resolvedByBrandManager: false,
+        },
+      ],
+    },
   };
 }
 
@@ -233,7 +300,87 @@ export const cashDrawerMock: CashDrawerApi = {
     await mockDelay();
     const found = findCount(countId);
     if (found.countedBySelf) throw new ApiError(403, "Bạn là người chốt lần này; Brand Manager sẽ xử lý");
-    if (found.varianceStatus !== "NEEDS_EXPLANATION" && found.varianceStatus !== "EXPLAINED") throw new ApiError(409, "Lần chốt này không còn chênh lệch cần xử lý");
+    if (!isOpen(found)) throw new ApiError(409, "Lần chốt này không còn chênh lệch cần xử lý");
     updateCount(countId, { varianceStatus: "RESOLVED", resolution, resolutionNote: note, resolvedBy: SELF });
   },
+
+  async getChainOverview(_chainId, query) {
+    await mockDelay();
+    const counts = chainCounts();
+    const branches = [homeBranch(counts), otherBranch(counts)];
+    if (query.branchId && !branches.some((b) => b.id === query.branchId)) throw new ApiError(404, "Không tìm thấy chi nhánh trong chuỗi");
+    const shown = counts
+      .filter((c) => !query.branchId || c.branchId === query.branchId)
+      .filter((c) => (query.filter === "all" ? true : isOpen(c) && (query.filter === "open" || c.escalated)))
+      .sort((a, b) => b.countedAt.localeCompare(a.countedAt));
+    return {
+      policy: state.policy,
+      policyIsDefault: state.chain.policyIsDefault,
+      defaultPolicy: DEFAULT_POLICY,
+      policyUpdatedAt: state.chain.policyUpdatedAt,
+      branches,
+      counts: shown,
+    };
+  },
+  async updateChainPolicy(_chainId, policy) {
+    await mockDelay();
+    if (policy.recountThreshold < policy.autoAcceptVariance) throw new ApiError(400, "Ngưỡng đếm lại không được nhỏ hơn mức tự chấp nhận");
+    state = { ...state, policy: { ...policy }, chain: { ...state.chain, policyIsDefault: false, policyUpdatedAt: new Date().toISOString() } };
+  },
+  async resolveChainCount(_chainId, countId, resolution, note) {
+    await mockDelay();
+    const found = chainCounts().find((c) => c.id === countId);
+    if (!found) throw new ApiError(404, "Không tìm thấy lần chốt két trong chuỗi");
+    if (!isOpen(found)) throw new ApiError(409, "Lần chốt này không còn chênh lệch cần xử lý");
+    const patch = { varianceStatus: "RESOLVED" as const, resolution, resolutionNote: note, resolvedBy: BRAND_MANAGER };
+    if (found.branchId === HOME_BRANCH.id) updateCount(countId, patch);
+    else state = { ...state, chain: { ...state.chain, otherCounts: state.chain.otherCounts.map((c) => (c.id === countId ? { ...c, ...patch } : c)) } };
+    state = { ...state, chain: { ...state.chain, resolvedByBm: [...state.chain.resolvedByBm, countId] } };
+  },
 };
+
+function isOpen(c: DrawerCount) {
+  return c.varianceStatus === "NEEDS_EXPLANATION" || c.varianceStatus === "EXPLAINED";
+}
+
+/** Lần chốt của cả chuỗi: chi nhánh của Store Manager (lần SM tự chốt là chuyển lên) + chi nhánh còn lại. */
+function chainCounts(): ChainDrawerCount[] {
+  const home = state.counts.map((c) => ({
+    ...c,
+    countedBySelf: false,
+    branchId: HOME_BRANCH.id,
+    branchName: HOME_BRANCH.name,
+    escalated: c.countedBySelf,
+    resolvedByBrandManager: state.chain.resolvedByBm.includes(c.id),
+  }));
+  const other = state.chain.otherCounts.map((c) => ({ ...c, resolvedByBrandManager: state.chain.resolvedByBm.includes(c.id) }));
+  return [...home, ...other];
+}
+
+function summarize(branch: { id: string; name: string }, counts: ChainDrawerCount[]) {
+  const own = counts.filter((c) => c.branchId === branch.id);
+  const open = own.filter(isOpen);
+  const handovers = own.filter((c) => c.closed && (c.handover ?? 0) > 0 && c.handoverReceived === null);
+  return {
+    openVariances: open.length,
+    escalated: open.filter((c) => c.escalated).length,
+    handoverPendingCount: handovers.length,
+    handoverPendingAmount: handovers.reduce((sum, c) => sum + (c.handover ?? 0), 0),
+  };
+}
+
+function homeBranch(counts: ChainDrawerCount[]): ChainBranchDrawers {
+  const drawers = state.stations.filter((s) => s.initialized);
+  return {
+    ...HOME_BRANCH,
+    stationCount: state.stations.length,
+    drawerCount: drawers.length,
+    cashInDrawers: drawers.reduce((sum, s) => sum + periodOf(s).totals.expected, 0),
+    overdueCount: drawers.filter((s) => s.periodStartedAt && Date.now() - new Date(s.periodStartedAt).getTime() > 24 * 60 * 60 * 1000).length,
+    ...summarize(HOME_BRANCH, counts),
+  };
+}
+
+function otherBranch(counts: ChainDrawerCount[]): ChainBranchDrawers {
+  return { ...OTHER_BRANCH, stationCount: 2, drawerCount: 2, cashInDrawers: 1_340_000, overdueCount: 0, ...summarize(OTHER_BRANCH, counts) };
+}

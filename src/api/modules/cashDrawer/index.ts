@@ -1,5 +1,5 @@
 /**
- * Module cash_drawer — két tiền mặt theo quầy (Store Manager). Két gắn với quầy, không có ca: số dư chạy liên tục,
+ * Module cash_drawer — két tiền mặt theo quầy (Store Manager) và theo chuỗi (Brand Manager). Két gắn với quầy, không có ca: số dư chạy liên tục,
  * mỗi lần Thu ngân chốt két mở một kỳ đối soát mới. Sổ chỉ ghi thêm, không sửa số đã chốt.
  * Cờ `VITE_API_CASH_DRAWER=mock` dùng dữ liệu mẫu trong trình duyệt.
  */
@@ -109,6 +109,42 @@ export interface DrawerActivities {
   movements: DrawerMovement[];
 }
 
+/** Brand Manager lọc lần chốt: chờ Brand Manager (Store Manager tự chốt), còn chênh lệch, tất cả. */
+export type ChainCountFilter = "escalated" | "open" | "all";
+
+export interface ChainBranchDrawers {
+  id: string;
+  name: string;
+  stationCount: number;
+  /** Số quầy đã khởi tạo két. */
+  drawerCount: number;
+  cashInDrawers: number;
+  /** Két chưa chốt hơn 1 ngày. */
+  overdueCount: number;
+  openVariances: number;
+  /** Chênh lệch của lần Store Manager tự chốt: chỉ Brand Manager xử lý được. */
+  escalated: number;
+  handoverPendingCount: number;
+  handoverPendingAmount: number;
+}
+
+export interface ChainDrawerCount extends DrawerCount {
+  branchId: string;
+  branchName: string;
+  escalated: boolean;
+  resolvedByBrandManager: boolean;
+}
+
+export interface ChainCashDrawerOverview {
+  policy: DrawerPolicy;
+  /** Chuỗi chưa đặt chính sách riêng, đang dùng mặc định. */
+  policyIsDefault: boolean;
+  defaultPolicy: DrawerPolicy;
+  policyUpdatedAt: string | null;
+  branches: ChainBranchDrawers[];
+  counts: ChainDrawerCount[];
+}
+
 export interface CashDrawerApi {
   /** Két của mọi quầy đang hoạt động trong chi nhánh, 100 lần chốt gần nhất và yêu cầu chờ duyệt. */
   getOverview(): Promise<CashDrawerOverview>;
@@ -124,6 +160,14 @@ export interface CashDrawerApi {
   receiveHandover(countId: string, receivedAmount: number): Promise<void>;
   /** 403 nếu chính Store Manager là người chốt lần này. */
   resolveCount(countId: string, resolution: Resolution, note: string): Promise<void>;
+
+  // ── Brand Manager (`/restaurant-chains/:chainId/cash-drawers`) ──
+  /** Chính sách, tình hình két từng chi nhánh và tối đa 100 lần chốt theo bộ lọc. */
+  getChainOverview(chainId: string, query: { filter: ChainCountFilter; branchId?: string }): Promise<ChainCashDrawerOverview>;
+  /** Áp dụng cho mọi chi nhánh của chuỗi; 400 nếu ngưỡng đếm lại nhỏ hơn mức tự chấp nhận. */
+  updateChainPolicy(chainId: string, policy: DrawerPolicy): Promise<void>;
+  /** Xử lý chênh lệch của bất kỳ lần chốt nào trong chuỗi; 409 nếu không còn chênh lệch mở. */
+  resolveChainCount(chainId: string, countId: string, resolution: Resolution, note: string): Promise<void>;
 }
 
 export const cashDrawerApi = defineApi<CashDrawerApi>("cash_drawer", { real: cashDrawerReal, mock: cashDrawerMock });

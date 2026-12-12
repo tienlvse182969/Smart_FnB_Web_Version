@@ -51,6 +51,7 @@ import Posters from "../roles/owner/Posters";
 import PayosLink from "../roles/owner/PayosLink";
 import MyPlan from "../roles/owner/MyPlan";
 import MenuImport from "../roles/owner/MenuImport";
+import ChainCashDrawers from "../roles/owner/ChainCashDrawers";
 import ManagerDashboard from "../roles/branch/ManagerDashboard";
 import BranchInfo from "../roles/branch/BranchInfo";
 import ReceiptSettings from "../roles/branch/ReceiptSettings";
@@ -154,6 +155,7 @@ export const ownerRoutes: RouteDef[] = [
   { path: "branches", label: "Chi nhánh", icon: <Store size={18} />, code: "OW-01", element: <Branches /> },
   { path: "orders", label: "Đơn hàng", icon: <ClipboardList size={18} />, code: "GAP-310", element: <OrderSearch scope="chain" /> },
   { path: "orders/:orderId", label: "Chi tiết đơn", icon: <Receipt size={18} />, code: "GAP-310", nav: false, element: <OrderDetail scope="chain" /> },
+  { path: "cash-drawers", label: "Két tiền mặt", icon: <Wallet size={18} />, element: <ChainCashDrawers /> },
   { path: "menu/import", label: "Nhập từ ảnh", group: "menu", tag: "AI", icon: <ScanLine size={18} />, code: "OW-12", element: <MenuImport /> },
   { path: "menu", label: "Món & danh mục", group: "menu", icon: <UtensilsCrossed size={18} />, code: "OW-02 · OW-04", element: <MenuHub /> },
   {

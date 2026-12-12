@@ -8,9 +8,9 @@ import { formatDateTime, formatVnd } from "../../../lib/reportFormat";
 import { palette } from "../../../theme";
 import { Chip } from "../../admin/adminUi";
 import { cashDrawerApi, modeOf } from "../../../api";
+import { REASON_LABEL, RESOLUTION_LABEL } from "./labels";
 import type {
   CashDrawerOverview,
-  CashReason,
   DrawerActivities,
   DrawerCount,
   DrawerMovement,
@@ -19,22 +19,6 @@ import type {
   MovementKind,
   Resolution,
 } from "../../../api/modules/cashDrawer";
-
-const REASON_LABEL: Record<CashReason, string> = {
-  OPERATING: "Chi vận hành",
-  SAFE_DROP: "Rút cất két sắt",
-  CHANGE_FLOAT: "Nạp tiền lẻ",
-  BACKFILL: "Ghi bù",
-  OTHER: "Khác",
-};
-
-/** Cách xử lý chỉ ghi nhận quyết định; không sửa số đã chốt (sổ chỉ ghi thêm). */
-const RESOLUTION_LABEL: Record<Resolution, { label: string; hint: string }> = {
-  BACKFILL: { label: "Duyệt ghi bù", hint: "Khoản lệch là một khoản chi có thật mà Thu ngân quên ghi (vd. tiền mua đá)." },
-  STAFF_COMPENSATION: { label: "Nhân viên bù tiền", hint: "Thu ngân nộp lại phần thiếu cho bạn." },
-  ACCEPT_LOSS: { label: "Chấp nhận hao hụt", hint: "Ghi nhận khoản lệch là hao hụt của quán." },
-  REJECT: { label: "Không chấp nhận giải trình", hint: "Khoản lệch được ghi nhận cho Thu ngân đã chốt két." },
-};
 
 const movementSign = (kind: MovementKind) => (kind === "SALE" || kind === "CASH_IN" ? 1 : -1);
 
