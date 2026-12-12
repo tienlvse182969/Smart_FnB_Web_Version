@@ -1,9 +1,20 @@
 /**
- * Bản real của module cash_drawer: `/manager/cash-drawers/*` (chỉ Store Manager, chi nhánh lấy từ token).
+ * Bản real của module cash_drawer: `/manager/cash-drawers/*` (Store Manager, chi nhánh lấy từ token) và
+ * `/restaurant-chains/:chainId/cash-drawers/*` (Brand Manager).
  * BE trả tiền dạng chuỗi Decimal ("85000.00"); mapper đổi sang số.
  */
 import { request } from "../../http/client";
-import type { CashDrawerApi, CashDrawerOverview, DrawerActivities, DrawerCount, DrawerMovement, DrawerRequest, DrawerTotals } from "./index";
+import type {
+  CashDrawerApi,
+  CashDrawerOverview,
+  ChainCashDrawerOverview,
+  DrawerActivities,
+  DrawerCount,
+  DrawerMovement,
+  DrawerPolicy,
+  DrawerRequest,
+  DrawerTotals,
+} from "./index";
 
 type Money = string | number | null | undefined;
 type Raw = Record<string, unknown>;
@@ -78,16 +89,53 @@ function mapRequest(raw: Raw): DrawerRequest {
   };
 }
 
+function mapPolicy(raw: Raw | null | undefined): DrawerPolicy {
+  const policy = raw ?? {};
+  return {
+    blindCount: policy.blindCount === true,
+    defaultKeep: num(policy.defaultKeep as Money),
+    cashierSpendLimit: num(policy.cashierSpendLimit as Money),
+    autoAcceptVariance: num(policy.autoAcceptVariance as Money),
+    recountThreshold: num(policy.recountThreshold as Money),
+  };
+}
+
+export function mapChainOverview(raw: Raw): ChainCashDrawerOverview {
+  return {
+    policy: mapPolicy(raw.policy as Raw),
+    policyIsDefault: raw.policyIsDefault === true,
+    defaultPolicy: mapPolicy(raw.defaultPolicy as Raw),
+    policyUpdatedAt: str(raw.policyUpdatedAt),
+    branches: ((raw.branches as Raw[]) ?? []).map((b) => {
+      const branch = (b.branch ?? {}) as Raw;
+      const int = (value: unknown) => (typeof value === "number" ? value : 0);
+      return {
+        id: String(branch.id),
+        name: str(branch.name) ?? "—",
+        stationCount: int(b.stationCount),
+        drawerCount: int(b.drawerCount),
+        cashInDrawers: num(b.cashInDrawers as Money),
+        overdueCount: int(b.overdueCount),
+        openVariances: int(b.openVariances),
+        escalated: int(b.escalated),
+        handoverPendingCount: int(b.handoverPendingCount),
+        handoverPendingAmount: num(b.handoverPendingAmount as Money),
+      };
+    }),
+    counts: ((raw.counts as Raw[]) ?? []).map((c) => ({
+      ...mapCount(c),
+      branchId: String(c.branchId),
+      branchName: str(c.branchName) ?? "—",
+      escalated: c.escalated === true,
+      resolvedByBrandManager: c.resolvedByBrandManager === true,
+    })),
+  };
+}
+
 export function mapOverview(raw: Raw): CashDrawerOverview {
   const policy = (raw.policy ?? {}) as Raw;
   return {
-    policy: {
-      blindCount: policy.blindCount === true,
-      defaultKeep: num(policy.defaultKeep as Money),
-      cashierSpendLimit: num(policy.cashierSpendLimit as Money),
-      autoAcceptVariance: num(policy.autoAcceptVariance as Money),
-      recountThreshold: num(policy.recountThreshold as Money),
-    },
+    policy: mapPolicy(policy),
     stations: ((raw.drawers as Raw[]) ?? []).map((d) => {
       const station = d.station as Raw;
       return {
@@ -108,6 +156,7 @@ export function mapOverview(raw: Raw): CashDrawerOverview {
 }
 
 const base = "/manager/cash-drawers";
+const chainBase = (chainId: string) => `/restaurant-chains/${encodeURIComponent(chainId)}/cash-drawers`;
 const station = (id: string) => `${base}/stations/${encodeURIComponent(id)}`;
 
 export const cashDrawerReal: CashDrawerApi = {
@@ -140,5 +189,14 @@ export const cashDrawerReal: CashDrawerApi = {
   },
   async resolveCount(countId, resolution, note) {
     await request(`${base}/counts/${encodeURIComponent(countId)}/resolve`, { method: "POST", body: { resolution, note } });
+  },
+  async getChainOverview(chainId, query) {
+    return mapChainOverview(await request<Raw>(`${chainBase(chainId)}?${new URLSearchParams({ filter: query.filter, ...(query.branchId ? { branchId: query.branchId } : {}) })}`));
+  },
+  async updateChainPolicy(chainId, policy) {
+    await request(`${chainBase(chainId)}/policy`, { method: "PUT", body: policy });
+  },
+  async resolveChainCount(chainId, countId, resolution, note) {
+    await request(`${chainBase(chainId)}/counts/${encodeURIComponent(countId)}/resolve`, { method: "POST", body: { resolution, note } });
   },
 };

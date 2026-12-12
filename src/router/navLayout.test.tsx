@@ -25,6 +25,7 @@ describe("sidebar thống nhất giữa các vai trò", () => {
       "Tổng quan",
       "Chi nhánh",
       "Đơn hàng",
+      "Két tiền mặt",
       ["Thực đơn", ["Nhập từ ảnh", "Món & danh mục", "Tuỳ chọn", "Topping", "Combo", "Giá theo chi nhánh"]],
       ["Nhân sự", ["Tài khoản quản lý", "Yêu cầu đặt lại mật khẩu"]],
       ["Thương hiệu", ["Nhận diện", "Áp phích", "Liên kết PayOS"]],

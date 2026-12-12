@@ -66,8 +66,8 @@ describe("CashDrawers", () => {
 
   it("nhận tiền nộp về lệch thì báo lệch khi bàn giao", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("tab", { name: /Lần chốt két/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Nhận tiền" }));
+    fireEvent.click(await screen.findByText(/^Lần chốt két/));
+    fireEvent.click((await screen.findAllByText("Nhận tiền")).find((el) => el.closest("button"))!);
     const input = await screen.findByLabelText("Số tiền nhận được");
     fireEvent.change(input, { target: { value: "670000" } });
     expect(await screen.findByText(/Lệch khi bàn giao −10\.000/)).toBeTruthy();
@@ -75,8 +75,8 @@ describe("CashDrawers", () => {
 
   it("Store Manager không tự duyệt chênh lệch của lần chốt do chính mình đứng quầy", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("tab", { name: /Lần chốt két/ }));
-    const buttons = await screen.findAllByRole("button", { name: "Xử lý chênh lệch" });
+    fireEvent.click(await screen.findByText(/^Lần chốt két/));
+    const buttons = await screen.findAllByText("Xử lý chênh lệch");
     // dòng thứ hai là lần chốt Quầy 2 do Store Manager tự chốt
     fireEvent.click(buttons[1]);
     expect(await screen.findByText("Bạn là người chốt lần này")).toBeTruthy();
