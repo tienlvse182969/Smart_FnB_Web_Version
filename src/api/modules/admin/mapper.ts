@@ -15,6 +15,7 @@ import type {
   RegistrationDetail,
   RegistrationDocument,
   RegistrationDocumentType,
+  RegistrationExpiredReason,
   RegistrationStatus,
   ServicePlan,
   SubscriptionState,
@@ -77,6 +78,8 @@ export interface RawRegistration {
   businessType?: RegistrationBusinessType | null;
   expectedBranchCount?: number | null;
   status: RegistrationStatus;
+  expiredReason?: RegistrationExpiredReason | null;
+  approvalExpiresAt?: string | null;
   needsInfoTypes?: RegistrationDocumentType[] | null;
   needsInfoNote?: string | null;
   needsInfoExpiresAt?: string | null;
@@ -203,6 +206,7 @@ export function mapRegistration(raw: RawRegistration): RegistrationApplication {
     businessType: raw.businessType ?? null,
     expectedBranchCount: raw.expectedBranchCount ?? null,
     status: raw.status,
+    expiredReason: raw.expiredReason ?? null,
     rejectionReason: raw.rejectionReason ?? null,
     createdAt: raw.createdAt,
     reviewedAt: raw.reviewedAt ?? null,
@@ -218,6 +222,7 @@ export function mapRegistrationDetail(raw: RawRegistration): RegistrationDetail 
     ...mapRegistration(raw),
     hasFirstPeriodInvoice: Boolean(raw.activationCheckouts?.length),
     activationExpiresAt: raw.activationExpiresAt ?? null,
+    approvalExpiresAt: raw.approvalExpiresAt ?? null,
     supportActions: (raw.supportActions ?? []).map((entry) => ({ ...entry, actorType: entry.actorType ?? "USER", note: entry.note ?? "", actor: entry.actor ?? null })),
     documents: raw.documents ?? [],
     needsInfo: raw.status === "NEEDS_INFO" && raw.needsInfoTypes?.length ? { documentTypes: raw.needsInfoTypes, note: raw.needsInfoNote ?? "", expiresAt: raw.needsInfoExpiresAt ?? null } : null,
