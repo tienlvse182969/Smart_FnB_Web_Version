@@ -32,12 +32,13 @@ describe("sidebar thống nhất giữa các vai trò", () => {
     ]);
   });
 
-  it("Store Manager: Tổng quan, Chi nhánh ▾, Đơn hàng ▾, Sổ giao dịch, Thực đơn ▾, Nhân viên", () => {
+  it("Store Manager: Tổng quan, Chi nhánh ▾, Đơn hàng ▾, Sổ giao dịch, Két tiền mặt, Thực đơn ▾, Nhân viên", () => {
     expect(sidebar("manager")).toEqual([
       "Tổng quan",
       ["Chi nhánh", ["Thông tin chi nhánh", "Quầy", "Tuỳ biến hoá đơn"]],
       ["Đơn hàng", ["Tra cứu đơn", "Đơn cần xử lý", "Duyệt hoàn tiền"]],
       "Sổ giao dịch",
+      "Két tiền mặt",
       ["Thực đơn", ["Món tại chi nhánh", "Bảng giá chi nhánh"]],
       "Nhân viên",
     ]);
