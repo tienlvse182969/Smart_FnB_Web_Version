@@ -65,6 +65,7 @@ const TurnstileWidget = forwardRef<TurnstileHandle, Props>(function TurnstileWid
         sitekey: TURNSTILE_SITE_KEY,
         language: "vi",
         "refresh-expired": "auto",
+        retry: "auto",
         callback: (token: string) => callbacks.current.onToken(token),
         "expired-callback": () => callbacks.current.onToken(null),
         "error-callback": () => { callbacks.current.onToken(null); callbacks.current.onUnavailable?.(); },

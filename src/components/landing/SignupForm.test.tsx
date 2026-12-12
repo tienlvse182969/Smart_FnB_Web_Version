@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   listPublicPlans: vi.fn(),
   requirements: vi.fn(),
-  sendOtp: vi.fn(),
-  verifyOtp: vi.fn(),
   submit: vi.fn(),
 }));
 
@@ -15,7 +13,7 @@ vi.mock("../../api", () => ({
 }));
 vi.mock("../../api/registration", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/registration")>()),
-  registrationApi: { requirements: api.requirements, sendOtp: api.sendOtp, verifyOtp: api.verifyOtp, submit: api.submit },
+  registrationApi: { requirements: api.requirements, submit: api.submit },
 }));
 
 import { ApiError } from "../../api/http/client";
@@ -26,7 +24,6 @@ const REQUIREMENTS = {
   businessTypes: ["ENTERPRISE", "HOUSEHOLD"],
   expectedBranchCount: { min: 1, max: 100 },
   documents: { required: ["BUSINESS_CERT", "ID_FRONT", "ID_BACK"], formats: ["image/jpeg", "image/png", "application/pdf"], maxBytes: 5 * 1024 * 1024 },
-  otp: { length: 6, expiresInSeconds: 600, resendAfterSeconds: 60 },
 };
 
 const change = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -44,15 +41,6 @@ async function fillInfo(taxCode = "0312345678") {
   change("Số điện thoại người đại diện", "0901234567");
 }
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
-const nextDisabled = () => (screen.getByRole("button", { name: "Tiếp tục" }) as HTMLButtonElement).disabled;
-
-async function verifyEmail() {
-  await heading("Xác thực email");
-  fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác minh" }));
-  await screen.findByRole("group", { name: /Mã xác minh/ });
-  fireEvent.paste(screen.getByLabelText("Chữ số 1"), { clipboardData: { getData: () => "123456" } });
-  await screen.findByText("Email đã được xác minh.");
-}
 
 function uploadAll() {
   for (const [id, name] of [["evidence-BUSINESS_CERT", "gcn.png"], ["evidence-ID_FRONT", "front.png"], ["evidence-ID_BACK", "back.png"]]) {
@@ -65,8 +53,6 @@ async function reachEvidence() {
   render(<SignupForm />);
   await fillInfo();
   next();
-  await verifyEmail();
-  next();
   await heading("Minh chứng và đồng ý");
 }
 
@@ -75,8 +61,6 @@ describe("SignupForm wizard", () => {
     Object.values(api).forEach((mock) => mock.mockReset());
     api.listPublicPlans.mockResolvedValue([{ id: "basic-1", code: "BASIC", name: "Cơ bản", description: null, monthlyPrice: 300000, maxBranches: 2, maxAccounts: 10 }]);
     api.requirements.mockResolvedValue(REQUIREMENTS);
-    api.sendOtp.mockResolvedValue({ sent: true, resendAfterSeconds: 60, expiresInSeconds: 600 });
-    api.verifyOtp.mockResolvedValue({ ticket: "ticket-1", expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() });
     api.submit.mockResolvedValue({ received: true, message: "ok" });
     URL.createObjectURL = vi.fn(() => "blob:preview");
     URL.revokeObjectURL = vi.fn();
@@ -97,8 +81,7 @@ describe("SignupForm wizard", () => {
     // Biểu mẫu không còn chọn loại hình: gửi mặc định ENTERPRISE (10 hoặc 13 số).
     change("Mã số thuế", "0312 345-678");
     next();
-    await heading("Xác thực email");
-    expect(api.sendOtp).not.toHaveBeenCalled();
+    await heading("Minh chứng và đồng ý");
   });
 
   it("chặn số chi nhánh ngoài 1–100", async () => {
@@ -122,45 +105,14 @@ describe("SignupForm wizard", () => {
     expect(await screen.findByText("Vui lòng chọn gói dịch vụ mong muốn")).toBeTruthy();
   });
 
-  it("gửi OTP, dán mã 6 số, nhận vé rồi mới đi tiếp; đổi email thì phải xác minh lại", async () => {
+  it("chỉ còn 3 bước và không có bước xác thực email", async () => {
     render(<SignupForm />);
     await fillInfo();
-    next();
-    await heading("Xác thực email");
-    expect(nextDisabled()).toBe(true);
-    await verifyEmail();
-    expect(api.sendOtp).toHaveBeenCalledWith("an@example.com", undefined);
-    expect(api.verifyOtp).toHaveBeenCalledWith("an@example.com", "123456");
-    expect(nextDisabled()).toBe(false);
-    // Quay lại sửa email: vé cũ không còn dùng được.
-    fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
-    change("Email người đại diện", "khac@example.com");
-    next();
-    await heading("Xác thực email");
-    expect(screen.queryByText("Email đã được xác minh.")).toBeNull();
-    expect(nextDisabled()).toBe(true);
-  });
-
-  it("đếm ngược 60 giây trước khi cho gửi lại mã", async () => {
-    render(<SignupForm />);
-    await fillInfo();
-    next();
-    await heading("Xác thực email");
-    fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác minh" }));
-    const resend = await screen.findByRole("button", { name: /Gửi lại mã sau \d+s/ });
-    expect((resend as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("báo lỗi OTP theo mã lỗi của BE", async () => {
-    api.verifyOtp.mockImplementation(async () => { throw new ApiError(400, "x", [], "OTP_INVALID"); });
-    render(<SignupForm />);
-    await fillInfo();
-    next();
-    await heading("Xác thực email");
-    fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác minh" }));
-    await screen.findByRole("group", { name: /Mã xác minh/ });
-    fireEvent.paste(screen.getByLabelText("Chữ số 1"), { clipboardData: { getData: () => "000000" } });
-    expect(await screen.findByText(/Mã không đúng, đã hết hạn hoặc đã bị khoá sau 5 lần nhập sai/)).toBeTruthy();
+    const steps = screen.getAllByRole("listitem").map((item) => item.textContent);
+    expect(steps).toHaveLength(3);
+    expect(steps.join(" ")).toMatch(/Thông tin.*Minh chứng.*Xem lại và nộp/);
+    expect(screen.queryByText(/Xác thực email/)).toBeNull();
+    expect(screen.getByText(/gửi link theo dõi hồ sơ tới email này/)).toBeTruthy();
   });
 
   it("checkbox đồng ý không tick sẵn và bắt buộc đủ 3 tệp", async () => {
@@ -196,8 +148,6 @@ describe("SignupForm wizard", () => {
     render(<SignupForm />);
     await fillInfo("0312 345-678");
     next();
-    await verifyEmail();
-    next();
     await heading("Minh chứng và đồng ý");
     uploadAll();
     fireEvent.click(screen.getByRole("checkbox"));
@@ -212,7 +162,7 @@ describe("SignupForm wizard", () => {
     expect(form.get("requestedPlanId")).toBe("basic-1");
     expect(form.get("businessType")).toBe("ENTERPRISE");
     expect(form.get("expectedBranchCount")).toBe("3");
-    expect(form.get("emailTicket")).toBe("ticket-1");
+    expect(form.has("emailTicket")).toBe(false);
     expect(form.get("consent")).toBe("true");
     expect(form.get("consentVersion")).toBe("PDPD-2026-12-v1");
     expect(form.has("trialRequested")).toBe(false);
@@ -222,21 +172,21 @@ describe("SignupForm wizard", () => {
     expect(screen.getByText("Kiểm tra email để nhận link theo dõi.")).toBeTruthy();
   });
 
-  it("vé xác minh hết hạn lúc nộp: giữ nguyên dữ liệu và tệp, chỉ bắt xác minh lại email", async () => {
-    api.submit.mockImplementation(async () => { throw new ApiError(400, "x", [], "EMAIL_TICKET_INVALID"); });
-    // Lúc vé hết hạn, 60 giây chờ gửi lại đã trôi qua từ lâu.
-    api.sendOtp.mockResolvedValue({ sent: true, resendAfterSeconds: 0, expiresInSeconds: 600 });
+  it.each([
+    ["CAPTCHA_UNAVAILABLE", 503, "Hệ thống đăng ký đang gặp sự cố, vui lòng thử lại sau ít phút"],
+    ["CAPTCHA_FAILED", 400, "Xác minh captcha chưa thành công. Vui lòng thử lại."],
+  ])("lỗi %s lúc nộp: hiện đúng thông báo, ở lại bước cuối và giữ nguyên dữ liệu", async (code, status, text) => {
+    api.submit.mockImplementation(async () => { throw new ApiError(status, "x", [], code); });
     await reachEvidence();
     uploadAll();
     fireEvent.click(screen.getByRole("checkbox"));
     next();
     await heading("Xem lại và nộp");
     fireEvent.click(screen.getByRole("button", { name: "Nộp hồ sơ đăng ký" }));
-    expect(await screen.findByText(/Phiên xác minh email đã hết hạn/)).toBeTruthy();
-    expect(screen.queryByText("Email đã được xác minh.")).toBeNull();
-    // Xác minh lại rồi đi tiếp: các tệp và ô đồng ý vẫn còn.
-    await verifyEmail();
-    next();
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Xem lại và nộp" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Nộp hồ sơ đăng ký" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại" }));
     await heading("Minh chứng và đồng ý");
     expect(screen.getByText("front.png")).toBeTruthy();
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/http/client";
-import { evidenceFileError, normalizeTaxCode, otpErrorText, submitFailure, taxCodeError } from "./registrationRules";
+import { evidenceFileError, normalizeTaxCode, submitFailure, taxCodeError } from "./registrationRules";
 
 describe("mã số thuế", () => {
   it("bỏ khoảng trắng và dấu gạch", () => expect(normalizeTaxCode(" 0312 345-678-001 ")).toBe("0312345678001"));
@@ -34,15 +34,16 @@ describe("tệp minh chứng", () => {
 });
 
 describe("thông báo lỗi theo mã BE", () => {
-  it("OTP", () => {
-    expect(otpErrorText(new ApiError(400, "x", [], "OTP_INVALID"))).toMatch(/đã hết hạn/);
-    expect(otpErrorText(new ApiError(429, "x", [], "TOO_MANY_REQUESTS"))).toMatch(/quá nhiều lần/);
-    expect(otpErrorText(new ApiError(400, "x", [], "CAPTCHA_FAILED"))).toMatch(/captcha/);
-  });
-  it("nộp hồ sơ: vé hết hạn quay về bước 2 và bỏ vé; lỗi tệp về bước 3", () => {
-    expect(submitFailure(new ApiError(400, "x", [], "EMAIL_TICKET_INVALID"))).toMatchObject({ step: 2, clearTicket: true });
-    expect(submitFailure(new ApiError(400, "Tệp lỗi", [], "DOCUMENT_FORMAT"))).toMatchObject({ step: 3, text: "Tệp lỗi" });
+  it("nộp hồ sơ: lỗi tệp và đồng ý về bước 2, lỗi captcha và giới hạn về bước 3", () => {
+    expect(submitFailure(new ApiError(400, "Tệp lỗi", [], "DOCUMENT_FORMAT"))).toMatchObject({ step: 2, text: "Tệp lỗi" });
+    expect(submitFailure(new ApiError(400, "x", [], "CONSENT_VERSION_MISMATCH")).step).toBe(2);
     expect(submitFailure(new ApiError(400, "x", [], "TAX_CODE_INVALID")).step).toBe(1);
-    expect(submitFailure(new ApiError(500, "Máy chủ lỗi")).step).toBe(4);
+    expect(submitFailure(new ApiError(400, "x", [], "PLAN_INVALID")).step).toBe(1);
+    expect(submitFailure(new ApiError(400, "x", [], "CAPTCHA_FAILED"))).toMatchObject({ step: 3, text: "Xác minh captcha chưa thành công. Vui lòng thử lại." });
+    expect(submitFailure(new ApiError(429, "x", [], "TOO_MANY_REQUESTS")).step).toBe(3);
+    expect(submitFailure(new ApiError(500, "Máy chủ lỗi")).step).toBe(3);
+  });
+  it("captcha không khả dụng: báo sự cố hệ thống, không nhắc captcha", () => {
+    expect(submitFailure(new ApiError(503, "x", [], "CAPTCHA_UNAVAILABLE"))).toEqual({ step: 3, text: "Hệ thống đăng ký đang gặp sự cố, vui lòng thử lại sau ít phút" });
   });
 });

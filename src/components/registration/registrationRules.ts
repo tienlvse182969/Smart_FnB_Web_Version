@@ -38,44 +38,28 @@ export const formatFileSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(byt
 
 export const apiCode = (error: unknown): string | null => (error instanceof ApiError ? error.code ?? null : null);
 
-/** Thông báo cho lỗi gửi/nhập OTP theo mã lỗi của BE. BE gộp sai mã, hết hạn và bị khoá thành một mã để không lộ thông tin. */
-export function otpErrorText(error: unknown): string {
-  switch (apiCode(error)) {
-    case "OTP_INVALID":
-      return "Mã không đúng, đã hết hạn hoặc đã bị khoá sau 5 lần nhập sai. Hãy gửi mã mới nếu cần.";
-    case "TOO_MANY_REQUESTS":
-      return "Bạn thao tác quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.";
-    case "CAPTCHA_FAILED":
-      return "Xác minh captcha chưa thành công. Vui lòng thử lại.";
-    case "CAPTCHA_UNAVAILABLE":
-      return "Chưa thể xác minh captcha lúc này. Vui lòng thử lại sau.";
-    default:
-      return error instanceof ApiError && error.status === 0 ? error.message : "Không xử lý được yêu cầu. Vui lòng thử lại.";
-  }
-}
-
-export type SubmitFailure = { step: 1 | 2 | 3 | 4; text: string; clearTicket?: boolean };
+/** Bước của wizard: 1 Thông tin, 2 Minh chứng, 3 Xem lại và nộp. */
+export type SubmitFailure = { step: 1 | 2 | 3; text: string };
 
 /** Quyết định quay về bước nào và nói gì khi nộp hồ sơ thất bại. */
 export function submitFailure(error: unknown): SubmitFailure {
   switch (apiCode(error)) {
-    case "EMAIL_TICKET_INVALID":
-      return { step: 2, clearTicket: true, text: "Phiên xác minh email đã hết hạn. Dữ liệu và tệp của bạn vẫn được giữ, chỉ cần xác minh lại email." };
     case "CAPTCHA_FAILED":
+      return { step: 3, text: "Xác minh captcha chưa thành công. Vui lòng thử lại." };
     case "CAPTCHA_UNAVAILABLE":
-      return { step: 4, text: "Xác minh captcha chưa thành công. Vui lòng thử lại." };
+      return { step: 3, text: "Hệ thống đăng ký đang gặp sự cố, vui lòng thử lại sau ít phút" };
     case "TAX_CODE_INVALID":
       return { step: 1, text: "Mã số thuế không hợp lệ với loại hình đã chọn." };
     case "PLAN_INVALID":
       return { step: 1, text: "Gói đã chọn không còn khả dụng. Vui lòng chọn lại." };
     case "CONSENT_VERSION_MISMATCH":
-      return { step: 3, text: "Nội dung đồng ý đã được cập nhật. Vui lòng đọc lại và đồng ý." };
+      return { step: 2, text: "Nội dung đồng ý đã được cập nhật. Vui lòng đọc lại và đồng ý." };
     case "TOO_MANY_REQUESTS":
-      return { step: 4, text: "Bạn nộp quá nhiều lần. Vui lòng thử lại sau." };
+      return { step: 3, text: "Bạn nộp quá nhiều lần. Vui lòng thử lại sau." };
     case "SUBMIT_CONFLICT":
-      return { step: 4, text: "Hệ thống đang xử lý một yêu cầu khác của bạn. Vui lòng thử lại sau vài giây." };
+      return { step: 3, text: "Hệ thống đang xử lý một yêu cầu khác của bạn. Vui lòng thử lại sau vài giây." };
     default:
-      if (/^DOCUMENT_/.test(apiCode(error) ?? "")) return { step: 3, text: error instanceof ApiError ? error.message : "Tệp minh chứng không hợp lệ." };
-      return { step: 4, text: error instanceof ApiError && error.message ? error.message : "Không gửi được hồ sơ. Vui lòng thử lại." };
+      if (/^DOCUMENT_/.test(apiCode(error) ?? "")) return { step: 2, text: error instanceof ApiError ? error.message : "Tệp minh chứng không hợp lệ." };
+      return { step: 3, text: error instanceof ApiError && error.message ? error.message : "Không gửi được hồ sơ. Vui lòng thử lại." };
   }
 }
