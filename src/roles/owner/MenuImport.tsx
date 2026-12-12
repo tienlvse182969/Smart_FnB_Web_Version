@@ -11,7 +11,9 @@ import {
   Progress,
   Select,
   Space,
+  Switch,
   Table,
+  Tooltip,
   Typography,
   Upload,
   type UploadFile,
@@ -21,6 +23,7 @@ import SparkleGlow from "../../components/SparkleGlow"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   extrasApi,
+  menuApi,
   optionsApi,
   advancedMenuApi,
   showApiError,
@@ -36,8 +39,19 @@ import { branchTitle } from "../../lib/branchTitle";
 import { useAppStore } from "../../store"
 import { palette } from "../../theme"
 import { PageHeader } from "../../components/bits"
+import {
+  checkDraftDuplicates,
+  rowKey,
+  syncExistingItemIds,
+  type ExistingMenuItem,
+} from "./menuImportDuplicates"
 
 const backendOrigin = API_BASE_URL.replace(/\/api(?:\/v\d+)?\/?$/, "")
+const actionLabel: Record<MenuImportDraftItem["action"], string> = {
+  CREATE: "Tạo mới",
+  UPDATE_PRICE: "Cập nhật giá",
+  SKIP: "Bỏ qua",
+}
 const importKey = (chainId: string, excel: boolean) => `smartfnb_menu_import_${chainId}${excel ? "_excel" : ""}`
 
 export default function MenuImport() {
@@ -81,6 +95,28 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
           detailEditor.itemIndex
         ]
       : undefined
+
+  // Menu hiện có để báo món trùng ngay khi sửa bản nháp.
+  const [menuItems, setMenuItems] = useState<ExistingMenuItem[] | null>(null)
+  const [onlyIssues, setOnlyIssues] = useState(false)
+  const reviewing = record?.status === "WAITING_REVIEW"
+  useEffect(() => {
+    let current = true
+    setMenuItems(null)
+    if (reviewing && chainId) {
+      menuApi
+        .listItems(chainId)
+        .then((items) => { if (current) setMenuItems(items) })
+        .catch(() => { /* Không tải được: backend vẫn chặn khi nhập. */ })
+    }
+    return () => { current = false }
+  }, [reviewing, chainId])
+  const duplicates = useMemo(
+    () => (draft && menuItems ? checkDraftDuplicates(draft, menuItems) : null),
+    [draft, menuItems],
+  )
+  const withExistingIds = (value: MenuImportDraft) =>
+    menuItems ? syncExistingItemIds(value, menuItems) : value
 
   const patchDetails = (patch: Partial<MenuImportDraftItem>) => {
     if (detailEditor && draft) setDraft(updateItem(draft, detailEditor.categoryIndex, detailEditor.itemIndex, patch))
@@ -155,7 +191,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
       const next = await advancedMenuApi.updateMenuImportDraft(
         chainId,
         record.id,
-        draft,
+        withExistingIds(draft),
       )
       setRecord(next)
       message.success("Đã lưu bản nháp")
@@ -177,9 +213,10 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
       onOk: async () => {
         try {
           setBusy(true)
+          const reviewed = withExistingIds(draft)
           await advancedMenuApi.updateMenuImportDraft(chainId, record.id, {
-            ...draft,
-            categories: draft.categories.map(category => ({
+            ...reviewed,
+            categories: reviewed.categories.map(category => ({
               ...category,
               items: category.items.map(item => ({
                 ...item,
@@ -416,16 +453,37 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                   >
                     Lưu nháp
                   </Button>
-                  <Button
-                    type="primary"
-                    icon={<Save size={15} />}
-                    loading={busy}
-                    onClick={commit}
-                  >
-                    Nhập vào menu
-                  </Button>
+                  <Tooltip title={duplicates?.problemCount ? "Sửa các dòng báo đỏ trước khi nhập" : undefined}>
+                    <Button
+                      type="primary"
+                      icon={<Save size={15} />}
+                      loading={busy}
+                      disabled={Boolean(duplicates?.problemCount)}
+                      onClick={commit}
+                    >
+                      Nhập vào menu
+                    </Button>
+                  </Tooltip>
                 </Space>
               </Space>
+              {duplicates && duplicates.rows.size > 0 && (
+                <Alert
+                  type={duplicates.problemCount ? "error" : "info"}
+                  showIcon
+                  data-testid="import-duplicates"
+                  message={[
+                    duplicates.existingCount && `${duplicates.existingCount} món đã có trong menu`,
+                    duplicates.problemCount && `${duplicates.problemCount} dòng cần sửa trước khi nhập`,
+                  ].filter(Boolean).join(" · ")}
+                  action={
+                    <Space size={6}>
+                      <Switch size="small" checked={onlyIssues} onChange={setOnlyIssues} aria-label="Chỉ hiện dòng trùng" />
+                      <span style={{ fontSize: 12 }}>Chỉ hiện dòng trùng</span>
+                    </Space>
+                  }
+                  style={{ marginBottom: 12 }}
+                />
+              )}
               {draft.unresolved.length > 0 && (
                 <Alert
                   type="warning"
@@ -438,7 +496,8 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
               {draft.categories.length === 0 ? (
                 <Empty description="AI chưa nhận dạng được món nào" />
               ) : (
-                draft.categories.map((category, categoryIndex) => (
+                draft.categories.map((category, categoryIndex) => onlyIssues && duplicates &&
+                  !category.items.some((_, itemIndex) => duplicates.rows.has(rowKey(categoryIndex, itemIndex))) ? null : (
                   <Card
                     key={`${category.name}-${categoryIndex}`}
                     size="small"
@@ -463,15 +522,22 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                       size="small"
                       scroll={{ x: 980 }}
                       dataSource={category.items}
+                      onRow={(_, itemIndex) =>
+                        onlyIssues && duplicates && !duplicates.rows.has(rowKey(categoryIndex, itemIndex ?? -1))
+                          ? { style: { display: "none" } }
+                          : {}
+                      }
                       columns={[
                         {
                           title: "Món",
                           width: 180,
-                          render: (_, item, itemIndex) => (
+                          render: (_, item, itemIndex) => {
+                            const check = duplicates?.rows.get(rowKey(categoryIndex, itemIndex))
+                            return (
                             <div>
                               <Input
                                 value={item.name}
-                                status={item.warning ? "warning" : undefined}
+                                status={check?.problem ? "error" : check?.info || (!duplicates && item.warning) ? "warning" : undefined}
                                 onChange={(event) =>
                                   setDraft(
                                     updateItem(draft, categoryIndex, itemIndex, {
@@ -480,16 +546,39 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                                   )
                                 }
                               />
-                              {item.warning && (
-                                <Typography.Text
-                                  type="warning"
-                                  style={{ fontSize: 11 }}
-                                >
+                              {check?.problem ? (
+                                <div data-testid="import-row-problem">
+                                  <Typography.Text type="danger" style={{ fontSize: 11 }}>
+                                    {check.problem}
+                                  </Typography.Text>
+                                  <Space size={4} wrap>
+                                    {check.fixes.map((action) => (
+                                      <Button
+                                        key={action}
+                                        size="small"
+                                        type="link"
+                                        style={{ padding: 0, fontSize: 11 }}
+                                        onClick={() =>
+                                          setDraft(updateItem(draft, categoryIndex, itemIndex, { action }))
+                                        }
+                                      >
+                                        {actionLabel[action]}
+                                      </Button>
+                                    ))}
+                                  </Space>
+                                </div>
+                              ) : check?.info ? (
+                                <Typography.Text type="warning" style={{ fontSize: 11 }}>
+                                  {check.info}
+                                </Typography.Text>
+                              ) : !duplicates && item.warning ? (
+                                <Typography.Text type="warning" style={{ fontSize: 11 }}>
                                   {item.warning}
                                 </Typography.Text>
-                              )}
+                              ) : null}
                             </div>
-                          ),
+                            )
+                          },
                         },
                         {
                           title: "Giá",
@@ -522,11 +611,11 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                                   }),
                                 )
                               }
-                              options={[
-                                { value: "CREATE", label: "Tạo mới" },
-                                { value: "UPDATE_PRICE", label: "Cập nhật giá" },
-                                { value: "SKIP", label: "Bỏ qua" },
-                              ]}
+                              status={duplicates?.rows.get(rowKey(categoryIndex, itemIndex))?.problem ? "error" : undefined}
+                              options={(["CREATE", "UPDATE_PRICE", "SKIP"] as const).map((value) => ({
+                                value,
+                                label: actionLabel[value],
+                              }))}
                             />
                           ),
                         },
