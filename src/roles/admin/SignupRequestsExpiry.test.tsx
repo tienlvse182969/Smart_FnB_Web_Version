@@ -78,6 +78,22 @@ describe("hồ sơ đã quá hạn duyệt", () => {
   });
 });
 
+describe("link vừa được cấp lại", () => {
+  it("LINK_ALREADY_RENEWED: báo giờ cấp link, tải lại hồ sơ, không báo lỗi chung", async () => {
+    const { get } = await open("APPROVED", { approvalExpiresAt: day(10) });
+    fireEvent.click(await screen.findByText("Quán A"));
+    const resend = (await screen.findByRole("button", { name: "Gửi lại link kích hoạt" })) as HTMLButtonElement;
+    const error = new ApiError(409, "x", [], "LINK_ALREADY_RENEWED");
+    (error as { body: unknown }).body = { issuedAt: "2026-12-12T03:04:00.000Z" };
+    vi.spyOn(staffApi, "resendActivation").mockRejectedValue(error);
+    fireEvent.change(screen.getByPlaceholderText("Ghi chú hỗ trợ bắt buộc"), { target: { value: "Khách gọi điện" } });
+    const before = get.mock.calls.length;
+    fireEvent.click(resend);
+    expect(await screen.findByText(/Vừa có liên kết mới lúc/)).toBeTruthy();
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(before));
+  });
+});
+
 describe("hồ sơ hết hạn", () => {
   it("nhãn phân biệt hết hạn bổ sung và hết hạn duyệt", async () => {
     await open("EXPIRED", {}, { expiredReason: "APPROVAL_TIMEOUT" });

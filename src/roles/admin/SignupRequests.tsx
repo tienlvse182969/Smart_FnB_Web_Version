@@ -169,6 +169,10 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
         // BE là bên quyết định hạn duyệt: tải lại để màn hiện đúng trạng thái đã khoá.
         message.warning("Hồ sơ đã quá hạn duyệt (30 ngày) nên không thể gửi lại link hay đổi gói.");
         try { setDetail(await reviewApi.getRegistration(detail.id)); } catch { /* giữ nguyên */ }
+      } else if (err instanceof ApiError && err.code === "LINK_ALREADY_RENEWED") {
+        const body = err.body as { issuedAt?: string } | null;
+        message.warning(`Vừa có liên kết mới lúc ${body?.issuedAt ? formatDateTime(body.issuedAt) : "vài phút trước"}. Đã tải lại hồ sơ.`);
+        try { setDetail(await reviewApi.getRegistration(detail.id)); } catch { /* giữ nguyên */ }
       } else showApiError(message.error, err, "Không thực hiện được yêu cầu hỗ trợ");
     }
     finally { setSupportSaving(false); }
