@@ -16,8 +16,8 @@ export interface ChartSeries {
   values: number[]
 }
 
-/** Series đầu tiên (series chính) dùng màu nhấn của chuỗi; các series sau lấy bảng màu phân biệt cố định. */
-export const seriesColor = (index: number) => (index === 0 ? palette.chartMain : CHART_SERIES[index % CHART_SERIES.length])
+/** Mỗi chi nhánh dùng một màu phân loại cố định để các đường dễ phân biệt. */
+export const seriesColor = (index: number) => CHART_SERIES[index % CHART_SERIES.length]
 
 const HEIGHT = 184
 const LEFT = 68

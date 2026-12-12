@@ -13,9 +13,11 @@ import {
   Table,
   Tag,
 } from "antd"
-import { Banknote, Coins, Hourglass, ReceiptText, Undo2, Wallet } from "lucide-react"
+import { Banknote, ReceiptText, Undo2, Wallet } from "lucide-react"
 import dayjs from "dayjs"
-import { AccentBadge, PageHeader, SectionTitle, ShareBar, StatCard } from "../../components/bits"
+import { AccentBadge, PageHeader, SectionTitle, ShareBar } from "../../components/bits"
+import DashboardKpi from "../../components/DashboardKpi"
+import DashboardPaymentMix from "../../components/DashboardPaymentMix"
 import GreetingTitle from "../../components/GreetingTitle"
 import NoBranchState from "./NoBranchState"
 import { useAppStore } from "../../store"
@@ -86,6 +88,7 @@ export default function Reports() {
     "items",
   )
   const [expanded, setExpanded] = useState(false)
+  const [detailTab, setDetailTab] = useState("ledger")
   const [productSort, setProductSort] = useState<"quantity" | "revenue">("quantity")
   const [metric, setMetric] = useState<"revenue" | "orders">("revenue")
   /** OW-08: gói có so sánh đa chi nhánh vẽ mỗi chi nhánh một đường trên cùng trục; "Tổng chuỗi" gộp lại thành một đường. */
@@ -185,7 +188,7 @@ export default function Reports() {
       : branchTitle(branches.find((b) => b.id === branchId)?.name || "Chi nhánh")
 
   return (
-    <div>
+    <div className="report-dashboard">
       <GreetingTitle />
       <PageHeader
         large={false}
@@ -289,8 +292,8 @@ export default function Reports() {
         <KpiRow comparison={comparison.data} previous={previous.error ? undefined : previous.data} />
       </SectionState>
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col span={24}>
-          <Card title="Doanh thu theo thời gian">
+        <Col xs={24} xl={branchId === ALL_BRANCHES ? 15 : 24}>
+          <Card title="Doanh thu theo thời gian" style={{ height: "100%" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               <Segmented
                 value={metric}
@@ -330,8 +333,8 @@ export default function Reports() {
           </Card>
         </Col>
         {branchId === ALL_BRANCHES && (
-          <Col span={24}>
-            <Card title="Doanh thu theo chi nhánh">
+          <Col xs={24} xl={9}>
+            <Card title="Doanh thu theo chi nhánh" style={{ height: "100%" }}>
               <SectionState section={comparison}>
                 <BranchRanking
                   ranks={ranks}
@@ -420,8 +423,10 @@ export default function Reports() {
             <SectionState section={payments}>
               {total > 0 ? (
                 <>
-                  <p>Theo số tiền ghi nhận trước hoàn</p>
-                  {methods.map((row) => {
+                  <DashboardPaymentMix label="Trước hoàn" rows={methods.map(row => ({ name: paymentMethodInfo(row.method).label, value: parseAmount(row.grossSettledAmount) }))} />
+                  <details className="dashboard-payment-details">
+                    <summary>Xem chi tiết thanh toán</summary>
+                    {methods.map((row) => {
                     const percent =
                       (100 * parseAmount(row.grossSettledAmount)) / total
                     return (
@@ -439,7 +444,8 @@ export default function Reports() {
                         <ShareBar label={row.method} max={100} value={percent} />
                       </div>
                     )
-                  })}
+                    })}
+                  </details>
                 </>
               ) : (
                 <p>Chưa có tiền thanh toán trong kỳ.</p>
@@ -448,11 +454,17 @@ export default function Reports() {
           </Card>
         </Col>
         <Col span={24}>
-          <LedgerByBranch chainId={chainId ?? undefined} range={range} />
-          <Card title="Đơn huỷ và hoàn tiền">
-            <SectionState section={cancellations}>
-              <CancellationsSection data={cancellations.data} />
-            </SectionState>
+          <Card title="Đối soát và đơn huỷ">
+            <Segmented className="dashboard-detail-tabs" value={detailTab} onChange={setDetailTab}
+              options={[{ label: "Sổ giao dịch", value: "ledger" }, { label: "Đơn huỷ & hoàn tiền", value: "cancel" }]} />
+            <div hidden={detailTab !== "ledger"}>
+              <LedgerByBranch chainId={chainId ?? undefined} range={range} />
+            </div>
+            <div hidden={detailTab !== "cancel"}>
+              <SectionState section={cancellations}>
+                <CancellationsSection data={cancellations.data} />
+              </SectionState>
+            </div>
           </Card>
         </Col>
       </Row>
@@ -538,7 +550,7 @@ function BranchRanking({
 }
 
 const personName = (p: { firstName?: string; lastName?: string; employeeCode?: string } | null) =>
-  p ? [p.firstName, p.lastName].filter(Boolean).join(" ").trim() || p.employeeCode || "—" : "—"
+  p ? [p.firstName, p.lastName].filter(Boolean).join(" ").trim() || p.employeeCode || "Chưa ghi nhận" : "Chưa ghi nhận"
 
 /** BR-50: hoàn tiền trừ vào ngày huỷ; mục này cho biết đơn nào bị huỷ, ai huỷ và ai hoàn. */
 function CancellationsSection({ data }: { data?: ReportCancellations }) {
@@ -560,12 +572,12 @@ function CancellationsSection({ data }: { data?: ReportCancellations }) {
         columns={[
           { title: "Chi nhánh", render: (_, row) => branchTitle(row.branch.name) },
           { title: "Mã đơn", dataIndex: "orderCode" },
-          { title: "Thời điểm huỷ", dataIndex: "cancelledAt", render: (v: string | null) => formatDateTime(v) },
+          { title: "Thời điểm huỷ", dataIndex: "cancelledAt", render: (v: string | null) => v ? formatDateTime(v) : "Chưa ghi nhận" },
           { title: "Tổng tiền", dataIndex: "totalAmount", align: "right", render: (v: string) => formatVnd(v) },
-          { title: "Đã hoàn", dataIndex: "refundAmount", align: "right", render: (v: string) => (parseAmount(v) > 0 ? formatVnd(v) : "—") },
+          { title: "Đã hoàn", dataIndex: "refundAmount", align: "right", render: (v: string) => (parseAmount(v) > 0 ? formatVnd(v) : "Không phát sinh") },
           { title: "Người huỷ", render: (_, row) => personName(row.cancelledBy) },
-          { title: "Người hoàn", render: (_, row) => [...new Set(row.refunds.map((r) => personName(r.completedBy)).filter((n) => n !== "—"))].join(", ") || "—" },
-          { title: "Lý do", dataIndex: "reason", render: (v: string | null) => v ?? "—" },
+          { title: "Người hoàn", render: (_, row) => [...new Set(row.refunds.map((r) => personName(r.completedBy)).filter((n) => n !== "Chưa ghi nhận"))].join(", ") || "Chưa ghi nhận" },
+          { title: "Lý do", dataIndex: "reason", render: (v: string | null) => v ?? "Chưa có thông tin" },
         ]}
       />
     </div>
@@ -610,7 +622,7 @@ function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; prev
   const tiles = [
     {
       key: "revenue",
-      label: "Doanh thu (sau hoàn)",
+      label: "Doanh thu thuần",
       value: formatVnd(k.netRevenue),
       hint: `Gộp ${formatVnd(k.grossRevenue)} · đã hoàn ${formatVnd(k.refundAmount)}`,
       icon: <Banknote size={16} />,
@@ -626,47 +638,31 @@ function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; prev
     },
     {
       key: "aov",
-      label: "Giá trị đơn trung bình",
+      label: "TB đơn hàng",
       value:
-        k.averageOrderValue === null ? "—" : formatVnd(k.averageOrderValue),
+        k.averageOrderValue === null ? "Chưa có dữ liệu" : formatVnd(k.averageOrderValue),
       hint: k.averageOrderValue === null ? undefined : "đơn hoàn tất, không tính đơn huỷ",
       icon: <Wallet size={16} />,
       delta: delta(k.averageOrderValue, p?.averageOrderValue, true, formatVnd),
     },
     {
       key: "cancelled",
-      label: "Đơn huỷ sau thanh toán",
-      value: formatCount(k.paidCancellationCount),
-      hint: `Số tiền hoàn ${formatVnd(k.refundAmount)} (trừ vào ngày huỷ)`,
+      label: "Đã trừ hoàn tiền",
+      value: formatVnd(k.refundAmount),
+      hint: <>{formatCount(k.paidCancellationCount)} đơn huỷ sau thanh toán · <span data-testid="report-kpi-pending">Chờ hoàn {formatVnd(k.pendingRefundAmount)}</span></>,
       icon: <Undo2 size={16} />,
       delta: delta(k.refundAmount, p?.refundAmount, false),
-    },
-    {
-      key: "cash-refund",
-      label: "Tiền mặt đã hoàn",
-      // BR-81, BR-83: mọi khoản hoàn đều là tiền mặt tại quầy, bất kể đơn gốc trả tiền mặt hay QR, nên đây là TỔNG hoàn BE gom theo
-      // ngày huỷ (totals.refundAmount). BE chưa có số "tiền mặt đã hoàn" riêng.
-      value: formatVnd(k.refundAmount),
-      icon: <Coins size={16} />,
-    },
-    {
-      key: "pending",
-      label: "Đang chờ hoàn",
-      value: formatVnd(k.pendingRefundAmount),
-      icon: <Hourglass size={16} />,
     },
   ]
 
   return (
-    <Row gutter={[16, 16]}>
+    <div className="dashboard-kpi-grid">
       {tiles.map((tile) => (
-        <Col
-          xs={12}
-          md={8}
+        <div
           key={tile.key}
           data-testid={`report-kpi-${tile.key}`}
         >
-          <StatCard large
+          <DashboardKpi
             label={tile.label}
             value={tile.value}
             hint={tile.hint}
@@ -674,8 +670,8 @@ function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; prev
             emphasis={tile.emphasis}
             delta={"delta" in tile ? tile.delta : undefined}
           />
-        </Col>
+        </div>
       ))}
-    </Row>
+    </div>
   )
 }
