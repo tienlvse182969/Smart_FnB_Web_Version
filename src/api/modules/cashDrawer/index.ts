@@ -1,0 +1,129 @@
+/**
+ * Module cash_drawer — két tiền mặt theo quầy (Store Manager). Két gắn với quầy, không có ca: số dư chạy liên tục,
+ * mỗi lần Thu ngân chốt két mở một kỳ đối soát mới. Sổ chỉ ghi thêm, không sửa số đã chốt.
+ * Cờ `VITE_API_CASH_DRAWER=mock` dùng dữ liệu mẫu trong trình duyệt.
+ */
+import { defineApi } from "../../define";
+import { cashDrawerMock } from "./mock";
+import { cashDrawerReal } from "./real";
+
+export type MovementKind = "SALE" | "REFUND" | "CASH_IN" | "CASH_OUT";
+export type CashReason = "OPERATING" | "SAFE_DROP" | "CHANGE_FLOAT" | "BACKFILL" | "OTHER";
+export type VarianceStatus = "OK" | "NEEDS_EXPLANATION" | "EXPLAINED" | "RESOLVED";
+export type Resolution = "BACKFILL" | "STAFF_COMPENSATION" | "ACCEPT_LOSS" | "REJECT";
+
+export interface DrawerTotals {
+  sales: number;
+  refunds: number;
+  cashIn: number;
+  cashOut: number;
+  expected: number;
+}
+
+export interface DrawerMovement {
+  id: string;
+  kind: MovementKind;
+  amount: number;
+  at: string;
+  actorName: string | null;
+  orderCode: string | null;
+  callNumber: number | null;
+  reason: CashReason | null;
+  note: string | null;
+}
+
+export interface DrawerStation {
+  id: string;
+  name: string;
+  /** Chưa khởi tạo két: Store Manager khai báo tiền ban đầu trước khi quầy dùng tiền mặt. */
+  initialized: boolean;
+  periodStartedAt: string | null;
+  openingAmount: number;
+  /** Mức để lại mặc định khi chốt két ở quầy này. */
+  defaultKeep: number;
+  totals: DrawerTotals | null;
+  activityCount: number;
+  /** Thu ngân đã đếm lần 1 bị lệch, đang chờ đếm lại. */
+  recountPending: boolean;
+}
+
+export interface DrawerCount {
+  id: string;
+  stationId: string;
+  stationName: string;
+  countedAt: string;
+  countedBy: string | null;
+  /** Store Manager tự đứng quầy và chốt → không được tự duyệt chênh lệch, chuyển Brand Manager. */
+  countedBySelf: boolean;
+  expected: number;
+  counted: number;
+  variance: number;
+  attempts: { attempt: number; amount: number }[];
+  /** null khi Thu ngân đã đếm nhưng chưa chọn số để lại. */
+  kept: number | null;
+  handover: number | null;
+  closed: boolean;
+  /** Số tiền Store Manager đếm được khi nhận tiền nộp về; null = chưa nhận. */
+  handoverReceived: number | null;
+  handoverReceivedAt: string | null;
+  handoverReceivedBy: string | null;
+  varianceStatus: VarianceStatus;
+  explanation: string | null;
+  resolution: Resolution | null;
+  resolutionNote: string | null;
+  resolvedBy: string | null;
+}
+
+/** Khoản chi vượt hạn mức của Thu ngân, chờ Store Manager duyệt. */
+export interface DrawerRequest {
+  id: string;
+  stationId: string;
+  stationName: string;
+  kind: "CASH_IN" | "CASH_OUT";
+  reason: CashReason;
+  requestedAt: string;
+  requestedBy: string | null;
+  amount: number;
+  note: string;
+}
+
+export interface DrawerPolicy {
+  blindCount: boolean;
+  defaultKeep: number;
+  cashierSpendLimit: number;
+  autoAcceptVariance: number;
+  recountThreshold: number;
+}
+
+export interface CashDrawerOverview {
+  policy: DrawerPolicy;
+  stations: DrawerStation[];
+  counts: DrawerCount[];
+  requests: DrawerRequest[];
+}
+
+export interface DrawerActivities {
+  periodStartedAt: string;
+  openingAmount: number;
+  totals: DrawerTotals;
+  movements: DrawerMovement[];
+}
+
+export interface CashDrawerApi {
+  /** Két của mọi quầy đang hoạt động trong chi nhánh, 100 lần chốt gần nhất và yêu cầu chờ duyệt. */
+  getOverview(): Promise<CashDrawerOverview>;
+  /** Giao dịch tiền mặt trong kỳ hiện tại của một quầy. */
+  getActivities(stationId: string): Promise<DrawerActivities>;
+  /** 409 nếu quầy đã có két. */
+  initDrawer(stationId: string, openingAmount: number, defaultKeep?: number): Promise<void>;
+  updateKeep(stationId: string, defaultKeep: number): Promise<void>;
+  /** Nạp tiền lẻ (CASH_IN · CHANGE_FLOAT) hoặc rút cất két sắt (CASH_OUT · SAFE_DROP); 400 nếu rút quá số dự kiến. */
+  addMovement(stationId: string, input: { kind: "CASH_IN" | "CASH_OUT"; reason: CashReason; amount: number; note: string }): Promise<void>;
+  /** Từ chối phải có ghi chú. */
+  reviewRequest(movementId: string, approve: boolean, note?: string): Promise<void>;
+  receiveHandover(countId: string, receivedAmount: number): Promise<void>;
+  /** 403 nếu chính Store Manager là người chốt lần này. */
+  resolveCount(countId: string, resolution: Resolution, note: string): Promise<void>;
+}
+
+export const cashDrawerApi = defineApi<CashDrawerApi>("cash_drawer", { real: cashDrawerReal, mock: cashDrawerMock });
