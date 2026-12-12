@@ -32,7 +32,7 @@ describe("cash drawer mapper", () => {
     const overview = mapOverview({
       policy: { blindCount: true, defaultKeep: 500000, cashierSpendLimit: 100000, autoAcceptVariance: 5000, recountThreshold: 10000 },
       drawers: [
-        { station: { id: "s1", name: "Quầy 1" }, initialized: true, periodStartedAt: "2026-12-12T01:00:00.000Z", openingAmount: "500000.00", defaultKeep: "300000", totals: { cashSales: "85000", cashRefunds: "40000", cashIn: "0", cashOut: "50000", expected: "495000" }, activityCount: 3, recountPending: false },
+        { station: { id: "s1", name: "Quầy 1" }, initialized: true, periodStartedAt: "2026-12-12T01:00:00.000Z", openingAmount: "500000.00", defaultKeep: "300000", totals: { cashSales: "85000", cashRefunds: "40000", cashIn: "0", cashOut: "50000", expected: "495000" }, activityCount: 3, recountPending: false, lowFloat: true },
         { station: { id: "s2", name: "Quầy 2" }, initialized: false },
       ],
       counts: [{ id: "c1", stationId: "s1", stationName: "Quầy 1", countedAt: "2026-12-12T02:00:00.000Z", expectedAmount: "495000", countedAmount: "475000", variance: "-20000", attempts: [{ attempt: 1, amount: 470000 }], keptAmount: null, handoverAmount: null, closedAt: null, varianceStatus: "NEEDS_EXPLANATION", countedBySelf: false }],
@@ -41,6 +41,8 @@ describe("cash drawer mapper", () => {
     expect(overview.stations[0].totals?.expected).toBe(495_000);
     expect(overview.stations[0].defaultKeep).toBe(300_000);
     expect(overview.stations[1].totals).toBeNull();
+    expect(overview.stations[0].lowFloat).toBe(true);
+    expect(overview.stations[1].lowFloat).toBe(false);
     expect(overview.counts[0]).toMatchObject({ variance: -20_000, kept: null, closed: false });
   });
 });

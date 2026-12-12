@@ -30,7 +30,7 @@ type MockMovement = DrawerMovement & { stationId: string };
 type MockChain = { policyIsDefault: boolean; policyUpdatedAt: string | null; otherCounts: ChainDrawerCount[]; resolvedByBm: string[] };
 type MockState = { policy: DrawerPolicy; stations: MockStation[]; movements: MockMovement[]; counts: DrawerCount[]; requests: DrawerRequest[]; chain: MockChain };
 
-const DEFAULT_POLICY: DrawerPolicy = { blindCount: true, defaultKeep: 500_000, cashierSpendLimit: 100_000, autoAcceptVariance: 5_000, recountThreshold: 10_000 };
+const DEFAULT_POLICY: DrawerPolicy = { blindCount: true, defaultKeep: 500_000, cashierSpendLimit: 100_000, autoAcceptVariance: 5_000, recountThreshold: 10_000, minChangeFloat: 200_000 };
 const BRAND_MANAGER = "Nguyễn Hoàng Long";
 const HOME_BRANCH = { id: "b-1", name: "Chi nhánh Quận 1" };
 const OTHER_BRANCH = { id: "b-2", name: "Chi nhánh Thủ Đức" };
@@ -247,7 +247,13 @@ export const cashDrawerMock: CashDrawerApi = {
       policy: state.policy,
       stations: state.stations.map((s) => {
         const period = s.initialized ? periodOf(s) : null;
-        return { ...s, totals: period?.totals ?? null, activityCount: period?.movements.length ?? 0, recountPending: false };
+        return {
+          ...s,
+          totals: period?.totals ?? null,
+          activityCount: period?.movements.length ?? 0,
+          recountPending: false,
+          lowFloat: period ? period.totals.expected < state.policy.minChangeFloat : false,
+        };
       }),
       counts: [...state.counts].sort((a, b) => b.countedAt.localeCompare(a.countedAt)),
       requests: state.requests,
@@ -377,10 +383,11 @@ function homeBranch(counts: ChainDrawerCount[]): ChainBranchDrawers {
     drawerCount: drawers.length,
     cashInDrawers: drawers.reduce((sum, s) => sum + periodOf(s).totals.expected, 0),
     overdueCount: drawers.filter((s) => s.periodStartedAt && Date.now() - new Date(s.periodStartedAt).getTime() > 24 * 60 * 60 * 1000).length,
+    lowFloatCount: drawers.filter((s) => periodOf(s).totals.expected < state.policy.minChangeFloat).length,
     ...summarize(HOME_BRANCH, counts),
   };
 }
 
 function otherBranch(counts: ChainDrawerCount[]): ChainBranchDrawers {
-  return { ...OTHER_BRANCH, stationCount: 2, drawerCount: 2, cashInDrawers: 1_340_000, overdueCount: 0, ...summarize(OTHER_BRANCH, counts) };
+  return { ...OTHER_BRANCH, stationCount: 2, drawerCount: 2, cashInDrawers: 1_340_000, overdueCount: 0, lowFloatCount: 1, ...summarize(OTHER_BRANCH, counts) };
 }
