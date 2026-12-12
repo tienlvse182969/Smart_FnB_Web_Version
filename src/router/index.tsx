@@ -17,6 +17,7 @@ import SignupPage from "../components/landing/SignupPage"
 import LoginScreen from "../auth/LoginScreen"
 import SetupPasswordScreen from "../auth/SetupPasswordScreen"
 import ActivationScreen from "../auth/ActivationScreen"
+import TrackingScreen from "../components/registration/TrackingScreen";
 import DisplayLayout from "../display/DisplayLayout"
 import CallScreen from "../display/CallScreen"
 import CustomerDisplayScreen from "../display/CustomerDisplayScreen"
@@ -111,6 +112,7 @@ export function buildRoutes(flags: RouteFlags): RouteObject[] {
     element: <SetupPasswordScreen />,
   },
   { path: "/activate", element: <ActivationScreen /> },
+  { path: "/registration/track", element: <TrackingScreen /> },
   // Công khai: link chính sách quyền riêng tư khai báo trên Google Play cho app Staff và Backscreen.
   { path: "/privacy", element: <PrivacyPolicyPage /> },
   { path: "/privacy-policy", element: <Navigate to="/privacy" replace /> },
