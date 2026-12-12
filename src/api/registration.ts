@@ -19,11 +19,8 @@ export type RegistrationRequirements = {
   businessTypes: RegistrationBusinessType[];
   expectedBranchCount: { min: number; max: number };
   documents: { required: RegistrationDocumentType[]; formats: string[]; maxBytes: number };
-  otp: { length: number; expiresInSeconds: number; resendAfterSeconds: number };
 };
 
-export type OtpSendResult = { sent: true; resendAfterSeconds: number; expiresInSeconds: number };
-export type OtpTicket = { ticket: string; expiresAt: string };
 
 export type SubmitFields = {
   businessName: string;
@@ -36,7 +33,6 @@ export type SubmitFields = {
   representativeEmail: string;
   representativePhone: string;
   consentVersion: string;
-  emailTicket: string;
   turnstileToken?: string;
 };
 
@@ -72,7 +68,6 @@ export function buildSubmitForm(fields: SubmitFields, files: Record<Registration
   form.set("representativePhone", fields.representativePhone.trim());
   form.set("consent", "true");
   form.set("consentVersion", fields.consentVersion);
-  form.set("emailTicket", fields.emailTicket);
   if (fields.turnstileToken) form.set("turnstileToken", fields.turnstileToken);
   for (const type of DOCUMENT_TYPES) form.set(type, files[type], files[type].name);
   return form;
@@ -102,10 +97,6 @@ function upload<T>(path: string, form: FormData, onProgress?: (percent: number) 
 
 export const registrationApi = {
   requirements: () => request<RegistrationRequirements>(`${base}/requirements`, { anonymous: true }),
-  sendOtp: (email: string, turnstileToken?: string) =>
-    request<OtpSendResult>(`${base}/otp/send`, { method: "POST", anonymous: true, body: { email: email.trim().toLowerCase(), turnstileToken } }),
-  verifyOtp: (email: string, code: string) =>
-    request<OtpTicket>(`${base}/otp/verify`, { method: "POST", anonymous: true, body: { email: email.trim().toLowerCase(), code } }),
   submit: (form: FormData, onProgress?: (percent: number) => void) => upload<{ received: true; message: string }>(base, form, onProgress),
 
   tracking: (token: string) => request<TrackingView>(`${base}/tracking?token=${encodeURIComponent(token)}`, { anonymous: true }),

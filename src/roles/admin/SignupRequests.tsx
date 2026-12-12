@@ -238,7 +238,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
         title={detail?.businessName ?? "Chi tiết hồ sơ"}
         open={!!openId}
         onClose={() => setOpenId(null)}
-        width={460}
+        width={720}
         cancelText="Đóng"
         footer={
           detail?.status === "PENDING" ? (
@@ -258,31 +258,28 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
       >
         {detail && (
           <>
-            <div style={{ marginBottom: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
               <RegistrationChip status={detail.status} />
+              <span style={{ fontSize: 12.5, color: palette.textMuted }}>Nộp lúc {formatDateTime(detail.createdAt)}</span>
             </div>
-            <Field label="Mã hồ sơ">{detail.applicationCode}</Field>
-            <Field label="Mã số thuế">{dash(detail.taxCode)}</Field>
-            <TaxCodeWarning matches={detail.taxCodeMatches} />
-            <Field label="Loại hình">{detail.businessType === "HOUSEHOLD" ? "Hộ kinh doanh" : detail.businessType === "ENTERPRISE" ? "Doanh nghiệp" : "—"}</Field>
-            <Field label="Số chi nhánh dự kiến">{dash(detail.expectedBranchCount)}</Field>
-            <Field label="Địa chỉ trụ sở">
-              {dash(detail.headquartersAddress)}
-            </Field>
-            <Field label="Người đại diện">{detail.representativeName}</Field>
-            <Field label="Email">{detail.representativeEmail}</Field>
-            <Field label="Điện thoại">{detail.representativePhone}</Field>
-            {detail.status === "PENDING" && (
-              <Field label="Gói mong muốn">{detail.requestedPlan?.name ?? "Chưa chọn"}</Field>
-            )}
-            {detail.requestedPlan && (
-              <Field label="Gói từng yêu cầu">
-                {`${detail.requestedPlan.name} · ${formatVnd(detail.requestedPlan.monthlyPrice)}/tháng`}
+            <DetailSection title="Doanh nghiệp">
+              <Field label="Mã hồ sơ">{detail.applicationCode}</Field>
+              <Field label="Mã số thuế">{dash(detail.taxCode)}</Field>
+              <Field label="Loại hình">{detail.businessType === "HOUSEHOLD" ? "Hộ kinh doanh" : detail.businessType === "ENTERPRISE" ? "Doanh nghiệp" : "—"}</Field>
+              <Field label="Số chi nhánh dự kiến">{dash(detail.expectedBranchCount)}</Field>
+              <Field label={detail.status === "PENDING" ? "Gói mong muốn" : "Gói đã yêu cầu"}>
+                {detail.requestedPlan ? `${detail.requestedPlan.name} · ${formatVnd(detail.requestedPlan.monthlyPrice)}/tháng` : "Chưa chọn"}
               </Field>
-            )}
-            {detail.approvedPlan && <Field label="Gói đã duyệt">{`${detail.approvedPlan.name} · ${formatVnd(detail.approvedPlan.monthlyPrice)}/tháng`}</Field>}
+              {detail.approvedPlan && <Field label="Gói đã duyệt">{`${detail.approvedPlan.name} · ${formatVnd(detail.approvedPlan.monthlyPrice)}/tháng`}</Field>}
+              <Field label="Địa chỉ trụ sở" wide>{dash(detail.headquartersAddress)}</Field>
+            </DetailSection>
+            <TaxCodeWarning matches={detail.taxCodeMatches} />
+            <DetailSection title="Người đại diện">
+              <Field label="Họ tên">{detail.representativeName}</Field>
+              <Field label="Điện thoại">{detail.representativePhone}</Field>
+              <Field label="Email" wide>{detail.representativeEmail}</Field>
+            </DetailSection>
             {detail.activationExpiresAt && detail.status === "APPROVED" && <Field label="Link hết hạn">{formatDateTime(detail.activationExpiresAt)}</Field>}
-            <Field label="Ngày nộp">{formatDateTime(detail.createdAt)}</Field>
             {detail.needsInfo && (
               <Alert
                 type="warning"
@@ -331,7 +328,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
                 {detail.emailDeliveryStatus === "PENDING" && <Tag style={{ margin: 0 }}>Email đang chờ gửi</Tag>}
               </div>
             </div>}
-            {detail.supportActions.length > 0 && <div style={{ marginTop: 20 }}><strong>Lịch sử hỗ trợ</strong>{detail.supportActions.map((entry) => <div key={entry.id} style={{ padding: "8px 0", borderBottom: `1px solid ${palette.line}`, fontSize: 12 }}>{formatDateTime(entry.createdAt)} · {entry.actor?.email ?? (entry.actorType === "APPLICANT" ? "Người nộp hồ sơ" : "Hệ thống")}<br />{entry.note}</div>)}</div>}
+            {detail.supportActions.length > 0 && <div style={{ marginTop: 20 }}><GroupLabel>Lịch sử hỗ trợ</GroupLabel>{detail.supportActions.map((entry) => <div key={entry.id} style={{ padding: "8px 0", borderBottom: `1px solid ${palette.line}`, fontSize: 12 }}>{formatDateTime(entry.createdAt)} · {entry.actor?.email ?? (entry.actorType === "APPLICANT" ? "Người nộp hồ sơ" : "Hệ thống")}<br />{entry.note}</div>)}</div>}
 
           </>
         )}
@@ -532,10 +529,24 @@ const EMPTY_CHECKLIST: ApprovalChecklist = { mstActive: false, businessNameMatch
 export const checklistComplete = (checklist: ApprovalChecklist) => CHECKLIST_ITEMS.every((item) => checklist[item.key]);
 
 /** Danh sách minh chứng của hồ sơ; chỉ bấm "Xem" mới xin link ký (BR-97). */
+function GroupLabel({ children }: { children: React.ReactNode }) {
+  return <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 0.4, textTransform: "uppercase", color: palette.textMuted, margin: "4px 0 6px" }}>{children}</div>;
+}
+
+/** Nhóm thông tin hai cột trong hộp chi tiết; mục `wide` chiếm cả hàng. */
+function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ marginTop: 14 }}>
+      <GroupLabel>{title}</GroupLabel>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", columnGap: 32, borderTop: `1px solid ${palette.line}` }}>{children}</div>
+    </div>
+  );
+}
+
 function EvidenceList({ detail, onView }: { detail: RegistrationDetail; onView: (document: RegistrationDetail["documents"][number]) => void }) {
   return (
-    <div style={{ margin: "14px 0 4px" }}>
-      <strong>Minh chứng</strong>
+    <div style={{ margin: "18px 0 4px" }}>
+      <GroupLabel>Minh chứng</GroupLabel>
       {detail.documents.length === 0 && (
         <div style={{ fontSize: 13, color: palette.textMuted, marginTop: 6 }}>
           Hồ sơ này chưa có minh chứng (nộp trước khi có quy định mới). Dùng "Yêu cầu bổ sung" để người nộp tải đủ 3 loại.

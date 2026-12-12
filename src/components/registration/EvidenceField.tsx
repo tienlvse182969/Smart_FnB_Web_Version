@@ -39,12 +39,13 @@ export default function EvidenceField({ id, label, hint, file, onChange, maxByte
   const shownError = error || externalError;
 
   return (
-    <div>
-      <div style={{ fontSize: 14, fontWeight: 600, color: "var(--fnb-ink)" }}>{label}</div>
-      <p style={{ margin: "2px 0 8px", fontSize: 12.5, color: palette.textMuted }}>{hint}</p>
+    <div className="flex h-full flex-col">
+      {/* Chừa chỗ đủ hai dòng ở màn rộng để ba ô thẳng hàng dù nhãn dài ngắn khác nhau. */}
+      <div className="md:min-h-[2.75rem]" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35, color: "var(--fnb-ink)" }}>{label}</div>
+      <p className="md:min-h-[2.6rem]" style={{ margin: "2px 0 8px", fontSize: 12.5, lineHeight: 1.4, color: palette.textMuted }}>{hint}</p>
       <input ref={input} id={id} type="file" hidden accept={ACCEPTED_TYPES.join(",")} disabled={disabled} onChange={(event) => pick(event.target.files?.[0])} />
       {file ? (
-        <div style={{ display: "flex", gap: 12, alignItems: "center", padding: 10, borderRadius: 12, border: `1px solid ${palette.line}`, background: palette.surface }}>
+        <div style={{ display: "flex", flex: 1, minHeight: 104, gap: 12, alignItems: "center", padding: 10, borderRadius: 12, border: `1px solid ${palette.line}`, background: palette.surface }}>
           <div style={{ width: 72, height: 72, borderRadius: 8, overflow: "hidden", flexShrink: 0, display: "grid", placeItems: "center", background: palette.paperSubtle }}>
             {previewUrl ? <img src={previewUrl} alt={`Xem trước ${label}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <FileText size={28} aria-hidden="true" />}
           </div>
@@ -60,9 +61,10 @@ export default function EvidenceField({ id, label, hint, file, onChange, maxByte
           type="button"
           disabled={disabled}
           onClick={() => input.current?.click()}
-          style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "18px 12px", borderRadius: 12, border: `1.5px dashed ${shownError ? palette.error.text : palette.line}`, background: palette.paperSubtle, color: palette.textMuted, cursor: "pointer", fontSize: 13.5 }}
+          style={{ width: "100%", flex: 1, minHeight: 104, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, padding: "18px 12px", textAlign: "center", borderRadius: 12, border: `1.5px dashed ${shownError ? palette.error.text : palette.line}`, background: palette.paperSubtle, color: palette.textMuted, cursor: "pointer", fontSize: 13.5 }}
         >
-          <ImagePlus size={18} aria-hidden="true" /> Chọn ảnh hoặc PDF (tối đa {Math.round(maxBytes / 1024 / 1024)}MB)
+          <ImagePlus size={22} aria-hidden="true" />
+          <span>Chọn ảnh hoặc PDF<br />(tối đa {Math.round(maxBytes / 1024 / 1024)}MB)</span>
         </button>
       )}
       {shownError && <p role="alert" style={{ margin: "6px 0 0", fontSize: 12.5, color: palette.error.text }}>{shownError}</p>}

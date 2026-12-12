@@ -1,20 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CheckCircle2, Check, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CheckCircle2, Check } from "lucide-react";
 import { adminApi } from "../../api";
-import { ApiError } from "../../api/http/client";
 import { DOCUMENT_LABEL, DOCUMENT_TYPES, buildSubmitForm, registrationApi, type RegistrationRequirements } from "../../api/registration";
 import { palette } from "../../theme";
 import { formatVnd } from "../../lib/reportFormat";
 import type { RegistrationBusinessType, RegistrationDocumentType, ServicePlan } from "../../types";
 import EvidenceField from "../registration/EvidenceField";
-import OtpInput from "../registration/OtpInput";
 import TurnstileWidget, { TURNSTILE_SITE_KEY, type TurnstileHandle } from "../registration/TurnstileWidget";
 import {
   DEFAULT_MAX_BYTES,
   emailPattern,
-  normalizeEmail,
   normalizeTaxCode,
-  otpErrorText,
   phonePattern,
   submitFailure,
   taxCodeError,
@@ -32,7 +28,6 @@ type FormValues = {
   representativePhone: string;
 };
 type TextField = Exclude<keyof FormValues, "businessType" | "planId">;
-type Ticket = { value: string; email: string; expiresAt: number };
 
 const initialValues: FormValues = {
   businessName: "",
@@ -46,7 +41,7 @@ const initialValues: FormValues = {
   representativePhone: "",
 };
 
-const STEPS = ["Thông tin", "Xác thực email", "Minh chứng", "Xem lại và nộp"];
+const STEPS = ["Thông tin", "Minh chứng", "Xem lại và nộp"];
 const DOCUMENT_HINT: Record<RegistrationDocumentType, string> = {
   BUSINESS_CERT: "Ảnh chụp hoặc bản quét rõ nét, thấy đủ tên đơn vị và mã số thuế.",
   ID_FRONT: "Chụp mặt có ảnh của CCCD người đại diện, đủ bốn góc, không loá.",
@@ -80,7 +75,7 @@ function toneFor(glass: boolean) {
 }
 
 /**
- * Nộp hồ sơ đăng ký: wizard 4 bước (Thông tin → Xác thực email → Minh chứng → Xem lại và nộp).
+ * Nộp hồ sơ đăng ký: wizard 3 bước (Thông tin → Minh chứng → Xem lại và nộp).
  * Dữ liệu, tệp và ảnh CCCD chỉ nằm trong bộ nhớ của trang, không ghi localStorage hay sessionStorage.
  */
 export default function SignupForm({ glass = false }: SignupFormProps) {
@@ -97,26 +92,15 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
   const [requirementsError, setRequirementsError] = useState("");
 
   // Bước 2
-  const [ticket, setTicket] = useState<Ticket | null>(null);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [otpError, setOtpError] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [cooldownUntil, setCooldownUntil] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
-  const [otpToken, setOtpToken] = useState<string | null>(null);
-  const otpCaptcha = useRef<TurnstileHandle>(null);
-  const [captchaDown, setCaptchaDown] = useState(false);
-
-  // Bước 3
   const [files, setFiles] = useState<Partial<Record<RegistrationDocumentType, File>>>({});
   const [consent, setConsent] = useState(false);
   const [evidenceErrors, setEvidenceErrors] = useState<Partial<Record<RegistrationDocumentType | "consent", string>>>({});
   const [serverFileError, setServerFileError] = useState("");
 
-  // Bước 4
+  // Bước 3
   const [submitToken, setSubmitToken] = useState<string | null>(null);
   const submitCaptcha = useRef<TurnstileHandle>(null);
+  const [captchaDown, setCaptchaDown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [progress, setProgress] = useState(0);
@@ -132,33 +116,13 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
     return () => { active = false; };
   }, []);
 
-  // Đếm ngược gửi lại mã theo mốc thời gian (không trôi khi tab bị trình duyệt làm chậm).
-  useEffect(() => {
-    if (cooldownUntil <= Date.now()) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [cooldownUntil]);
-  const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
-
-  const email = normalizeEmail(values.representativeEmail);
-  const ticketValid = Boolean(ticket && ticket.email === email && ticket.expiresAt > now);
   const maxBytes = requirements?.documents.maxBytes ?? DEFAULT_MAX_BYTES;
   const branchRange = requirements?.expectedBranchCount ?? { min: 1, max: 100 };
   const chosenPlan = plans.find((plan) => plan.id === values.planId);
 
-  // Đổi email sau khi đã xác minh: vé cũ mất hiệu lực, phải xác minh lại từ đầu.
-  const onEmailChanged = (next: string) => {
-    if (ticket && ticket.email !== normalizeEmail(next)) setTicket(null);
-    setOtpSent(false);
-    setOtpCode("");
-    setOtpError("");
-    setCooldownUntil(0);
-  };
-
   const setText = (field: TextField) => (event: React.ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value;
     setValues((prev) => ({ ...prev, [field]: next }));
-    if (field === "representativeEmail") onEmailChanged(next);
   };
 
   const validateInfo = (): boolean => {
@@ -189,56 +153,11 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
 
   const goNext = () => {
     if (step === 1 && validateInfo()) setStep(2);
-    else if (step === 2 && ticketValid) setStep(3);
-    else if (step === 3 && validateEvidence()) { setServerFileError(""); setStep(4); }
-  };
-
-  const sendOtp = useCallback(async () => {
-    if (otpBusy || cooldownLeft > 0) return;
-    setOtpBusy(true);
-    setOtpError("");
-    try {
-      const result = await registrationApi.sendOtp(email, otpToken ?? undefined);
-      setOtpSent(true);
-      setOtpCode("");
-      setCooldownUntil(Date.now() + (result.resendAfterSeconds ?? requirements?.otp.resendAfterSeconds ?? 60) * 1000);
-      setNow(Date.now());
-    } catch (error) {
-      setOtpError(otpErrorText(error));
-      if (error instanceof ApiError && error.status === 429) setCooldownUntil(Date.now() + 60_000);
-    } finally {
-      // Token Turnstile chỉ dùng một lần: làm mới sau mỗi lần gửi, thành công hay không.
-      otpCaptcha.current?.reset();
-      setOtpBusy(false);
-    }
-  }, [otpBusy, cooldownLeft, email, otpToken, requirements]);
-
-  const verifyOtp = async (code: string) => {
-    if (otpBusy || code.length !== 6) return;
-    setOtpBusy(true);
-    setOtpError("");
-    try {
-      const result = await registrationApi.verifyOtp(email, code);
-      setTicket({ value: result.ticket, email, expiresAt: Date.parse(result.expiresAt) });
-      setNow(Date.now());
-      setOtpCode("");
-    } catch (error) {
-      setOtpError(otpErrorText(error));
-      setOtpCode("");
-    } finally {
-      setOtpBusy(false);
-    }
+    else if (step === 2 && validateEvidence()) { setServerFileError(""); setStep(3); }
   };
 
   const submit = async () => {
-    if (submitLock.current || !ticket || !chosenPlan || !requirements) return;
-    if (!ticketValid) {
-      setTicket(null);
-      setSubmitError("");
-      setStep(2);
-      setOtpError("Phiên xác minh email đã hết hạn. Dữ liệu và tệp của bạn vẫn được giữ, chỉ cần xác minh lại email.");
-      return;
-    }
+    if (submitLock.current || !chosenPlan || !requirements) return;
     if (TURNSTILE_SITE_KEY && !submitToken) { setSubmitError("Vui lòng hoàn thành captcha trước khi nộp."); return; }
     submitLock.current = true;
     setSubmitting(true);
@@ -257,7 +176,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
           representativeEmail: values.representativeEmail,
           representativePhone: values.representativePhone,
           consentVersion: requirements.consentVersion,
-          emailTicket: ticket.value,
           turnstileToken: submitToken ?? undefined,
         },
         files as Record<RegistrationDocumentType, File>,
@@ -266,14 +184,12 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
       // Xong: bỏ hết dữ liệu nhạy cảm khỏi bộ nhớ trang.
       setFiles({});
       setValues(initialValues);
-      setTicket(null);
       setDone(true);
     } catch (error) {
       const failure = submitFailure(error);
-      if (failure.clearTicket) { setTicket(null); setOtpSent(false); setOtpError(failure.text); }
-      else if (failure.step === 3) setServerFileError(failure.text);
+      if (failure.step === 2) setServerFileError(failure.text);
       else if (failure.step === 1) setErrors((prev) => ({ ...prev, ...(failure.text.includes("Mã số thuế") ? { taxCode: failure.text } : { planId: failure.text }) }));
-      setSubmitError(failure.step === 4 || failure.step === 3 ? failure.text : "");
+      setSubmitError(failure.step === 3 || failure.step === 2 ? failure.text : "");
       setStep(failure.step);
       // Mỗi token Turnstile chỉ dùng một lần: lấy token mới cho lần nộp kế tiếp.
       submitCaptcha.current?.reset();
@@ -354,7 +270,7 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   <Field glass={glass} id="headquartersAddress" label="Địa chỉ trụ sở" value={values.headquartersAddress} onChange={setText("headquartersAddress")} error={errors.headquartersAddress} />
                   <Field glass={glass} id="expectedBranchCount" label="Số chi nhánh dự kiến" type="text" inputMode="numeric" value={values.expectedBranchCount} onChange={setText("expectedBranchCount")} error={errors.expectedBranchCount} hint={`Từ ${branchRange.min} đến ${branchRange.max}`} />
                   <Field glass={glass} id="representativeName" label="Họ tên người đại diện" value={values.representativeName} onChange={setText("representativeName")} error={errors.representativeName} />
-                  <Field glass={glass} id="representativeEmail" label="Email người đại diện" type="email" value={values.representativeEmail} onChange={setText("representativeEmail")} error={errors.representativeEmail} hint="Chúng tôi sẽ gửi mã xác minh và link theo dõi hồ sơ tới email này" />
+                  <Field glass={glass} id="representativeEmail" label="Email người đại diện" type="email" value={values.representativeEmail} onChange={setText("representativeEmail")} error={errors.representativeEmail} hint="Chúng tôi sẽ gửi link theo dõi hồ sơ tới email này" />
                   <Field glass={glass} id="representativePhone" label="Số điện thoại người đại diện" type="tel" value={values.representativePhone} onChange={setText("representativePhone")} error={errors.representativePhone} hint={PHONE_HINT} />
                 </div>
                 <fieldset>
@@ -375,50 +291,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
             )}
 
             {step === 2 && (
-              <div className="mx-auto max-w-md space-y-5">
-                <div>
-                  <h3 className="text-lg font-semibold" style={inkStyle}>Xác thực email</h3>
-                  <p className={`mt-1 text-sm ${tone.body}`}>Mã gồm 6 chữ số sẽ được gửi tới <strong>{values.representativeEmail.trim()}</strong>. Muốn dùng email khác, hãy quay lại bước 1.</p>
-                </div>
-                {ticketValid ? (
-                  <div role="status" className="flex items-start gap-3 rounded-lg border p-4" style={{ borderColor: palette.success.border, background: palette.success.bg, color: palette.success.text }}>
-                    <ShieldCheck size={20} aria-hidden="true" />
-                    <div className="text-sm"><strong>Email đã được xác minh.</strong><br />Phiên xác minh có hiệu lực trong 30 phút; hãy hoàn tất hồ sơ trong thời gian này.</div>
-                  </div>
-                ) : (
-                  <>
-                    <TurnstileWidget ref={otpCaptcha} onToken={setOtpToken} onUnavailable={() => setCaptchaDown(true)} />
-                    {captchaDown && <p role="alert" className="text-sm" style={{ color: palette.error.text }}>Không tải được captcha. Hãy tắt trình chặn quảng cáo hoặc tải lại trang.</p>}
-                    {otpSent && (
-                      <div className="space-y-2">
-                        <label className={`block text-sm font-medium ${tone.label}`}>Nhập mã xác minh</label>
-                        <OtpInput value={otpCode} onChange={setOtpCode} disabled={otpBusy} invalid={Boolean(otpError)} onComplete={(code) => void verifyOtp(code)} />
-                      </div>
-                    )}
-                    {otpError && <p role="alert" className="text-sm" style={{ color: palette.error.text }}>{otpError}</p>}
-                    <div className="flex flex-wrap gap-3">
-                      {otpSent && (
-                        <button type="button" disabled={otpBusy || otpCode.length !== 6} onClick={() => void verifyOtp(otpCode)} className="rounded-lg px-5 py-2.5 text-sm font-medium disabled:opacity-60" style={{ backgroundColor: "var(--brand-primary)", color: palette.onBrand }}>
-                          {otpBusy ? "Đang kiểm tra…" : "Xác minh"}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={otpBusy || cooldownLeft > 0 || (Boolean(TURNSTILE_SITE_KEY) && !otpToken)}
-                        onClick={() => void sendOtp()}
-                        className="rounded-lg border px-5 py-2.5 text-sm font-medium disabled:opacity-60"
-                        style={otpSent ? { borderColor: palette.line, color: "var(--fnb-ink)" } : { backgroundColor: "var(--brand-primary)", color: palette.onBrand, borderColor: "transparent" }}
-                      >
-                        {cooldownLeft > 0 ? `Gửi lại mã sau ${cooldownLeft}s` : otpSent ? "Gửi lại mã" : otpBusy ? "Đang gửi…" : "Gửi mã xác minh"}
-                      </button>
-                    </div>
-                    {otpSent && <p className={`text-xs ${tone.note}`}>Mã có hiệu lực 10 phút. Không thấy thư? Kiểm tra mục thư rác.</p>}
-                  </>
-                )}
-              </div>
-            )}
-
-            {step === 3 && (
               <div className="space-y-6">
                 <div>
                   <h3 className="text-lg font-semibold" style={inkStyle}>Minh chứng và đồng ý</h3>
@@ -454,7 +326,7 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
               </div>
             )}
 
-            {step === 4 && (
+            {step === 3 && (
               <div className="space-y-6">
                 <h3 className="text-lg font-semibold" style={inkStyle}>Xem lại và nộp</h3>
                 <Summary title="Thông tin doanh nghiệp" onEdit={() => setStep(1)} disabled={submitting} rows={[
@@ -466,11 +338,12 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                 ]} />
                 <Summary title="Người đại diện" onEdit={() => setStep(1)} disabled={submitting} rows={[
                   ["Họ tên", values.representativeName.trim()],
-                  ["Email", `${values.representativeEmail.trim()} (đã xác minh)`],
+                  ["Email", values.representativeEmail.trim()],
                   ["Điện thoại", values.representativePhone.trim()],
                 ]} />
-                <Summary title="Minh chứng" onEdit={() => setStep(3)} disabled={submitting} rows={DOCUMENT_TYPES.map((type) => [DOCUMENT_LABEL[type], files[type]?.name ?? "—"] as [string, string])} />
-                <TurnstileWidget ref={submitCaptcha} onToken={setSubmitToken} />
+                <Summary title="Minh chứng" onEdit={() => setStep(2)} disabled={submitting} rows={DOCUMENT_TYPES.map((type) => [DOCUMENT_LABEL[type], files[type]?.name ?? "—"] as [string, string])} />
+                <TurnstileWidget ref={submitCaptcha} onToken={setSubmitToken} onUnavailable={() => setCaptchaDown(true)} />
+                {captchaDown && <p role="alert" className="text-sm" style={{ color: palette.error.text }}>Không tải được captcha. Hãy tắt trình chặn quảng cáo hoặc tải lại trang.</p>}
                 {submitting && (
                   <div aria-live="polite">
                     <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: palette.line }}>
@@ -487,8 +360,8 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
               {step > 1 ? (
                 <button type="button" disabled={submitting} onClick={() => setStep(step - 1)} className="rounded-lg border px-5 py-2.5 text-sm font-medium disabled:opacity-60" style={{ borderColor: palette.line, color: "var(--fnb-ink)" }}>Quay lại</button>
               ) : <span />}
-              {step < 4 ? (
-                <button type="button" disabled={step === 2 && !ticketValid} onClick={goNext} className="rounded-lg px-6 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50" style={{ backgroundColor: "var(--brand-primary)", color: palette.onBrand }}>Tiếp tục</button>
+              {step < 3 ? (
+                <button type="button" onClick={goNext} className="rounded-lg px-6 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50" style={{ backgroundColor: "var(--brand-primary)", color: palette.onBrand }}>Tiếp tục</button>
               ) : (
                 <button type="button" disabled={submitting} onClick={() => void submit()} className="rounded-lg px-6 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-60" style={{ backgroundColor: "var(--brand-primary)", color: palette.onBrand }}>
                   {submitting ? "Đang gửi…" : "Nộp hồ sơ đăng ký"}
