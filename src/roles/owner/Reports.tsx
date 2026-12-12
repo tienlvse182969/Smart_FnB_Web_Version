@@ -598,8 +598,14 @@ function SectionState({
 function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; previous?: RevenueComparison }) {
   const k = summarizeKpi(comparison)
   const p = previous ? summarizeKpi(previous) : null
-  const delta = (current: number | null, before: number | null | undefined, higherIsBetter = true) =>
-    p ? { ratio: changeRatio(current, before), higherIsBetter } : undefined
+  const delta = (
+    current: number | null,
+    before: number | null | undefined,
+    higherIsBetter = true,
+    format?: (value: number) => string,
+  ) =>
+    p ? { ratio: changeRatio(current, before), higherIsBetter, current, previous: before, format } : undefined
+  const orders = (value: number) => `${formatCount(value)} đơn`
 
   const tiles = [
     {
@@ -609,14 +615,14 @@ function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; prev
       hint: `Gộp ${formatVnd(k.grossRevenue)} · đã hoàn ${formatVnd(k.refundAmount)}`,
       icon: <Banknote size={16} />,
       emphasis: true,
-      delta: delta(k.netRevenue, p?.netRevenue),
+      delta: delta(k.netRevenue, p?.netRevenue, true, formatVnd),
     },
     {
       key: "orders",
       label: "Số đơn hoàn tất",
       value: formatCount(k.orderCount),
       icon: <ReceiptText size={16} />,
-      delta: delta(k.orderCount, p?.orderCount),
+      delta: delta(k.orderCount, p?.orderCount, true, orders),
     },
     {
       key: "aov",
@@ -625,7 +631,7 @@ function KpiRow({ comparison, previous }: { comparison?: RevenueComparison; prev
         k.averageOrderValue === null ? "—" : formatVnd(k.averageOrderValue),
       hint: k.averageOrderValue === null ? undefined : "đơn hoàn tất, không tính đơn huỷ",
       icon: <Wallet size={16} />,
-      delta: delta(k.averageOrderValue, p?.averageOrderValue),
+      delta: delta(k.averageOrderValue, p?.averageOrderValue, true, formatVnd),
     },
     {
       key: "cancelled",

@@ -46,6 +46,21 @@ describe("KPI delta", () => {
     expect(none.textContent).toBe("— so với kỳ trước");
   });
 
+  it("shows the difference and the previous value when amounts are given, even from a zero base", () => {
+    const vnd = (n: number) => `${n.toLocaleString("vi-VN")} ₫`;
+    render(<>
+      <DeltaBadge delta={{ ratio: (905_000 - 2_580_000) / 2_580_000, current: 905_000, previous: 2_580_000, format: vnd }} />
+      <DeltaBadge delta={{ ratio: null, current: 13, previous: 0, format: (n) => `${n} đơn` }} />
+    </>);
+    const [revenue, orders] = screen.getAllByTestId("stat-delta");
+    const [revenueBefore, ordersBefore] = screen.getAllByTestId("stat-previous");
+    expect(revenue.textContent).toContain("▼ −1.675.000 ₫ (−64,9%)");
+    expect(revenue.getAttribute("data-direction")).toBe("down");
+    expect(revenueBefore.textContent).toBe("Kỳ trước: 2.580.000 ₫");
+    expect(orders.textContent).toContain("▲ +13 đơn so với kỳ trước");
+    expect(ordersBefore.textContent).toBe("Kỳ trước: 0 đơn");
+  });
+
   it("StatCard keeps working without a delta", () => {
     render(<StatCard label="Số đơn" value="12" />);
     expect(screen.queryByTestId("stat-delta")).toBeNull();

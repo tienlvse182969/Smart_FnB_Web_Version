@@ -233,21 +233,47 @@ export interface StatDelta {
   ratio: number | null;
   higherIsBetter?: boolean;
   label?: string;
+  /**
+   * Tuỳ chọn: giá trị kỳ này và kỳ trước cùng cách định dạng. Có đủ thì hiện rõ chênh lệch
+   * (vd. "▼ −1.675.000 ₫ (−64,9%)") và một dòng "Kỳ trước: …"; kỳ trước bằng 0 vẫn hiện được chênh lệch.
+   */
+  current?: number | null;
+  previous?: number | null;
+  format?: (value: number) => string;
 }
+
+const isNumber = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 
 export function DeltaBadge({ delta, onBrand }: { delta: StatDelta; onBrand?: boolean }) {
   const label = delta.label ?? "so với kỳ trước";
-  if (delta.ratio === null)
-    return <span data-testid="stat-delta" style={{ color: onBrand ? onBrandAlpha(60) : palette.textSubtle }}>— {label}</span>;
-  const up = delta.ratio > 0;
-  const flat = Math.abs(delta.ratio) < 0.0005;
+  const muted = onBrand ? onBrandAlpha(60) : palette.textSubtle;
+  const amounts = delta.format && isNumber(delta.current) && isNumber(delta.previous)
+    ? { diff: delta.current - delta.previous, previous: delta.previous, format: delta.format }
+    : null;
+  const previousLine = amounts && (
+    <div data-testid="stat-previous" style={{ color: muted, marginTop: 2 }}>Kỳ trước: {amounts.format(amounts.previous)}</div>
+  );
+  if (delta.ratio === null && !amounts)
+    return <span data-testid="stat-delta" style={{ color: muted }}>— {label}</span>;
+  // Hướng theo tỷ lệ; kỳ trước bằng 0 (không có %) thì theo chênh lệch.
+  const change = delta.ratio ?? amounts!.diff;
+  const up = change > 0;
+  const flat = delta.ratio !== null ? Math.abs(delta.ratio) < 0.0005 : amounts!.diff === 0;
   const good = flat ? null : up === (delta.higherIsBetter ?? true);
   const color = onBrand ? palette.onBrand : good === null ? palette.textMuted : good ? palette.success.text : palette.error.text;
-  const text = `${flat ? "±" : up ? "▲ +" : "▼ −"}${Math.abs(delta.ratio * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`;
+  const sign = flat ? "±" : up ? "+" : "−";
+  const percent = delta.ratio === null ? null : `${sign}${Math.abs(delta.ratio * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`;
+  const arrow = flat ? "" : up ? "▲ " : "▼ ";
+  const text = amounts
+    ? `${arrow}${sign}${amounts.format(Math.abs(amounts.diff))}${percent ? ` (${percent})` : ""}`
+    : `${arrow}${percent}`;
   return (
-    <span data-testid="stat-delta" data-direction={flat ? "flat" : up ? "up" : "down"} style={{ color, fontWeight: 600 }}>
-      {text} <span style={{ fontWeight: 400, color: onBrand ? onBrandAlpha(60) : palette.textSubtle }}>{label}</span>
-    </span>
+    <>
+      <span data-testid="stat-delta" data-direction={flat ? "flat" : up ? "up" : "down"} style={{ color, fontWeight: 600 }}>
+        {text} <span style={{ fontWeight: 400, color: muted }}>{label}</span>
+      </span>
+      {previousLine}
+    </>
   );
 }
 
