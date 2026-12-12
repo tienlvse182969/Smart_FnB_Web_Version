@@ -1,6 +1,6 @@
 /**
  * Đăng ký doanh nghiệp (công khai, không Bearer) và phần xem minh chứng của nhân viên nền tảng.
- * Bám `docs/API-dang-ky-xac-minh-cho-FE.md` ở BE. Không có bản mock: luồng này cần BE thật (OTP, file, captcha).
+ * Bám `docs/API-dang-ky-xac-minh-cho-FE.md` ở BE. Không có bản mock: luồng này cần BE thật (file, nhiều bước kiểm ở server).
  */
 import { API_BASE_URL } from "../config";
 import { ApiError, parseBody, request, toApiError } from "./http/client";
@@ -33,7 +33,6 @@ export type SubmitFields = {
   representativeEmail: string;
   representativePhone: string;
   consentVersion: string;
-  turnstileToken?: string;
 };
 
 export type TrackingView = {
@@ -68,7 +67,6 @@ export function buildSubmitForm(fields: SubmitFields, files: Record<Registration
   form.set("representativePhone", fields.representativePhone.trim());
   form.set("consent", "true");
   form.set("consentVersion", fields.consentVersion);
-  if (fields.turnstileToken) form.set("turnstileToken", fields.turnstileToken);
   for (const type of DOCUMENT_TYPES) form.set(type, files[type], files[type].name);
   return form;
 }

@@ -44,10 +44,6 @@ export type SubmitFailure = { step: 1 | 2 | 3; text: string };
 /** Quyết định quay về bước nào và nói gì khi nộp hồ sơ thất bại. */
 export function submitFailure(error: unknown): SubmitFailure {
   switch (apiCode(error)) {
-    case "CAPTCHA_FAILED":
-      return { step: 3, text: "Xác minh captcha chưa thành công. Vui lòng thử lại." };
-    case "CAPTCHA_UNAVAILABLE":
-      return { step: 3, text: "Hệ thống đăng ký đang gặp sự cố, vui lòng thử lại sau ít phút" };
     case "TAX_CODE_INVALID":
       return { step: 1, text: "Mã số thuế không hợp lệ với loại hình đã chọn." };
     case "PLAN_INVALID":
