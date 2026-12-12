@@ -49,9 +49,9 @@ export function SubscriptionChip({ state }: { state: SubscriptionState }) {
 
 export const dash = (value: string | number | null | undefined) => (value === null || value === undefined || value === "" ? "—" : value);
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "7px 0", fontSize: 13.5 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "7px 0", fontSize: 13.5, ...(wide ? { gridColumn: "1 / -1" } : null) }}>
       <span style={{ color: palette.textMuted, flexShrink: 0 }}>{label}</span>
       <span style={{ fontWeight: 500, textAlign: "right", overflowWrap: "anywhere" }}>{children}</span>
     </div>
