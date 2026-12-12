@@ -90,7 +90,15 @@ export type ServicePlanInput = {
 
 /** Hồ sơ đăng ký (GU-01 nộp, PA-01..03 xử lý). */
 
-export type RegistrationStatus = "PENDING" | "APPROVED" | "ACTIVATED" | "REJECTED";
+export type RegistrationStatus = "PENDING" | "NEEDS_INFO" | "APPROVED" | "ACTIVATED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+
+export type RegistrationBusinessType = "ENTERPRISE" | "HOUSEHOLD";
+
+/** Ba loại minh chứng nộp kèm hồ sơ (BR-97). */
+export type RegistrationDocumentType = "BUSINESS_CERT" | "ID_FRONT" | "ID_BACK";
+
+/** Metadata minh chứng; file chỉ xem qua link ký ngắn hạn. */
+export type RegistrationDocument = { id: string; type: RegistrationDocumentType; version: number; mimeType: string; sizeBytes: number; uploadedAt: string; deletedAt: string | null };
 
 export type RegistrationApplication = {
   id: string;
@@ -108,6 +116,10 @@ export type RegistrationApplication = {
   representativePhone: string;
 
   headquartersAddress: string | null;
+
+  businessType: RegistrationBusinessType | null;
+
+  expectedBranchCount: number | null;
 
   status: RegistrationStatus;
 
@@ -130,7 +142,13 @@ export type RegistrationApplication = {
 export type RegistrationDetail = RegistrationApplication & {
   hasFirstPeriodInvoice: boolean;
   activationExpiresAt: string | null;
-  supportActions: { id: string; action: string; note: string; createdAt: string; actor: { email: string } }[];
+  /** actor = null khi hệ thống hoặc người nộp hồ sơ thực hiện (xem actorType). */
+  supportActions: { id: string; action: string; actorType: "USER" | "APPLICANT" | "SYSTEM"; note: string; createdAt: string; actor: { email: string } | null }[];
+  documents: RegistrationDocument[];
+  /** Yêu cầu bổ sung đang mở (trạng thái NEEDS_INFO). */
+  needsInfo: { documentTypes: RegistrationDocumentType[]; note: string; expiresAt: string | null } | null;
+  /** Trạng thái gửi email kích hoạt; chỉ có ở hồ sơ đã duyệt. */
+  emailDeliveryStatus: "PENDING" | "SENT" | "FAILED" | null;
   /** Cảnh báo trùng mã số thuế (không chặn duyệt). */
   taxCodeMatches: {
     applications: { id: string; applicationCode: string; businessName: string; status: string }[];
@@ -151,29 +169,21 @@ export type RegistrationDetail = RegistrationApplication & {
   } | null;
 };
 
-/** Trường BE nhận khi nộp hồ sơ (GU-01). CHỜ BE: chưa có "số chi nhánh dự kiến". */
-
-export type SubmitRegistrationInput = {
-  businessName: string;
-
-  taxCode?: string;
-
-  representativeName: string;
-
-  representativeEmail: string;
-
-  representativePhone: string;
-
-  headquartersAddress?: string;
-
-  requestedPlanId?: string;
-  trialRequested?: boolean;
+/** BR-111: đủ 5 mục đều phải đúng mới duyệt được. */
+export type ApprovalChecklist = {
+  mstActive: boolean;
+  businessNameMatches: boolean;
+  representativeMatchesId: boolean;
+  idCardValid: boolean;
+  noDuplicateConcern: boolean;
 };
 
 export type ApproveRegistrationInput = {
   planId?: string;
 
   subscriptionMonths?: number;
+
+  checklist: ApprovalChecklist;
 };
 
 /**
@@ -264,7 +274,7 @@ export type ChangePlanInput = {
 export type OwnerPasswordResetResult = { ownerId: string; expiresAt: string; emailStatus?: "PENDING" | "FAILED" | "SENT" };
 
 export type AdminOverviewMetrics = {
-  registrations: Record<RegistrationStatus, number>;
+  registrations: Record<"PENDING" | "APPROVED" | "ACTIVATED" | "REJECTED", number>;
   businesses: { total: number; paid: number; trial: number; expired: number; suspended: number };
   activePlans: number;
   mrr: number;

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+const FULL_CHECKLIST = { mstActive: true, businessNameMatches: true, representativeMatchesId: true, idCardValid: true, noDuplicateConcern: true };
 import { mockControl } from "../../mock/control";
 
 import { adminMock } from "./mock";
@@ -403,7 +404,7 @@ describe("mock admin — cùng shape và quy tắc với BE, không ví", () => 
       await adminMock.listRegistrations({ status: "PENDING", limit: 1 })
     ).items[0];
 
-    const done = await adminMock.approveRegistration(app.id, {});
+    const done = await adminMock.approveRegistration(app.id, { checklist: FULL_CHECKLIST });
 
     expect(done.status).toBe("APPROVED");
 
@@ -423,7 +424,7 @@ describe("mock admin — cùng shape và quy tắc với BE, không ví", () => 
     ).toBe(before + 1);
 
     await expect(
-      adminMock.approveRegistration(app.id, {}),
+      adminMock.approveRegistration(app.id, { checklist: FULL_CHECKLIST }),
     ).rejects.toMatchObject({ status: 409 });
   });
 

@@ -33,7 +33,7 @@ export const PAYMENT_STATUS_COLOR = {
   initiated: "neutral", // Khởi tạo
   awaitingTransfer: "warning", // Chờ chuyển khoản
   paid: "success", // Đã thanh toán
-  expired: "error", // Hết hạn
+  expired: "neutral", // Hết hạn
   cancelled: "neutral", // Đã huỷ
   amountMismatch: "error", // Lệch số tiền
 } as const satisfies Record<string, StatusColorKey>;
@@ -66,4 +66,7 @@ export const REGISTRATION_STATUS_COLOR = {
   approved: "success", // Đã duyệt
   activated: "success", // Đã kích hoạt
   rejected: "error", // Bị từ chối
+  needs_info: "warning", // Cần bổ sung
+  cancelled: "neutral", // Đã hủy
+  expired: "error", // Hết hạn
 } as const satisfies Record<string, StatusColorKey>;

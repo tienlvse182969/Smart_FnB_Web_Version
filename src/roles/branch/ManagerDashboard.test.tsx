@@ -152,10 +152,13 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     }));
     mount();
     await waitFor(() => expect(screen.getByTestId("report-kpi-revenue").textContent).toContain("+20%"));
-    expect(txt("report-kpi-revenue")).toContain("so với 02/10 – 08/10/2026");
-    expect(txt("report-kpi-orders")).toContain("±0%");
-    // Kỳ trước bằng 0 thì không so được, hiện gạch.
-    expect(txt("report-kpi-avg")).toContain("—");
+    expect(txt("report-kpi-revenue")).toContain("▲ +200.000\u00a0₫ (+20%) so với 02/10 – 08/10/2026");
+    expect(txt("report-kpi-revenue")).toContain("Kỳ trước: 1.000.000\u00a0₫");
+    expect(txt("report-kpi-orders")).toContain("±0 đơn (±0%)");
+    expect(txt("report-kpi-orders")).toContain("Kỳ trước: 12 đơn");
+    // Kỳ trước bằng 0: không có %, nhưng vẫn hiện chênh lệch.
+    expect(txt("report-kpi-avg")).toContain("▲ +100.000\u00a0₫ so với");
+    expect(txt("report-kpi-avg")).toContain("Kỳ trước: 0\u00a0₫");
     const refund = screen.getByTestId("report-kpi-refund").querySelector("[data-testid=stat-delta]")!;
     expect(refund.textContent).toContain("+100%");
     expect(refund.getAttribute("data-direction")).toBe("up");

@@ -293,6 +293,11 @@ const reg = (
   activationExpiresAt: null,
   hasFirstPeriodInvoice: false,
   supportActions: [],
+  documents: [],
+  needsInfo: null,
+  emailDeliveryStatus: null,
+  businessType: "ENTERPRISE",
+  expectedBranchCount: 1,
   taxCodeMatches: { applications: [], businesses: [] },
 
   approved: null,
@@ -593,40 +598,6 @@ export const adminMock: AdminApi = {
     app.reviewedByEmail = "admin@mock.local";
 
     return { ...app };
-  },
-
-  async submitRegistration(input) {
-    await mockDelay();
-
-    const n = registrations.length + 1;
-
-    const app = reg(
-      n,
-      input.businessName,
-      input.representativeName,
-      "PENDING",
-      {
-        taxCode: input.taxCode ?? null,
-
-        representativeEmail: input.representativeEmail,
-
-        representativePhone: input.representativePhone,
-
-        headquartersAddress: input.headquartersAddress ?? null,
-
-        requestedPlan: input.requestedPlanId
-          ? planById(input.requestedPlanId)
-          : null,
-
-        createdAt: nowISO(),
-      },
-    );
-
-    registrations = [app, ...registrations];
-
-    const { approved: _a, ...plain } = app;
-
-    return plain;
   },
 
   async listBusinesses(page = {}) {

@@ -57,7 +57,7 @@ export default function FormModal({
       }}
       footer={
         footer ? (
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 8 }}>
             <Button onClick={onClose}>{cancelText}</Button>
             {footer}
           </div>

@@ -5,11 +5,36 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, request } from "../api/http/client";
 import { formatVnd } from "../lib/reportFormat";
 
-type Activation = { businessName: string; representativeEmail: string; approvedPlan: { name: string; code: string; monthlyPrice: string | number }; expiresAt: string; trialAvailable: boolean; activationMode: "TRIAL" | "PAID" | "LEGACY" };
+type Activation = {
+  businessName: string;
+  representativeEmail: string;
+  approvedPlan: { name: string; code: string; monthlyPrice: string | number };
+  expiresAt: string;
+  /** Luôn có hai đường; `trial` = false khi mã số thuế đã từng dùng thử (BR-68). */
+  options: { paid: boolean; trial: boolean };
+  trialAvailable: boolean;
+  trialUnavailableReason: string | null;
+  trialDays: number;
+};
 type MailStatus = "SENT" | "PENDING" | "FAILED";
 /** Mỗi lần hỏi, BE tự kiểm tra trực tiếp với PayOS (không chờ webhook), nên chuyển khoản xong là kích hoạt sau vài giây. */
 export const ACTIVATION_POLL_MS = 3000;
 type Checkout = { emailStatus?: MailStatus; id: string; checkoutUrl: string | null; status: "PENDING" | "PAID" | "FAILED" | "NEEDS_REVIEW"; reviewReason?: string | null };
+
+/** Mã lỗi `GET activation` của BE → màn lỗi riêng. */
+export type ActivationFailure = "INVALID" | "EXPIRED" | "ALREADY_ACTIVATED" | "CANCELLED" | "UNKNOWN";
+export function activationFailure(error: unknown): ActivationFailure {
+  const code = error instanceof ApiError ? error.code : null;
+  return code === "INVALID" || code === "EXPIRED" || code === "ALREADY_ACTIVATED" || code === "CANCELLED" ? code : "UNKNOWN";
+}
+
+const FAILURE_VIEW: Record<ActivationFailure, { type: "error" | "warning" | "info" | "success"; title: string; body: string; login?: boolean }> = {
+  INVALID: { type: "error", title: "Liên kết không hợp lệ", body: "Liên kết sai hoặc đã được thay bằng liên kết mới hơn. Hãy mở liên kết trong email gần nhất mà chúng tôi gửi cho bạn." },
+  EXPIRED: { type: "warning", title: "Liên kết đã hết hạn", body: "Liên kết kích hoạt chỉ có hiệu lực 7 ngày. Vui lòng liên hệ nền tảng Smart F&B để được gửi liên kết mới." },
+  ALREADY_ACTIVATED: { type: "success", title: "Doanh nghiệp đã được kích hoạt", body: "Bạn không cần kích hoạt lần nữa. Hãy đăng nhập bằng tài khoản Brand Manager.", login: true },
+  CANCELLED: { type: "info", title: "Hồ sơ đã được hủy", body: "Hồ sơ đăng ký này đã bị hủy nên liên kết không còn dùng được. Bạn có thể nộp hồ sơ mới." },
+  UNKNOWN: { type: "warning", title: "Chưa mở được liên kết", body: "Có lỗi khi tải trang. Vui lòng tải lại hoặc liên hệ bộ phận hỗ trợ nếu lỗi tiếp diễn." },
+};
 
 export default function ActivationScreen() {
   const [params] = useSearchParams();
@@ -17,6 +42,7 @@ export default function ActivationScreen() {
   const checkoutId = params.get("checkout");
   const [activation, setActivation] = useState<Activation>();
   const [checkout, setCheckout] = useState<Checkout>();
+  const [failure, setFailure] = useState<ActivationFailure>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -24,7 +50,7 @@ export default function ActivationScreen() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    if (!token) { setError("Liên kết kích hoạt không hợp lệ."); setLoading(false); return; }
+    if (!token) { setFailure("INVALID"); setLoading(false); return; }
     let active = true;
     const load = async () => {
       try {
@@ -38,7 +64,7 @@ export default function ActivationScreen() {
         }
         const details = await request<Activation>(`/registration-applications/activation?token=${encodeURIComponent(token)}`, { anonymous: true });
         if (active) setActivation(details);
-      } catch { if (active) setError("Liên kết đã hết hạn hoặc không còn hiệu lực. Vui lòng liên hệ bộ phận hỗ trợ."); }
+      } catch (err) { if (active) setFailure(activationFailure(err)); }
       finally { if (active) setLoading(false); }
     };
     void load();
@@ -64,8 +90,14 @@ export default function ActivationScreen() {
       const result = await request<{ emailStatus?: MailStatus }>("/registration-applications/activation/trial", { method: "POST", body: { token }, anonymous: true });
       setMailStatus(result?.emailStatus);
       setDone(true);
-    } catch { setError("Không kích hoạt được gói dùng thử. Vui lòng tải lại trang hoặc liên hệ hỗ trợ."); }
-    finally { setBusy(false); }
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : null;
+      if (code === "TRIAL_ALREADY_USED") {
+        setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TAX_CODE_ALREADY_TRIED" });
+        setError("Mã số thuế này đã từng dùng thử nên không thể dùng thử lần nữa. Bạn có thể trả tháng đầu để kích hoạt.");
+      } else if (activationFailure(err) !== "UNKNOWN") setFailure(activationFailure(err));
+      else setError("Không kích hoạt được gói dùng thử. Vui lòng tải lại trang hoặc liên hệ hỗ trợ.");
+    } finally { setBusy(false); }
   };
 
   const choosePaid = async () => {
@@ -74,21 +106,45 @@ export default function ActivationScreen() {
       const result = await request<Checkout>("/registration-applications/activation/checkout", { method: "POST", body: { token }, anonymous: true });
       if (!result.checkoutUrl) throw new Error("Missing checkout URL");
       window.location.assign(result.checkoutUrl);
-    } catch (error) { setError(error instanceof ApiError && error.status === 409 ? error.message : "Không tạo được liên kết PayOS. Vui lòng thử lại sau."); setBusy(false); }
+    } catch (err) {
+      if (err instanceof ApiError && activationFailure(err) !== "UNKNOWN") setFailure(activationFailure(err));
+      else setError(err instanceof ApiError && err.status === 409 ? err.message : "Không tạo được liên kết PayOS. Vui lòng thử lại sau.");
+      setBusy(false);
+    }
   };
+
+  const failureView = failure ? FAILURE_VIEW[failure] : undefined;
+  const pendingOrReview = checkout?.status === "PENDING" || checkout?.status === "NEEDS_REVIEW";
 
   return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: palette.paper }}>
     <Card style={{ width: "min(100%, 520px)", borderRadius: 16 }}>
       <Typography.Title level={3}>Kích hoạt Smart F&B</Typography.Title>
-      {loading ? <Spin /> : done ? <Alert type="success" showIcon message="Doanh nghiệp đã được kích hoạt" description={<span>{mailStatus === "SENT" ? "Email đặt mật khẩu Brand Manager đã được gửi." : mailStatus === "FAILED" ? "Chưa gửi được email đặt mật khẩu. Vui lòng liên hệ hỗ trợ để nhận link mới." : "Email đặt mật khẩu đang chờ gửi."} Sau khi đặt mật khẩu, bạn có thể <Link to="/login">đăng nhập</Link>.</span>} /> : <>
+      {loading ? <Spin /> : failureView ? (
+        <Alert
+          type={failureView.type}
+          showIcon
+          message={failureView.title}
+          description={<span>{failureView.body}{failureView.login && <> <Link to="/login"><Button type="primary" size="small" style={{ marginTop: 8 }}>Đăng nhập</Button></Link></>}{failure === "CANCELLED" && <> <Link to="/signup">Nộp hồ sơ mới</Link></>}</span>}
+        />
+      ) : done ? <Alert type="success" showIcon message="Doanh nghiệp đã được kích hoạt" description={<span>{mailStatus === "SENT" ? "Email đặt mật khẩu Brand Manager đã được gửi." : mailStatus === "FAILED" ? "Chưa gửi được email đặt mật khẩu. Vui lòng liên hệ hỗ trợ để nhận link mới." : "Email đặt mật khẩu đang chờ gửi."} Sau khi đặt mật khẩu, bạn có thể <Link to="/login">đăng nhập</Link>.</span>} /> : <>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
         {checkout?.status === "NEEDS_REVIEW" && <Alert type="warning" showIcon message="Hệ thống đã ghi nhận khoản thu và đang đối soát" description="Vui lòng liên hệ hỗ trợ. Không thanh toán lại." />}
         {activation && <>
           <Typography.Paragraph><strong>{activation.businessName}</strong><br />Email Brand Manager: {activation.representativeEmail}</Typography.Paragraph>
-          <Typography.Paragraph>Gói đã duyệt: <strong>{activation.approvedPlan.name}</strong>{activation.activationMode !== "TRIAL" && <> · {formatVnd(Number(activation.approvedPlan.monthlyPrice))}/tháng</>}</Typography.Paragraph>
-          <Typography.Paragraph type="secondary">{activation.activationMode === "TRIAL" ? "Kích hoạt gói dùng thử miễn phí. Sau đó bạn sẽ nhận email đặt mật khẩu Brand Manager." : "Thanh toán kỳ đầu qua PayOS. Sau khi PayOS xác nhận, hệ thống sẽ gửi email đặt mật khẩu Brand Manager."}</Typography.Paragraph>
-          {activation.trialAvailable && <Button block type={activation.activationMode === "TRIAL" ? "primary" : "default"} loading={busy} disabled={checkout?.status === "PENDING" || checkout?.status === "NEEDS_REVIEW"} onClick={() => void chooseTrial()} style={{ marginBottom: 10 }}>Kích hoạt dùng thử 14 ngày</Button>}
-          {activation.activationMode !== "TRIAL" && <Button type="primary" block loading={busy} disabled={checkout?.status === "NEEDS_REVIEW"} onClick={() => void choosePaid()}>Thanh toán tháng đầu qua PayOS</Button>}
+          <Typography.Paragraph>Gói đã duyệt: <strong>{activation.approvedPlan.name}</strong> · {formatVnd(Number(activation.approvedPlan.monthlyPrice))}/tháng</Typography.Paragraph>
+          <Typography.Paragraph type="secondary">Chọn một cách kích hoạt. Sau khi kích hoạt, bạn sẽ nhận email đặt mật khẩu Brand Manager.</Typography.Paragraph>
+          <Button type="primary" block size="large" loading={busy} disabled={checkout?.status === "NEEDS_REVIEW"} onClick={() => void choosePaid()}>
+            Trả tháng đầu · {formatVnd(Number(activation.approvedPlan.monthlyPrice))} qua PayOS
+          </Button>
+          {activation.options.trial && activation.trialAvailable ? (
+            <Button block size="large" loading={busy} disabled={pendingOrReview} onClick={() => void chooseTrial()} style={{ marginTop: 10 }}>
+              Dùng thử {activation.trialDays} ngày gói Cơ bản
+            </Button>
+          ) : (
+            <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+              Dùng thử {activation.trialDays} ngày không áp dụng vì mã số thuế của doanh nghiệp đã từng dùng thử.
+            </Typography.Paragraph>
+          )}
           {checkout?.status === "PENDING" && <Alert type="info" showIcon style={{ marginTop: 16 }} message="Đang kiểm tra thanh toán với PayOS…" description={checkout.checkoutUrl ? <a href={checkout.checkoutUrl}>Mở lại trang thanh toán</a> : undefined} />}
         </>}
       </>}
