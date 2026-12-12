@@ -25,7 +25,8 @@ const samePolicy = (a: DrawerPolicy, b: DrawerPolicy) =>
   a.defaultKeep === b.defaultKeep &&
   a.cashierSpendLimit === b.cashierSpendLimit &&
   a.autoAcceptVariance === b.autoAcceptVariance &&
-  a.recountThreshold === b.recountThreshold;
+  a.recountThreshold === b.recountThreshold &&
+  a.minChangeFloat === b.minChangeFloat;
 
 function VarianceText({ count, tolerance }: { count: ChainDrawerCount; tolerance: number }) {
   if (count.variance === 0) return <span style={{ color: palette.success.text, fontWeight: 600 }}>Khớp</span>;
@@ -187,8 +188,9 @@ export default function ChainCashDrawers() {
           {b.escalated > 0 && <Chip tone="error">{b.escalated} chờ bạn xử lý</Chip>}
           {b.openVariances - b.escalated > 0 && <Chip tone="warning">{b.openVariances - b.escalated} chênh lệch Store Manager xử lý</Chip>}
           {b.overdueCount > 0 && <Chip tone="warning">{b.overdueCount} két quên chốt</Chip>}
+          {b.lowFloatCount > 0 && <Chip tone="warning">{b.lowFloatCount} két sắp hết tiền lẻ</Chip>}
           {b.drawerCount < b.stationCount && <Chip tone="neutral">{b.stationCount - b.drawerCount} quầy chưa có két</Chip>}
-          {b.escalated + b.openVariances + b.overdueCount === 0 && b.drawerCount === b.stationCount && <Chip tone="success">Ổn</Chip>}
+          {b.escalated + b.openVariances + b.overdueCount + b.lowFloatCount === 0 && b.drawerCount === b.stationCount && <Chip tone="success">Ổn</Chip>}
         </Space>
       ),
     },
@@ -296,6 +298,9 @@ export default function ChainCashDrawers() {
       </PolicyField>
       <PolicyField label="Hạn mức chi của thu ngân" hint="Khoản chi lớn hơn mức này phải chờ Store Manager duyệt.">
         <InputNumber<number> aria-label="Hạn mức chi của thu ngân" min={0} step={10_000} value={draft.cashierSpendLimit} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, cashierSpendLimit: v ?? 0 })} style={{ width: 220 }} />
+      </PolicyField>
+      <PolicyField label="Tiền lẻ tối thiểu trong két" hint="Két còn ít hơn mức này thì thu ngân và Store Manager được báo sắp hết tiền thối.">
+        <InputNumber<number> aria-label="Tiền lẻ tối thiểu trong két" min={0} step={50_000} value={draft.minChangeFloat} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, minChangeFloat: v ?? 0 })} style={{ width: 220 }} />
       </PolicyField>
       <PolicyField label="Lệch bao nhiêu thì tự chấp nhận" hint="Lệch trong khoảng ± này thì không cần giải trình.">
         <InputNumber<number> aria-label="Lệch bao nhiêu thì tự chấp nhận" min={0} step={1_000} value={draft.autoAcceptVariance} formatter={vndFormatter} parser={vndParser} addonBefore="±" addonAfter="₫" onChange={(v) => setDraft({ ...draft, autoAcceptVariance: v ?? 0 })} style={{ width: 220 }} />

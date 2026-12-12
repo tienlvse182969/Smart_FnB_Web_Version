@@ -97,6 +97,7 @@ function mapPolicy(raw: Raw | null | undefined): DrawerPolicy {
     cashierSpendLimit: num(policy.cashierSpendLimit as Money),
     autoAcceptVariance: num(policy.autoAcceptVariance as Money),
     recountThreshold: num(policy.recountThreshold as Money),
+    minChangeFloat: num(policy.minChangeFloat as Money),
   };
 }
 
@@ -116,6 +117,7 @@ export function mapChainOverview(raw: Raw): ChainCashDrawerOverview {
         drawerCount: int(b.drawerCount),
         cashInDrawers: num(b.cashInDrawers as Money),
         overdueCount: int(b.overdueCount),
+        lowFloatCount: int(b.lowFloatCount),
         openVariances: int(b.openVariances),
         escalated: int(b.escalated),
         handoverPendingCount: int(b.handoverPendingCount),
@@ -148,6 +150,7 @@ export function mapOverview(raw: Raw): CashDrawerOverview {
         totals: mapTotals(d.totals as Raw | null),
         activityCount: typeof d.activityCount === "number" ? d.activityCount : 0,
         recountPending: d.recountPending === true,
+        lowFloat: d.lowFloat === true,
       };
     }),
     counts: ((raw.counts as Raw[]) ?? []).map(mapCount),

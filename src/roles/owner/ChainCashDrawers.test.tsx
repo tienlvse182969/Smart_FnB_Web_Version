@@ -34,16 +34,18 @@ beforeEach(() => {
 describe("chain cash drawer mapper", () => {
   it("đổi số liệu chi nhánh và lần chốt của BE sang số", () => {
     const overview = mapChainOverview({
-      policy: { blindCount: false, defaultKeep: 300000, cashierSpendLimit: 200000, autoAcceptVariance: 2000, recountThreshold: 20000 },
+      policy: { blindCount: false, defaultKeep: 300000, cashierSpendLimit: 200000, autoAcceptVariance: 2000, recountThreshold: 20000, minChangeFloat: "150000.00" },
       policyIsDefault: false,
       defaultPolicy: { blindCount: true, defaultKeep: 500000, cashierSpendLimit: 100000, autoAcceptVariance: 5000, recountThreshold: 10000 },
       policyUpdatedAt: "2026-12-12T02:00:00.000Z",
-      branches: [{ branch: { id: "b1", name: "Quận 1" }, stationCount: 3, drawerCount: 2, cashInDrawers: "1545000", overdueCount: 1, openVariances: 2, escalated: 1, handoverPendingCount: 1, handoverPendingAmount: "680000.00" }],
+      branches: [{ branch: { id: "b1", name: "Quận 1" }, stationCount: 3, drawerCount: 2, cashInDrawers: "1545000", overdueCount: 1, lowFloatCount: 1, openVariances: 2, escalated: 1, handoverPendingCount: 1, handoverPendingAmount: "680000.00" }],
       counts: [{ id: "c1", stationId: "s1", stationName: "Quầy 1", branchId: "b1", branchName: "Quận 1", countedAt: "2026-12-12T02:00:00.000Z", expectedAmount: "495000", countedAmount: "480000", variance: "-15000", attempts: [], closedAt: "2026-12-12T02:01:00.000Z", varianceStatus: "NEEDS_EXPLANATION", escalated: true, resolvedByBrandManager: false }],
     });
     expect(overview.branches[0]).toMatchObject({ name: "Quận 1", cashInDrawers: 1_545_000, handoverPendingAmount: 680_000, escalated: 1 });
     expect(overview.counts[0]).toMatchObject({ branchName: "Quận 1", variance: -15_000, escalated: true, closed: true });
     expect(overview.policy.cashierSpendLimit).toBe(200_000);
+    expect(overview.policy.minChangeFloat).toBe(150_000);
+    expect(overview.branches[0].lowFloatCount).toBe(1);
   });
 });
 

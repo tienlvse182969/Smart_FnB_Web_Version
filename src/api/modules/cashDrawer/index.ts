@@ -45,6 +45,8 @@ export interface DrawerStation {
   activityCount: number;
   /** Thu ngân đã đếm lần 1 bị lệch, đang chờ đếm lại. */
   recountPending: boolean;
+  /** Dự kiến trong két dưới mức tiền lẻ tối thiểu. */
+  lowFloat: boolean;
 }
 
 export interface DrawerCount {
@@ -93,6 +95,8 @@ export interface DrawerPolicy {
   cashierSpendLimit: number;
   autoAcceptVariance: number;
   recountThreshold: number;
+  /** Dự kiến trong két dưới mức này thì báo sắp hết tiền lẻ. */
+  minChangeFloat: number;
 }
 
 export interface CashDrawerOverview {
@@ -121,6 +125,8 @@ export interface ChainBranchDrawers {
   cashInDrawers: number;
   /** Két chưa chốt hơn 1 ngày. */
   overdueCount: number;
+  /** Két sắp hết tiền lẻ. */
+  lowFloatCount: number;
   openVariances: number;
   /** Chênh lệch của lần Store Manager tự chốt: chỉ Brand Manager xử lý được. */
   escalated: number;

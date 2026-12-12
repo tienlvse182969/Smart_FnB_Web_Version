@@ -365,6 +365,7 @@ export default function CashDrawers() {
                   {lastCount ? ` · lần chốt trước do ${lastCount.countedBy}` : ""}
                 </div>
                 {station.recountPending && <Chip tone="warning">Thu ngân đang đếm lại két</Chip>}
+                {station.lowFloat && <Chip tone="error">Sắp hết tiền lẻ, nên nạp thêm</Chip>}
                 <Space wrap size={8} style={{ marginTop: "auto" }}>
                   <Button onClick={() => void openActivities(station)}>Giao dịch ({station.activityCount})</Button>
                   <Button icon={<Banknote size={15} />} onClick={() => openCashOp({ station, kind: "CHANGE_FLOAT" })}>
@@ -430,6 +431,7 @@ export default function CashDrawers() {
           <Descriptions.Item label="Hạn mức chi của Thu ngân">{formatVnd(data.policy.cashierSpendLimit)} / khoản</Descriptions.Item>
           <Descriptions.Item label="Tự chấp nhận chênh lệch">±{formatVnd(data.policy.autoAcceptVariance)}</Descriptions.Item>
           <Descriptions.Item label="Bắt đếm lại khi lệch quá">±{formatVnd(data.policy.recountThreshold)}</Descriptions.Item>
+          <Descriptions.Item label="Báo sắp hết tiền lẻ khi dưới">{formatVnd(data.policy.minChangeFloat)}</Descriptions.Item>
         </Descriptions>
       </Card>
       <Card title="Mức để lại trong két khi chốt" style={{ borderRadius: 14 }}>
