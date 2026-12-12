@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, request } from "../api/http/client";
 import { formatVnd } from "../lib/reportFormat";
+import ExpiredLinkResend from "./ExpiredLinkResend";
 
 type Activation = {
   businessName: string;
@@ -22,15 +23,23 @@ export const ACTIVATION_POLL_MS = 3000;
 type Checkout = { emailStatus?: MailStatus; id: string; checkoutUrl: string | null; status: "PENDING" | "PAID" | "FAILED" | "NEEDS_REVIEW"; reviewReason?: string | null };
 
 /** Mã lỗi `GET activation` của BE → màn lỗi riêng. */
-export type ActivationFailure = "INVALID" | "EXPIRED" | "ALREADY_ACTIVATED" | "CANCELLED" | "UNKNOWN";
+export type ActivationFailure = "INVALID" | "EXPIRED" | "APPROVAL_EXPIRED" | "ALREADY_ACTIVATED" | "CANCELLED" | "UNKNOWN";
 export function activationFailure(error: unknown): ActivationFailure {
   const code = error instanceof ApiError ? error.code : null;
-  return code === "INVALID" || code === "EXPIRED" || code === "ALREADY_ACTIVATED" || code === "CANCELLED" ? code : "UNKNOWN";
+  return code === "INVALID" || code === "EXPIRED" || code === "APPROVAL_EXPIRED" || code === "ALREADY_ACTIVATED" || code === "CANCELLED" ? code : "UNKNOWN";
+}
+
+/** `GET activation` của link hết hạn kèm email che bớt; `canResend` = false khi hồ sơ có khoản thanh toán đang đối soát. */
+export type ExpiredInfo = { maskedEmail?: string; canResend?: boolean };
+export function expiredInfo(error: unknown): ExpiredInfo {
+  const body = error instanceof ApiError ? (error.body as ExpiredInfo | null) : null;
+  return { maskedEmail: typeof body?.maskedEmail === "string" ? body.maskedEmail : undefined, canResend: body?.canResend === true };
 }
 
 const FAILURE_VIEW: Record<ActivationFailure, { type: "error" | "warning" | "info" | "success"; title: string; body: string; login?: boolean }> = {
   INVALID: { type: "error", title: "Liên kết không hợp lệ", body: "Liên kết sai hoặc đã được thay bằng liên kết mới hơn. Hãy mở liên kết trong email gần nhất mà chúng tôi gửi cho bạn." },
   EXPIRED: { type: "warning", title: "Liên kết đã hết hạn", body: "Liên kết kích hoạt chỉ có hiệu lực 7 ngày. Vui lòng liên hệ nền tảng Smart F&B để được gửi liên kết mới." },
+  APPROVAL_EXPIRED: { type: "warning", title: "Hồ sơ đã hết hạn kích hoạt", body: "Hồ sơ đã quá 30 ngày kể từ khi được duyệt mà chưa kích hoạt. Vui lòng nộp hồ sơ mới." },
   ALREADY_ACTIVATED: { type: "success", title: "Doanh nghiệp đã được kích hoạt", body: "Bạn không cần kích hoạt lần nữa. Hãy đăng nhập bằng tài khoản Brand Manager.", login: true },
   CANCELLED: { type: "info", title: "Hồ sơ đã được hủy", body: "Hồ sơ đăng ký này đã bị hủy nên liên kết không còn dùng được. Bạn có thể nộp hồ sơ mới." },
   UNKNOWN: { type: "warning", title: "Chưa mở được liên kết", body: "Có lỗi khi tải trang. Vui lòng tải lại hoặc liên hệ bộ phận hỗ trợ nếu lỗi tiếp diễn." },
@@ -43,6 +52,7 @@ export default function ActivationScreen() {
   const [activation, setActivation] = useState<Activation>();
   const [checkout, setCheckout] = useState<Checkout>();
   const [failure, setFailure] = useState<ActivationFailure>();
+  const [expired, setExpired] = useState<ExpiredInfo>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -64,7 +74,7 @@ export default function ActivationScreen() {
         }
         const details = await request<Activation>(`/registration-applications/activation?token=${encodeURIComponent(token)}`, { anonymous: true });
         if (active) setActivation(details);
-      } catch (err) { if (active) setFailure(activationFailure(err)); }
+      } catch (err) { if (active) { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); } }
       finally { if (active) setLoading(false); }
     };
     void load();
@@ -95,7 +105,7 @@ export default function ActivationScreen() {
       if (code === "TRIAL_ALREADY_USED") {
         setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TAX_CODE_ALREADY_TRIED" });
         setError("Mã số thuế này đã từng dùng thử nên không thể dùng thử lần nữa. Bạn có thể trả tháng đầu để kích hoạt.");
-      } else if (activationFailure(err) !== "UNKNOWN") setFailure(activationFailure(err));
+      } else if (activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
       else setError("Không kích hoạt được gói dùng thử. Vui lòng tải lại trang hoặc liên hệ hỗ trợ.");
     } finally { setBusy(false); }
   };
@@ -107,7 +117,7 @@ export default function ActivationScreen() {
       if (!result.checkoutUrl) throw new Error("Missing checkout URL");
       window.location.assign(result.checkoutUrl);
     } catch (err) {
-      if (err instanceof ApiError && activationFailure(err) !== "UNKNOWN") setFailure(activationFailure(err));
+      if (err instanceof ApiError && activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
       else setError(err instanceof ApiError && err.status === 409 ? err.message : "Không tạo được liên kết PayOS. Vui lòng thử lại sau.");
       setBusy(false);
     }
@@ -124,7 +134,7 @@ export default function ActivationScreen() {
           type={failureView.type}
           showIcon
           message={failureView.title}
-          description={<span>{failureView.body}{failureView.login && <> <Link to="/login"><Button type="primary" size="small" style={{ marginTop: 8 }}>Đăng nhập</Button></Link></>}{failure === "CANCELLED" && <> <Link to="/signup">Nộp hồ sơ mới</Link></>}</span>}
+          description={<span>{failure === "EXPIRED" && expired.canResend && expired.maskedEmail ? "Liên kết kích hoạt chỉ có hiệu lực 7 ngày. Bạn có thể nhận liên kết mới qua email đã đăng ký." : failureView.body}{failureView.login && <> <Link to="/login"><Button type="primary" size="small" style={{ marginTop: 8 }}>Đăng nhập</Button></Link></>}{(failure === "CANCELLED" || failure === "APPROVAL_EXPIRED") && <> <Link to="/signup"><Button type={failure === "APPROVAL_EXPIRED" ? "primary" : "link"} size="small" style={failure === "APPROVAL_EXPIRED" ? { marginTop: 8 } : undefined}>Nộp hồ sơ mới</Button></Link></>}{failure === "EXPIRED" && expired.canResend && expired.maskedEmail && <ExpiredLinkResend token={token} maskedEmail={expired.maskedEmail} onRedirect={setFailure} />}</span>}
         />
       ) : done ? <Alert type="success" showIcon message="Doanh nghiệp đã được kích hoạt" description={<span>{mailStatus === "SENT" ? "Email đặt mật khẩu Brand Manager đã được gửi." : mailStatus === "FAILED" ? "Chưa gửi được email đặt mật khẩu. Vui lòng liên hệ hỗ trợ để nhận link mới." : "Email đặt mật khẩu đang chờ gửi."} Sau khi đặt mật khẩu, bạn có thể <Link to="/login">đăng nhập</Link>.</span>} /> : <>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}

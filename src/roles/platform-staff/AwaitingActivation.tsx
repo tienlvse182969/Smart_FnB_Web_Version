@@ -5,6 +5,7 @@ import { platformStaffApi, type AwaitingActivation } from "../../api/platformSta
 import { showApiError } from "../../api";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
+import { APPROVAL_WARN_DAYS, approvalDaysLeft } from "../../lib/registrationStatus";
 import { EmptyState } from "../../components/bits";
 import TableCard from "../../components/ListPaging";
 
@@ -17,6 +18,22 @@ export function qrLabel(qr: AwaitingActivation["firstPeriodQr"]): { text: string
   if (qr.needsReview) return { text: "Thanh toán lệch — chờ Admin xác nhận", color: "warning" };
   if (qr.created) return { text: "Đã tạo QR, chưa thanh toán", color: "processing" };
   return { text: "Chưa tạo QR", color: "default" };
+}
+
+/** Hạn duyệt: còn X ngày, đỏ khi ≤ 3 ngày hoặc đã quá hạn. Hồ sơ duyệt trước khi có quy tắc này không có hạn. */
+export function approvalLabel(row: Pick<AwaitingActivation, "approvalExpiresAt">, now = Date.now()): { text: string; danger: boolean } | null {
+  const days = approvalDaysLeft(row.approvalExpiresAt, now);
+  if (days === null) return null;
+  if (days === 0) return { text: "Đã quá hạn duyệt", danger: true };
+  return { text: `Còn ${days} ngày`, danger: days <= APPROVAL_WARN_DAYS };
+}
+
+/** Trạng thái email kích hoạt hoặc email nhắc gần nhất (BE gộp cả hai). */
+export function emailLabel(delivery: AwaitingActivation["emailDelivery"]): { text: string; color: string; hint?: string } | null {
+  if (!delivery) return null;
+  if (delivery.status === "SENT") return { text: "Đã gửi", color: "success" };
+  if (delivery.status === "FAILED") return { text: "Chưa gửi được", color: "error", hint: delivery.attempts > 0 ? `Đã thử ${delivery.attempts} lần` : undefined };
+  return { text: "Đang chờ gửi", color: "default" };
 }
 
 function linkLabel(row: AwaitingActivation) {
@@ -53,7 +70,7 @@ export default function AwaitingActivationTable({ search, reloadKey, onOpen, sti
       size="middle"
       loading={loading}
       dataSource={data?.items ?? []}
-      scroll={{ x: 980 }}
+      scroll={{ x: 1240 }}
       pagination={standalone ? false : { current: data?.pagination.page ?? page, pageSize: PAGE_SIZE, total: data?.pagination.total ?? 0, showSizeChanger: false, onChange: setPage }}
       sticky={standalone ? { offsetHeader: stickyHeight } : undefined}
       onRow={(r) => ({ onClick: () => onOpen(r.id), style: { cursor: "pointer" } })}
@@ -63,7 +80,9 @@ export default function AwaitingActivationTable({ search, reloadKey, onOpen, sti
         { title: "Gói", render: (_, r) => r.approvedPlan ? <div>{r.approvedPlan.name}<div style={{ fontSize: 12, color: palette.textSubtle }}>{formatVnd(r.approvedPlan.monthlyPrice)}/tháng</div></div> : "—" },
         { title: "Gửi link", render: (_, r) => (r.activationSentAt ? formatDateTime(r.activationSentAt) : "—") },
         { title: "Hạn link", render: (_, r) => <div>{r.activationExpiresAt ? formatDateTime(r.activationExpiresAt) : "—"}<div>{linkLabel(r)}</div></div> },
+        { title: "Hạn duyệt", render: (_, r) => { const a = approvalLabel(r); return a ? <div><span data-testid="approval-left" style={{ color: a.danger ? palette.error.text : undefined, fontWeight: a.danger ? 600 : undefined }}>{a.text}</span><div style={{ fontSize: 12, color: palette.textSubtle }}>{formatDateTime(r.approvalExpiresAt)}</div></div> : "—"; } },
         { title: "Mở link gần nhất", render: (_, r) => (r.activationLastOpenedAt ? formatDateTime(r.activationLastOpenedAt) : <span style={{ color: palette.textSubtle }}>Chưa mở</span>) },
+        { title: "Email", render: (_, r) => { const e = emailLabel(r.emailDelivery); return e ? <div><Tag color={e.color}>{e.text}</Tag>{(e.hint || r.emailDelivery?.sentAt) && <div style={{ fontSize: 12, color: palette.textSubtle }}>{e.hint ?? formatDateTime(r.emailDelivery?.sentAt)}</div>}</div> : "—"; } },
         { title: "QR kỳ đầu", render: (_, r) => { const q = qrLabel(r.firstPeriodQr); return <div><Tag color={q.color}>{q.text}</Tag>{r.firstPeriodQr.createdAt && <div style={{ fontSize: 12, color: palette.textSubtle }}>{formatDateTime(r.firstPeriodQr.createdAt)}</div>}</div>; } },
       ]}
     />

@@ -1,7 +1,8 @@
 /** Thành phần dùng chung của các màn Platform Admin. */
 import type { ReactNode } from "react";
 import { REGISTRATION_STATUS_COLOR, TENANT_STATUS_COLOR, palette, type StatusColorKey } from "../../theme";
-import type { RegistrationStatus, SubscriptionState } from "../../types";
+import type { RegistrationExpiredReason, RegistrationStatus, SubscriptionState } from "../../types";
+import { registrationStatusLabel } from "../../lib/registrationStatus";
 import { formatDate } from "../../lib/reportFormat";
 
 export function Chip({ tone, children }: { tone: StatusColorKey; children: ReactNode }) {
@@ -32,9 +33,9 @@ const REGISTRATION_LABEL: Record<RegistrationStatus, string> = {
   EXPIRED: "Hết hạn",
 };
 
-export function RegistrationChip({ status }: { status: RegistrationStatus }) {
+export function RegistrationChip({ status, expiredReason }: { status: RegistrationStatus; expiredReason?: RegistrationExpiredReason | null }) {
   const key = status.toLowerCase() as keyof typeof REGISTRATION_STATUS_COLOR;
-  return <Chip tone={REGISTRATION_STATUS_COLOR[key]}>{REGISTRATION_LABEL[status]}</Chip>;
+  return <Chip tone={REGISTRATION_STATUS_COLOR[key]}>{registrationStatusLabel(status, expiredReason) ?? REGISTRATION_LABEL[status]}</Chip>;
 }
 
 const SUBSCRIPTION_LABEL: Record<SubscriptionState, string> = {

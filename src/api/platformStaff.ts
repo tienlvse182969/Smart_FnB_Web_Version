@@ -1,6 +1,6 @@
 import { request } from "./http/client";
 import { mapBusiness, mapPage, mapPlan, mapRegistration, mapRegistrationDetail, type RawBusiness, type RawPage, type RawPlan, type RawRegistration } from "./modules/admin/mapper";
-import type { ApproveRegistrationInput, PageQuery, RegistrationStatus } from "../types";
+import type { ApproveRegistrationInput, PageQuery, RegistrationExpiredReason, RegistrationStatus } from "../types";
 
 const base = "/platform-staff";
 
@@ -17,6 +17,11 @@ export type AwaitingActivation = {
   activationExpiresAt: string | null;
   activationLastOpenedAt: string | null;
   linkExpired: boolean;
+  /** Hạn duyệt (duyệt + 30 ngày); null với hồ sơ duyệt trước khi có quy tắc này. */
+  approvalExpiresAt: string | null;
+  approvalExpired: boolean;
+  /** Email kích hoạt hoặc email nhắc mới nhất gửi tới người nộp. */
+  emailDelivery: { status: "PENDING" | "SENT" | "FAILED"; attempts: number; lastError: string | null; sentAt: string | null } | null;
   /** "created" = đã tạo QR PayOS kỳ đầu cho link hiện tại; khác với "paid" (đã thanh toán). */
   firstPeriodQr: { created: boolean; createdAt: string | null; latestStatus: string | null; paid: boolean; needsReview: boolean; amount: number | null };
 };
@@ -41,8 +46,8 @@ function query(params: Record<string, string | number | undefined>) {
 }
 
 export const platformStaffApi = {
-  async listRegistrations({ page = 1, limit = 20, search, status }: PageQuery & { status?: RegistrationStatus } = {}) {
-    return mapPage(await request<RawPage<RawRegistration>>(`${base}/registration-applications${query({ page, limit, search, status })}`), mapRegistration);
+  async listRegistrations({ page = 1, limit = 20, search, status, expiredReason }: PageQuery & { status?: RegistrationStatus; expiredReason?: RegistrationExpiredReason } = {}) {
+    return mapPage(await request<RawPage<RawRegistration>>(`${base}/registration-applications${query({ page, limit, search, status, expiredReason })}`), mapRegistration);
   },
   async listAwaitingActivation({ page = 1, limit = 20, search }: PageQuery = {}) {
     const raw = await request<{ items: RawAwaitingActivation[]; pagination: { page: number; limit: number; total: number; totalPages: number } }>(`${base}/registration-applications/awaiting-activation${query({ page, limit, search })}`);

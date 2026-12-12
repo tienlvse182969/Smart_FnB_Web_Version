@@ -46,6 +46,8 @@ export type TrackingView = {
   expectedBranchCount: number | null;
   requestedPlan: { id: string; code: string; name: string; monthlyPrice: string | number } | null;
   submittedAt: string;
+  /** Hạn kích hoạt (duyệt + 30 ngày); chỉ có khi hồ sơ đang `APPROVED`. */
+  approvalExpiresAt?: string | null;
   documents: { type: RegistrationDocumentType; version: number; uploadedAt: string }[];
   needsInfo: { documentTypes: RegistrationDocumentType[]; note: string; expiresAt: string } | null;
   canSupplement: boolean;

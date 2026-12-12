@@ -36,11 +36,12 @@ import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 
 import { Field, RegistrationChip, dash, dateLabel } from "./adminUi";
+import { approvalIsOver, filterToQuery, type RegistrationFilter } from "../../lib/registrationStatus";
 import AwaitingActivationTable from "../platform-staff/AwaitingActivation";
 
 const PAGE_SIZE = 10;
 
-const STATUS_OPTIONS: { value: RegistrationStatus | "ALL"; label: string }[] = [
+const STATUS_OPTIONS: { value: RegistrationFilter; label: string }[] = [
   { value: "PENDING", label: "Chờ duyệt" },
   { value: "NEEDS_INFO", label: "Cần bổ sung" },
 
@@ -49,7 +50,8 @@ const STATUS_OPTIONS: { value: RegistrationStatus | "ALL"; label: string }[] = [
 
   { value: "REJECTED", label: "Bị từ chối" },
   { value: "CANCELLED", label: "Đã hủy" },
-  { value: "EXPIRED", label: "Hết hạn" },
+  { value: "EXPIRED_NEEDS_INFO", label: "Hết hạn bổ sung" },
+  { value: "EXPIRED_APPROVAL", label: "Hết hạn duyệt" },
 
   { value: "ALL", label: "Tất cả" },
 ];
@@ -71,7 +73,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
 
   useEffect(() => { void reviewApi.listPlans().then(setPlans).catch((err) => showApiError(message.error, err, "Không tải được gói dịch vụ")); }, [isStaff, message]);
 
-  const [status, setStatus] = useState<RegistrationStatus | "ALL">("PENDING");
+  const [status, setStatus] = useState<RegistrationFilter>("PENDING");
 
   const [search, setSearch] = useState("");
 
@@ -107,7 +109,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
 
           search,
 
-          status: status === "ALL" ? undefined : status,
+          ...filterToQuery(status),
         }),
       );
     } catch (err) {
@@ -162,7 +164,13 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
       setSupportNote("");
       setSupportPlanId(undefined);
       message.success(action === "plan" ? "Đã đổi gói và xếp email kích hoạt mới" : "Đã xếp email kích hoạt mới");
-    } catch (err) { showApiError(message.error, err, "Không thực hiện được yêu cầu hỗ trợ"); }
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "APPROVAL_EXPIRED") {
+        // BE là bên quyết định hạn duyệt: tải lại để màn hiện đúng trạng thái đã khoá.
+        message.warning("Hồ sơ đã quá hạn duyệt (30 ngày) nên không thể gửi lại link hay đổi gói.");
+        try { setDetail(await reviewApi.getRegistration(detail.id)); } catch { /* giữ nguyên */ }
+      } else showApiError(message.error, err, "Không thực hiện được yêu cầu hỗ trợ");
+    }
     finally { setSupportSaving(false); }
   };
 
@@ -228,9 +236,12 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
           {
             title: "Trạng thái",
             dataIndex: "status",
-            render: (s: RegistrationStatus) => <RegistrationChip status={s} />,
+            render: (s: RegistrationStatus, row: RegistrationApplication) => <RegistrationChip status={s} expiredReason={row.expiredReason} />,
           },
         ];
+
+  /** Quá hạn duyệt: BE từ chối gửi lại link và đổi gói (409 APPROVAL_EXPIRED), nên màn khoá luôn hai việc đó. */
+  const approvalOver = detail?.status === "APPROVED" && approvalIsOver(detail.approvalExpiresAt);
 
   const dialogs = (
     <>
@@ -259,7 +270,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
         {detail && (
           <>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
-              <RegistrationChip status={detail.status} />
+              <RegistrationChip status={detail.status} expiredReason={detail.expiredReason} />
               <span style={{ fontSize: 12.5, color: palette.textMuted }}>Nộp lúc {formatDateTime(detail.createdAt)}</span>
             </div>
             <DetailSection title="Doanh nghiệp">
@@ -280,6 +291,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
               <Field label="Email" wide>{detail.representativeEmail}</Field>
             </DetailSection>
             {detail.activationExpiresAt && detail.status === "APPROVED" && <Field label="Link hết hạn">{formatDateTime(detail.activationExpiresAt)}</Field>}
+            {detail.approvalExpiresAt && detail.status === "APPROVED" && <Field label="Hạn duyệt">{formatDateTime(detail.approvalExpiresAt)}</Field>}
             {detail.needsInfo && (
               <Alert
                 type="warning"
@@ -317,13 +329,14 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
             )}
             {detail.status === "APPROVED" && <div style={{ marginTop: 20, display: "grid", gap: 10 }}>
               <strong>Hỗ trợ kích hoạt</strong>
-              {detail.hasFirstPeriodInvoice
+              {approvalOver && <Alert type="warning" showIcon message="Hồ sơ đã quá hạn duyệt" description={"Đã quá 30 ngày kể từ khi duyệt mà chưa kích hoạt nên không gửi lại link hay đổi gói được. Hệ thống sẽ tự chuyển hồ sơ sang \"Hết hạn duyệt\"."} />}
+              {approvalOver ? null : detail.hasFirstPeriodInvoice
                 ? <span>Hồ sơ đã tạo hoá đơn kỳ đầu. Sau khi kích hoạt, có thể đăng ký đổi gói cho kỳ kế tiếp.</span>
                 : <Select placeholder="Đổi gói đã duyệt" value={supportPlanId} onChange={setSupportPlanId} options={plans.filter((p) => p.isActive && p.id !== detail.approvedPlan?.id).map((p) => ({ value: p.id, label: p.code === "TRIAL" ? p.name : `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
-              <Input.TextArea placeholder="Ghi chú hỗ trợ bắt buộc" value={supportNote} onChange={(e) => setSupportNote(e.target.value)} maxLength={1000} rows={2} />
-              {!detail.hasFirstPeriodInvoice && <ActionButton disabled={!supportPlanId || supportNote.trim().length < 3} loading={supportSaving} onClick={() => void support("plan")}>Đổi gói được duyệt</ActionButton>}
+              {!approvalOver && <Input.TextArea placeholder="Ghi chú hỗ trợ bắt buộc" value={supportNote} onChange={(e) => setSupportNote(e.target.value)} maxLength={1000} rows={2} />}
+              {!approvalOver && !detail.hasFirstPeriodInvoice && <ActionButton disabled={!supportPlanId || supportNote.trim().length < 3} loading={supportSaving} onClick={() => void support("plan")}>Đổi gói được duyệt</ActionButton>}
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <ActionButton loading={supportSaving} onClick={() => void support("resend")}>Gửi lại link kích hoạt</ActionButton>
+                {!approvalOver && <ActionButton disabled={supportNote.trim().length < 3} loading={supportSaving} onClick={() => void support("resend")}>Gửi lại link kích hoạt</ActionButton>}
                 {detail.emailDeliveryStatus === "FAILED" && <Tag color="error" style={{ margin: 0 }}>Chưa gửi được email</Tag>}
                 {detail.emailDeliveryStatus === "PENDING" && <Tag style={{ margin: 0 }}>Email đang chờ gửi</Tag>}
               </div>
