@@ -125,3 +125,37 @@
   font-weight: 600;
   margin-bottom: 8px;
 }
+
+.dashboard-kpi-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dashboard-info-button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.dashboard-info-button:focus-visible {
+  outline: 2px solid currentColor;
+}
+/* Hình thức thanh toán: một hàng riêng, biểu đồ tròn bên trái và bảng chi tiết bên phải. */
+.dashboard-payment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.dashboard-payment-row > * {
+  min-width: 0;
+}
+@container (min-width: 860px) {
+  .dashboard-payment-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+.dashboard-section {
+  margin-top: 16px;
+}
