@@ -5,7 +5,7 @@ import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
-import { Banknote, ReceiptText, RefreshCw, Wallet } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { describeApiError, managerReportApi } from "../../api";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
@@ -17,8 +17,8 @@ import { RANGE_PRESETS, VN_TIMEZONE, formatCount, formatDateTime, type RangePres
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 import type { ManagerReport, ManagerReportCancelledOrder, ManagerReportCashDay, ManagerReportCashDrawer, ManagerReportCombo, ManagerReportItem, ManagerReportPayment, ManagerReportTopping } from "../../types";
-import { DashboardSkeleton, KpiCard } from "./dashboardParts";
-import { axisMoney, bucketTitle, busiestHourText, compareWithPrevious, formatDong, rangeText } from "./dashboardText";
+import { DashboardSkeleton, KpiCards, comboColumns, itemColumns, paymentColumns, toppingColumns } from "./dashboardParts";
+import { axisMoney, bucketTitle, busiestHourText, bySales, formatDong, rangeText } from "./dashboardText";
 import {
   GRANULARITY_OPTIONS,
   bucketLabel,
@@ -49,41 +49,6 @@ function ReportCard({ title, sub, testId, children, empty }: { title: string; su
 const money = (v: number) => formatDong(v);
 const boldMoney = (v: number) => <b>{formatDong(v)}</b>;
 const sum = <T,>(rows: T[], value: (row: T) => number) => rows.reduce((total, row) => total + value(row), 0);
-/** Bảng món: cùng số lượng thì doanh thu cao đứng trước. */
-const bySales = <T,>(rows: T[], quantity: (row: T) => number, revenue: (row: T) => number) =>
-  [...rows].sort((a, b) => quantity(b) - quantity(a) || revenue(b) - revenue(a));
-
-const paymentColumns: ColumnsType<ManagerReportPayment> = [
-  { title: "Hình thức", dataIndex: "method", render: (v: string) => paymentMethodInfo(v).label },
-  // BE `fb7cae9` (#72): "Ghi nhận"/"Thực nhận" là số SAU hoàn; số khoản không gồm đơn đã huỷ sau khi trả. Web hiện đúng số BE trả (QĐ 77, 125).
-  { title: "Số khoản", dataIndex: "paymentCount", align: "right", render: (v: number) => formatCount(v) },
-  { title: "Đã hoàn", dataIndex: "refundAmount", align: "right", render: (v: number | undefined) => (v === undefined ? "Chưa có dữ liệu" : formatDong(v)) },
-  { title: "Ghi nhận (sau hoàn)", dataIndex: "settledAmount", align: "right", render: money },
-  { title: "Thực nhận (sau hoàn)", dataIndex: "receivedAmount", align: "right", render: money },
-];
-
-const rankColumn = { title: "#", key: "rank", width: 44, render: (_: unknown, __: unknown, index: number) => index + 1 };
-
-const itemColumns: ColumnsType<ManagerReportItem> = [
-  rankColumn,
-  { title: "Món", dataIndex: "name" },
-  { title: "Số lượng", dataIndex: "quantity", align: "right", width: 100, render: (v: number) => formatCount(v) },
-  { title: "Doanh thu", dataIndex: "lineRevenue", align: "right", width: 130, render: money },
-];
-
-const toppingColumns: ColumnsType<ManagerReportTopping> = [
-  rankColumn,
-  { title: "Topping", dataIndex: "name" },
-  { title: "Số lượng", dataIndex: "quantity", align: "right", width: 100, render: (v: number) => formatCount(v) },
-  { title: "Doanh thu thêm", dataIndex: "additionalRevenue", align: "right", width: 140, render: money },
-];
-
-const comboColumns: ColumnsType<ManagerReportCombo> = [
-  rankColumn,
-  { title: "Combo", dataIndex: "name" },
-  { title: "Số lượng", dataIndex: "quantity", align: "right", render: (v: number) => formatCount(v) },
-  { title: "Doanh thu", dataIndex: "revenue", align: "right", render: money },
-];
 
 const cashDrawerColumns: ColumnsType<ManagerReportCashDrawer> = [
   {
@@ -146,65 +111,6 @@ const cancelColumns = (basePath: string): ColumnsType<ManagerReportCancelledOrde
 
 function isEmptyReport(r: ManagerReport): boolean {
   return r.summary.orderCount === 0 && r.cancellations.total === 0 && r.revenue.every((b) => b.revenue === 0 && b.orderCount === 0) && r.ordersByHour.every((h) => h.orderCount === 0);
-}
-
-/** Bốn thẻ số, mỗi thẻ kèm so sánh kỳ trước và công thức ghi bằng chính số đang hiện. */
-function KpiCards({ report }: { report: ManagerReport }) {
-  const { summary, previousSummary: prev, cancellations } = report;
-  const range = prev ? { from: prev.from, to: prev.to } : undefined;
-  const orders = formatCount(summary.orderCount);
-  // BE tính "trung bình" trên đơn chưa huỷ; chỉ viết phép chia từ số tiền trước hoàn khi phép chia đó đúng bằng số đang hiện.
-  const divisionMatches = summary.orderCount > 0 && Math.abs(summary.grossRevenue / summary.orderCount - summary.averageOrderValue) < 0.5;
-  return (
-    <div className="dashboard-kpi-grid">
-      <KpiCard
-        testId="report-kpi-revenue"
-        label="Doanh thu thuần"
-        emphasis
-        icon={<Banknote size={18} />}
-        value={formatDong(summary.revenue)}
-        sub={<span data-testid="report-kpi-gross">Trước hoàn tiền: {formatDong(summary.grossRevenue)}</span>}
-        comparison={compareWithPrevious(summary.revenue, prev?.revenue, range)}
-        explanation={`Doanh thu thuần = Tiền đã thu − Tiền đã hoàn = ${formatDong(summary.grossRevenue)} − ${formatDong(summary.refundAmount)} = ${formatDong(summary.revenue)}`}
-      />
-      <KpiCard
-        testId="report-kpi-orders"
-        label="Số đơn đã thanh toán"
-        icon={<ReceiptText size={18} />}
-        value={orders}
-        sub="Không gồm đơn đã huỷ"
-        comparison={compareWithPrevious(summary.orderCount, prev?.orderCount, range)}
-        explanation={`Đếm đơn đã thanh toán trong khoảng ngày, không gồm đơn đã huỷ sau khi trả tiền: ${orders} đơn.`}
-      />
-      <KpiCard
-        testId="report-kpi-avg"
-        label="Trung bình mỗi đơn"
-        icon={<Wallet size={18} />}
-        value={formatDong(summary.averageOrderValue)}
-        sub="Tính trên đơn đã thanh toán"
-        comparison={compareWithPrevious(summary.averageOrderValue, prev?.averageOrderValue, range)}
-        explanation={
-          divisionMatches
-            ? `Trung bình mỗi đơn = Tiền đã thu ÷ Số đơn = ${formatDong(summary.grossRevenue)} ÷ ${orders} = ${formatDong(summary.averageOrderValue)}`
-            : `Trung bình mỗi đơn = Tiền của các đơn đã thanh toán, không gồm đơn đã huỷ ÷ ${orders} đơn = ${formatDong(summary.averageOrderValue)}`
-        }
-      />
-      <KpiCard
-        testId="report-kpi-refund"
-        label="Tiền đã hoàn"
-        icon={<Wallet size={18} />}
-        value={formatDong(summary.refundAmount)}
-        sub={
-          <>
-            {formatCount(cancellations.paidCancellationCount)} đơn huỷ sau khi trả ·{" "}
-            <span data-testid="report-kpi-refund-pending">còn chờ hoàn {formatDong(summary.pendingRefundAmount)}</span>
-          </>
-        }
-        comparison={compareWithPrevious(summary.refundAmount, prev?.refundAmount, range)}
-        explanation={`Tổng các khoản hoàn có ngày huỷ trong khoảng ngày = ${formatDong(summary.refundAmount)}, trong đó ${formatDong(summary.pendingRefundAmount)} còn chờ hoàn.`}
-      />
-    </div>
-  );
 }
 
 /**
@@ -340,7 +246,13 @@ export default function ManagerDashboard() {
 
       {!error && report && (
         <div style={{ opacity: loading ? 0.6 : 1 }} data-loading={loading}>
-          <KpiCards report={report} />
+          <KpiCards
+            values={{ ...report.summary, paidCancellationCount: report.cancellations.paidCancellationCount }}
+            previous={report.previousSummary}
+            previousRange={report.previousSummary ? { from: report.previousSummary.from, to: report.previousSummary.to } : undefined}
+            // BE tính "trung bình" trên đơn chưa huỷ và không trả riêng số tiền đó; chỉ viết phép chia khi số trước hoàn khớp đúng.
+            orderValue={report.summary.orderCount > 0 && Math.abs(report.summary.grossRevenue / report.summary.orderCount - report.summary.averageOrderValue) < 0.5 ? report.summary.grossRevenue : null}
+          />
 
           {isEmptyReport(report) ? (
             <Card data-testid="report-empty" style={{ borderRadius: 14, marginTop: 16 }} styles={{ body: { padding: 20 } }}>
@@ -391,7 +303,7 @@ export default function ManagerDashboard() {
                       format={formatDong}
                       rows={report.payments.map((p) => ({ name: paymentMethodInfo(p.method).label, value: p.settledAmount }))}
                     />
-                    <Table<ManagerReportPayment> data-testid="report-payments-table" rowKey="method" size="small" columns={paymentColumns} dataSource={report.payments} pagination={false} scroll={{ x: 510 }} />
+                    <Table<ManagerReportPayment> data-testid="report-payments-table" rowKey="method" size="small" columns={paymentColumns(report.payments)} dataSource={report.payments} pagination={false} scroll={{ x: 510 }} />
                   </div>
                 </ReportCard>
               </div>
@@ -400,17 +312,17 @@ export default function ManagerDashboard() {
                   options={[{ label: "Món", value: "items" }, { label: "Topping", value: "toppings" }, { label: "Combo", value: "combos" }]} />
                 <div className="dashboard-tab-panel" hidden={productTab !== "items"}>
                   <ReportCard title={`${query.limit} món bán chạy nhất`} testId="report-top-items" empty={report.topItems.length === 0 ? "Chưa có món nào bán trong kỳ." : undefined}>
-                    <Table<ManagerReportItem> rowKey="menuItemId" size="small" columns={itemColumns} dataSource={bySales(report.topItems, (r) => r.quantity, (r) => r.lineRevenue)} pagination={false} />
+                    <Table<ManagerReportItem> rowKey="menuItemId" size="small" columns={itemColumns<ManagerReportItem>("lineRevenue")} dataSource={bySales(report.topItems, (r) => r.quantity, (r) => r.lineRevenue)} pagination={false} />
                   </ReportCard>
                 </div>
                 <div className="dashboard-tab-panel" hidden={productTab !== "toppings"}>
                   <ReportCard title={`${query.limit} topping bán chạy nhất`} testId="report-top-toppings" empty={report.topToppings.length === 0 ? "Chưa có topping nào bán trong kỳ." : undefined}>
-                    <Table<ManagerReportTopping> rowKey="optionId" size="small" columns={toppingColumns} dataSource={bySales(report.topToppings, (r) => r.quantity, (r) => r.additionalRevenue)} pagination={false} />
+                    <Table<ManagerReportTopping> rowKey="optionId" size="small" columns={toppingColumns<ManagerReportTopping>("additionalRevenue")} dataSource={bySales(report.topToppings, (r) => r.quantity, (r) => r.additionalRevenue)} pagination={false} />
                   </ReportCard>
                 </div>
                 <div className="dashboard-tab-panel" hidden={productTab !== "combos"}>
                   <ReportCard title={`${query.limit} combo bán chạy nhất`} testId="report-top-combos" empty={!report.topCombos?.length ? "Chưa có combo nào bán trong kỳ." : undefined}>
-                    <Table<ManagerReportCombo> rowKey="comboId" size="small" columns={comboColumns} dataSource={bySales(report.topCombos ?? [], (r) => r.quantity, (r) => r.revenue)} pagination={false} />
+                    <Table<ManagerReportCombo> rowKey="comboId" size="small" columns={comboColumns<ManagerReportCombo>("revenue")} dataSource={bySales(report.topCombos ?? [], (r) => r.quantity, (r) => r.revenue)} pagination={false} />
                   </ReportCard>
                 </div>
               </Card>

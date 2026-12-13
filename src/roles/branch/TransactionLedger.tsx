@@ -29,7 +29,13 @@ const SOURCE_LABEL: Record<string, string> = {
 export const ledgerSourceLabel = (code: string) => SOURCE_LABEL[code] ?? (code ? `Khác (${code})` : "—");
 
 /** Số tiền có dấu: thu `+`, chi `−`. Số nguyên đồng. */
-export const signedAmountText = (e: Pick<LedgerEntry, "direction" | "amount">) => `${e.direction === "OUTFLOW" ? "−" : "+"}${formatVnd(e.amount)}`;
+export const signedAmountText = (e: Pick<LedgerEntry, "direction" | "amount">, format: (v: number) => string = formatVnd) => `${e.direction === "OUTFLOW" ? "−" : "+"}${format(e.amount)}`;
+
+/** Cách hiện số và tên cột tổng; trang Tổng quan của Brand Manager truyền vào để khớp với phần còn lại của trang. */
+export interface LedgerDisplay {
+  format?: (value: number) => string;
+  labels?: Partial<Record<keyof LedgerSummary, string>>;
+}
 
 export interface LedgerFilters {
   range: [string, string];
@@ -46,7 +52,7 @@ const hasFilter = (f: LedgerFilters) => !!(f.direction || f.method || f.cashierI
 /** `orderLink` nhận cả dòng sổ để mở thẳng chi tiết đơn bằng `orderId` (BE trả từ GAP-310). */
 type OrderLink = (entry: Pick<LedgerEntry, "orderId" | "orderCode">) => string | null;
 
-const columns = (orderLink?: OrderLink): ColumnsType<LedgerEntry> => [
+const columns = (orderLink?: OrderLink, format?: (v: number) => string): ColumnsType<LedgerEntry> => [
   { title: "Thời điểm", dataIndex: "occurredAt", width: 150, render: (v: string) => formatDateTime(v) },
   {
     title: "Loại",
@@ -61,7 +67,7 @@ const columns = (orderLink?: OrderLink): ColumnsType<LedgerEntry> => [
     dataIndex: "amount",
     align: "right",
     width: 140,
-    render: (_: number, e) => <span style={{ fontWeight: 600, color: e.direction === "OUTFLOW" ? palette.error.text : palette.success.text }}>{signedAmountText(e)}</span>,
+    render: (_: number, e) => <span style={{ fontWeight: 600, color: e.direction === "OUTFLOW" ? palette.error.text : palette.success.text }}>{signedAmountText(e, format)}</span>,
   },
   {
     title: "Mã đơn",
@@ -78,7 +84,7 @@ const columns = (orderLink?: OrderLink): ColumnsType<LedgerEntry> => [
   { title: "Ghi chú", dataIndex: "note", render: (v: string | null) => v ?? "—" },
 ];
 
-export function SummaryRow({ summary }: { summary: LedgerSummary }) {
+export function SummaryRow({ summary, display }: { summary: LedgerSummary; display?: LedgerDisplay }) {
   const tiles: { key: keyof LedgerSummary; label: string; emphasis?: boolean }[] = [
     { key: "cashCollected", label: "Thu tiền mặt" },
     { key: "qrCollected", label: "Thu QR" },
@@ -90,9 +96,9 @@ export function SummaryRow({ summary }: { summary: LedgerSummary }) {
     <div data-testid="ledger-summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 16 }}>
       {tiles.map((t) => (
         <Card key={t.key} styles={{ body: { padding: 14 } }} style={{ borderRadius: 14, borderColor: t.emphasis ? palette.brandPrimary : undefined }}>
-          <div style={{ fontSize: 12.5, color: palette.textMuted }}>{t.label}</div>
+          <div style={{ fontSize: 12.5, color: palette.textMuted }}>{display?.labels?.[t.key] ?? t.label}</div>
           <div data-testid={`ledger-total-${t.key}`} style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>
-            {formatVnd(summary[t.key])}
+            {(display?.format ?? formatVnd)(summary[t.key])}
           </div>
         </Card>
       ))}
@@ -176,6 +182,7 @@ export function LedgerPanel({
   cashiers,
   crossCheck = false,
   stickyHeader,
+  display,
 }: {
   branchId: string;
   orderLink?: OrderLink;
@@ -184,6 +191,7 @@ export function LedgerPanel({
   crossCheck?: boolean;
   /** Tuỳ chọn: nội dung (tiêu đề trang) đặt cùng bộ lọc trong khối dính đầu trang. Bỏ trống = hành vi cũ, bộ lọc không dính. */
   stickyHeader?: ReactNode;
+  display?: LedgerDisplay;
 }) {
   const [filters, setFilters] = useState<LedgerFilters>(() => ({ range: initialRange ?? [todayInVn(), todayInVn()], page: 1, pageSize: 50 }));
   const [data, setData] = useState<Ledger | null>(null);
@@ -226,7 +234,7 @@ export function LedgerPanel({
 
   const change = (patch: Partial<LedgerFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
   const summary = data?.summary;
-  const tableColumns = useMemo(() => columns(orderLink), [orderLink]);
+  const tableColumns = useMemo(() => columns(orderLink, display?.format), [orderLink, display]);
 
   return (
     <div data-testid="ledger-panel" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -320,7 +328,7 @@ export function LedgerPanel({
         />
       )}
 
-      {summary && <SummaryRow summary={summary} />}
+      {summary && <SummaryRow summary={summary} display={display} />}
       {summary && hasFilter(filters) && (
         <div data-testid="ledger-filtered-note" style={{ marginBottom: 16, fontSize: 12.5, color: palette.textMuted }}>
           Các tổng ở trên tính theo bộ lọc đang chọn.

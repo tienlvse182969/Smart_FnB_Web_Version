@@ -47,9 +47,6 @@
 .dashboard-kpi-comparison {
   margin-top: 7px;
 }
-.dashboard-kpi-comparison [data-testid="stat-previous"] {
-  font-size: 11px;
-}
 .dashboard-chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -118,12 +115,6 @@
 }
 .dashboard-tab-panel .dashboard-report-card > .ant-card-body {
   padding: 4px 0 0;
-}
-
-.dashboard-payment-details > summary {
-  cursor: pointer;
-  font-weight: 600;
-  margin-bottom: 8px;
 }
 
 .dashboard-kpi-title {

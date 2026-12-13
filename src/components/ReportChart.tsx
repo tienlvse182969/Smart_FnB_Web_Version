@@ -38,6 +38,7 @@ export default function ReportChart({
   title,
   highlightPeak = false,
   caption,
+  sortTooltip = true,
 }: {
   points: ChartPoint[]
   /** Có `series` thì vẽ nhiều đường (bỏ qua `points[].value`), kèm chú thích màu. */
@@ -51,6 +52,8 @@ export default function ReportChart({
   highlightPeak?: boolean
   /** Dòng chú thích dưới biểu đồ thay cho câu mặc định. */
   caption?: string
+  /** Hộp số liệu nhiều đường xếp theo giá trị; tắt để giữ đúng thứ tự của `series`. */
+  sortTooltip?: boolean
 }) {
   const [active, setActive] = useState<number | null>(null)
   const [pointerY, setPointerY] = useState<number | null>(null)
@@ -121,7 +124,7 @@ export default function ReportChart({
       : multi
         ? series!
             .map((s, si) => ({ key: s.key, name: s.name, color: seriesColor(si), value: s.values[active] ?? 0 }))
-            .sort((a, b) => b.value - a.value)
+            .sort((a, b) => (sortTooltip ? b.value - a.value : 0))
         : []
   // Hộp số liệu: bám theo con trỏ theo chiều dọc, lật sang trái khi gần mép phải để không tràn khỏi biểu đồ.
   const scale = renderedWidth > 0 ? renderedWidth / width : 1
