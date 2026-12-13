@@ -8,16 +8,14 @@ import timezone from "dayjs/plugin/timezone";
 import { RefreshCw } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { describeApiError, managerReportApi } from "../../api";
-import { paymentMethodInfo } from "../../api/modules/order/codes";
 import { SectionTitle } from "../../components/bits";
-import DashboardPaymentMix from "../../components/DashboardPaymentMix";
 import { greetingFor } from "../../components/GreetingTitle";
 import { branchTitle } from "../../lib/branchTitle";
 import { RANGE_PRESETS, VN_TIMEZONE, formatCount, formatDateTime, type RangePreset } from "../../lib/reportFormat";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 import type { ManagerReport, ManagerReportCancelledOrder, ManagerReportCashDay, ManagerReportCashDrawer, ManagerReportCombo, ManagerReportItem, ManagerReportPayment, ManagerReportTopping } from "../../types";
-import { DashboardSkeleton, KpiCards, comboColumns, itemColumns, paymentColumns, toppingColumns } from "./dashboardParts";
+import { DashboardSkeleton, KpiCards, PaymentBlock, TopTable, comboColumns, itemColumns, toppingColumns } from "./dashboardParts";
 import { axisMoney, bucketTitle, busiestHourText, bySales, formatDong, rangeText } from "./dashboardText";
 import {
   GRANULARITY_OPTIONS,
@@ -37,9 +35,21 @@ dayjs.extend(timezone);
 const DAY = "YYYY-MM-DD";
 const EMPTY_TEXT = "Chưa có đơn nào trong khoảng ngày này";
 
-function ReportCard({ title, sub, testId, children, empty }: { title: string; sub?: string; testId: string; children: React.ReactNode; empty?: string }) {
+function TopPanel<T extends object>({ testId, noun, empty, rows, columns, rowKey }: {
+  testId: string; noun: string; empty: string; rows: T[]; columns: ColumnsType<T>; rowKey: (row: T) => string;
+}) {
   return (
-    <Card className="dashboard-report-card" data-testid={testId} style={{ borderRadius: 14, height: "100%" }} styles={{ body: { padding: 20 } }}>
+    <div data-testid={testId}>
+      {rows.length === 0
+        ? <div style={{ padding: "28px 0", textAlign: "center", color: palette.textMuted, fontSize: 13.5 }}>{empty}</div>
+        : <TopTable<T> rows={rows} columns={columns} rowKey={rowKey} noun={noun} />}
+    </div>
+  );
+}
+
+function ReportCard({ title, sub, testId, children, empty, className = "" }: { title: string; sub?: string; testId: string; children: React.ReactNode; empty?: string; className?: string }) {
+  return (
+    <Card className={`dashboard-report-card ${className}`} data-testid={testId} style={{ borderRadius: 14, height: "100%" }} styles={{ body: { padding: 20 } }}>
       <SectionTitle title={title} sub={sub} />
       {empty ? <div style={{ padding: "28px 0", textAlign: "center", color: palette.textMuted, fontSize: 13.5 }}>{empty}</div> : children}
     </Card>
@@ -48,6 +58,9 @@ function ReportCard({ title, sub, testId, children, empty }: { title: string; su
 
 const money = (v: number) => formatDong(v);
 const boldMoney = (v: number) => <b>{formatDong(v)}</b>;
+/** Số đơn huỷ gần nhất hiện ngay trên trang. */
+const RECENT_CANCELLATIONS = 5;
+
 const sum = <T,>(rows: T[], value: (row: T) => number) => rows.reduce((total, row) => total + value(row), 0);
 
 const cashDrawerColumns: ColumnsType<ManagerReportCashDrawer> = [
@@ -172,8 +185,7 @@ export default function ManagerDashboard() {
   const report = data && data.key === queryKey ? data.report : null;
   const ordersFilterSearch = new URLSearchParams({ status: "CANCELLED", from: filters.from, to: filters.to }).toString();
   const branchName = report?.branchName ? branchTitle(report.branchName).replace(/^chi nhánh\s+/i, "") : "";
-  // Giữa vòng tròn: tổng tiền sau hoàn, khớp cột "Ghi nhận (sau hoàn)" của bảng bên dưới.
-  const paymentTotal = report ? sum(report.payments, (p) => p.settledAmount) : 0;
+  const cancelled = report ? report.cancellations.items.slice(0, RECENT_CANCELLATIONS) : [];
 
   return (
     <div data-testid="manager-report" className="report-dashboard">
@@ -260,8 +272,8 @@ export default function ManagerDashboard() {
             </Card>
           ) : (
             <>
-              <div className="dashboard-chart-grid">
-                <ReportCard title="Doanh thu theo thời gian" sub={GRANULARITY_OPTIONS.find((o) => o.value === report.range.granularity)?.label} testId="report-revenue">
+              <div className="dashboard-grid">
+                <ReportCard className="dash-col-8" title="Doanh thu theo thời gian" sub={GRANULARITY_OPTIONS.find((o) => o.value === report.range.granularity)?.label} testId="report-revenue">
                   <div data-testid="report-revenue-bars">
                     <ReportChart
                       mode="line"
@@ -276,12 +288,14 @@ export default function ManagerDashboard() {
                     />
                   </div>
                 </ReportCard>
-                <ReportCard title="Số đơn theo giờ" sub="Tổng số đơn theo khung giờ trong kỳ · giờ Việt Nam (0–23)" testId="report-hours">
+                <ReportCard className="dash-col-4" title="Số đơn theo giờ" sub="Tổng số đơn theo khung giờ trong kỳ · giờ Việt Nam (0–23)" testId="report-hours">
                   <div data-testid="report-hours-bars">
                     <ReportChart
                       mode="bar"
                       title="Số đơn theo giờ"
                       highlightPeak
+                      minWidth={240}
+                      pointWidth={8}
                       caption={busiestHourText(report.ordersByHour)}
                       format={(v) => String(v)}
                       points={report.ordersByHour.map((h) => ({
@@ -294,39 +308,25 @@ export default function ManagerDashboard() {
                   </div>
                 </ReportCard>
               </div>
-              <div className="dashboard-section">
-                <ReportCard title="Theo hình thức thanh toán" testId="report-payments" empty={report.payments.length === 0 ? "Chưa có khoản thanh toán trong kỳ." : undefined}>
-                  <div className="dashboard-payment-row">
-                    <DashboardPaymentMix
-                      label={`Tổng tiền ${formatDong(paymentTotal)}`}
-                      center={<span data-testid="report-payments-total">Tổng<br /><b>{formatDong(paymentTotal)}</b></span>}
-                      format={formatDong}
-                      rows={report.payments.map((p) => ({ name: paymentMethodInfo(p.method).label, value: p.settledAmount }))}
-                    />
-                    <Table<ManagerReportPayment> data-testid="report-payments-table" rowKey="method" size="small" columns={paymentColumns(report.payments)} dataSource={report.payments} pagination={false} scroll={{ x: 510 }} />
+              <div className="dashboard-grid">
+                <ReportCard className="dash-col-7" title="Sản phẩm bán chạy" testId="report-products">
+                  <Segmented className="dashboard-detail-tabs" value={productTab} onChange={setProductTab}
+                    options={[{ label: "Món", value: "items" }, { label: "Topping", value: "toppings" }, { label: "Combo", value: "combos" }]} />
+                  <div className="dashboard-tab-panel" hidden={productTab !== "items"}>
+                    <TopPanel<ManagerReportItem> testId="report-top-items" noun="món" empty="Chưa có món nào bán trong kỳ." rowKey={(r) => r.menuItemId} columns={itemColumns<ManagerReportItem>("lineRevenue")} rows={bySales(report.topItems, (r) => r.quantity, (r) => r.lineRevenue)} />
+                  </div>
+                  <div className="dashboard-tab-panel" hidden={productTab !== "toppings"}>
+                    <TopPanel<ManagerReportTopping> testId="report-top-toppings" noun="topping" empty="Chưa có topping nào bán trong kỳ." rowKey={(r) => r.optionId} columns={toppingColumns<ManagerReportTopping>("additionalRevenue")} rows={bySales(report.topToppings, (r) => r.quantity, (r) => r.additionalRevenue)} />
+                  </div>
+                  <div className="dashboard-tab-panel" hidden={productTab !== "combos"}>
+                    <TopPanel<ManagerReportCombo> testId="report-top-combos" noun="combo" empty="Chưa có combo nào bán trong kỳ." rowKey={(r) => r.comboId} columns={comboColumns<ManagerReportCombo>("revenue")} rows={bySales(report.topCombos ?? [], (r) => r.quantity, (r) => r.revenue)} />
                   </div>
                 </ReportCard>
+                <ReportCard className="dash-col-5" title="Theo hình thức thanh toán" testId="report-payments" empty={report.payments.length === 0 ? "Chưa có khoản thanh toán trong kỳ." : undefined}>
+                  <PaymentBlock payments={report.payments} />
+                </ReportCard>
               </div>
-              <Card title="Sản phẩm bán chạy" className="dashboard-section" style={{ borderRadius: 14 }}>
-                <Segmented className="dashboard-detail-tabs" value={productTab} onChange={setProductTab}
-                  options={[{ label: "Món", value: "items" }, { label: "Topping", value: "toppings" }, { label: "Combo", value: "combos" }]} />
-                <div className="dashboard-tab-panel" hidden={productTab !== "items"}>
-                  <ReportCard title={`${query.limit} món bán chạy nhất`} testId="report-top-items" empty={report.topItems.length === 0 ? "Chưa có món nào bán trong kỳ." : undefined}>
-                    <Table<ManagerReportItem> rowKey="menuItemId" size="small" columns={itemColumns<ManagerReportItem>("lineRevenue")} dataSource={bySales(report.topItems, (r) => r.quantity, (r) => r.lineRevenue)} pagination={false} />
-                  </ReportCard>
-                </div>
-                <div className="dashboard-tab-panel" hidden={productTab !== "toppings"}>
-                  <ReportCard title={`${query.limit} topping bán chạy nhất`} testId="report-top-toppings" empty={report.topToppings.length === 0 ? "Chưa có topping nào bán trong kỳ." : undefined}>
-                    <Table<ManagerReportTopping> rowKey="optionId" size="small" columns={toppingColumns<ManagerReportTopping>("additionalRevenue")} dataSource={bySales(report.topToppings, (r) => r.quantity, (r) => r.additionalRevenue)} pagination={false} />
-                  </ReportCard>
-                </div>
-                <div className="dashboard-tab-panel" hidden={productTab !== "combos"}>
-                  <ReportCard title={`${query.limit} combo bán chạy nhất`} testId="report-top-combos" empty={!report.topCombos?.length ? "Chưa có combo nào bán trong kỳ." : undefined}>
-                    <Table<ManagerReportCombo> rowKey="comboId" size="small" columns={comboColumns<ManagerReportCombo>("revenue")} dataSource={bySales(report.topCombos ?? [], (r) => r.quantity, (r) => r.revenue)} pagination={false} />
-                  </ReportCard>
-                </div>
-              </Card>
-              <Card title="Đối soát và đơn huỷ" style={{ marginTop: 16, borderRadius: 14 }}>
+              <Card title="Đối soát và đơn huỷ" className="dashboard-section" style={{ borderRadius: 14 }}>
                 <Segmented className="dashboard-detail-tabs" value={detailTab} onChange={setDetailTab}
                   options={[{ label: "Theo thu ngân", value: "cashier" }, { label: "Theo ngày", value: "day" }, { label: "Đơn huỷ & hoàn tiền", value: "cancel" }]} />
                 <div className="dashboard-tab-panel" hidden={detailTab !== "cashier"}>
@@ -342,7 +342,7 @@ export default function ManagerDashboard() {
                 <div className="dashboard-tab-panel" hidden={detailTab !== "cancel"}>
                   <ReportCard
                     title="Đơn huỷ"
-                    sub={`${formatCount(report.cancellations.total)} đơn huỷ trong kỳ${report.cancellations.total > report.cancellations.items.length ? ` · hiện ${report.cancellations.items.length} đơn gần nhất` : ""}`}
+                    sub={`${formatCount(report.cancellations.total)} đơn huỷ trong kỳ${report.cancellations.total > cancelled.length ? ` · hiện ${cancelled.length} đơn gần nhất` : ""}`}
                     testId="report-cancellations"
                     empty={report.cancellations.items.length === 0 ? "Không có đơn huỷ trong kỳ." : undefined}
                   >
@@ -350,22 +350,22 @@ export default function ManagerDashboard() {
                       rowKey="id"
                       size="small"
                       columns={cancelColumns(basePath)}
-                      dataSource={report.cancellations.items}
+                      dataSource={cancelled}
                       pagination={false}
                       scroll={{ x: 940 }}
                       summary={() => (
                         <Table.Summary.Row>
-                          <Table.Summary.Cell index={0} colSpan={3}><b>Tổng cộng ({report.cancellations.items.length} đơn đang hiện)</b></Table.Summary.Cell>
-                          <Table.Summary.Cell index={3} align="right">{boldMoney(sum(report.cancellations.items, (o) => o.totalAmount))}</Table.Summary.Cell>
-                          <Table.Summary.Cell index={4} align="right">{boldMoney(sum(report.cancellations.items, (o) => o.refundAmount))}</Table.Summary.Cell>
+                          <Table.Summary.Cell index={0} colSpan={3}><b>Tổng cộng ({cancelled.length} đơn đang hiện)</b></Table.Summary.Cell>
+                          <Table.Summary.Cell index={3} align="right">{boldMoney(sum(cancelled, (o) => o.totalAmount))}</Table.Summary.Cell>
+                          <Table.Summary.Cell index={4} align="right">{boldMoney(sum(cancelled, (o) => o.refundAmount))}</Table.Summary.Cell>
                           <Table.Summary.Cell index={5} colSpan={3} />
                         </Table.Summary.Row>
                       )}
                     />
-                    {report.cancellations.total > report.cancellations.items.length && (
+                    {report.cancellations.total > cancelled.length && (
                       <div style={{ marginTop: 10, fontSize: 13 }}>
                         <Link to={`${basePath}/orders?${ordersFilterSearch}`} data-testid="report-cancel-all">
-                          Xem tất cả đơn huỷ ở Tra cứu đơn
+                          Xem tất cả
                         </Link>
                       </div>
                     )}

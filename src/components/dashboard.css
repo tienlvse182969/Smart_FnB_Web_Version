@@ -47,14 +47,23 @@
 .dashboard-kpi-comparison {
   margin-top: 7px;
 }
-.dashboard-chart-grid {
+/* Lưới 12 cột của hai dashboard: từ 1280px trở lên chia cột, hẹp hơn thì xếp một cột; các khối cùng hàng cao bằng nhau. */
+.dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 16px;
 }
-.dashboard-chart-grid > * {
+.dashboard-grid > * {
   min-width: 0;
+}
+@media (min-width: 1280px) {
+  .dashboard-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .dash-col-4 { grid-column: span 4; }
+  .dash-col-5 { grid-column: span 5; }
+  .dash-col-6 { grid-column: span 6; }
+  .dash-col-7 { grid-column: span 7; }
+  .dash-col-8 { grid-column: span 8; }
 }
 .dashboard-detail-tabs {
   margin-bottom: 12px;
@@ -104,7 +113,6 @@
 }
 @container (min-width: 860px) {
   .dashboard-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .dashboard-chart-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 @container (max-width: 330px) {
   .dashboard-kpi-grid { grid-template-columns: minmax(0, 1fr); }
@@ -133,19 +141,6 @@
 }
 .dashboard-info-button:focus-visible {
   outline: 2px solid currentColor;
-}
-/* Hình thức thanh toán: một hàng riêng, biểu đồ tròn bên trái và bảng chi tiết bên phải. */
-.dashboard-payment-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
-}
-.dashboard-payment-row > * {
-  min-width: 0;
-}
-@container (min-width: 860px) {
-  .dashboard-payment-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 }
 .dashboard-section {
   margin-top: 16px;

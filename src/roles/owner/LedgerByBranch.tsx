@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Alert, Button, Card, Table } from "antd";
 import FormModal from "../../components/FormModal";
 import type { ColumnsType } from "antd/es/table";
 import { Link } from "react-router-dom";
-import { describeApiError, ledgerApi } from "../../api";
 import { SectionTitle } from "../../components/bits";
 import type { DateRange } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { branchTitle } from "../../lib/branchTitle";
-import type { LedgerBranchSummary, LedgerSummary } from "../../types";
-import { LedgerPanel, SummaryRow, type LedgerDisplay } from "../branch/TransactionLedger";
+import type { Ledger, LedgerBranchSummary, LedgerSummary } from "../../types";
+import { LedgerPanel, type LedgerDisplay } from "../branch/TransactionLedger";
 import { formatDong } from "../branch/dashboardText";
-import { ledgerRows, ordersLink } from "./reportScope";
+import { ledgerRows, ledgerTotal, ordersLink } from "./reportScope";
 
 /** Tên dùng ở cả ô tổng, cột bảng và sổ chi tiết mở từ trang này. */
 const LABELS = {
@@ -24,58 +23,22 @@ const LABELS = {
 const DISPLAY: LedgerDisplay = { format: formatDong, labels: LABELS };
 
 /**
- * OW-08 + BM-07 (mục 32.5, BR-94): bảng tổng sổ giao dịch theo chi nhánh trong báo cáo. Một lời gọi
- * `GET /restaurant-chains/:chainId/cash-ledger` trả tổng cả chuỗi và tổng từng chi nhánh (`branches[].summary`); Web KHÔNG tự cộng.
- * Bấm một chi nhánh mở sổ chi tiết của chi nhánh đó.
+ * OW-08 + BM-07 (mục 32.5, BR-94): bảng tổng sổ giao dịch theo chi nhánh trong báo cáo. Số liệu đến từ một lời gọi
+ * `GET /restaurant-chains/:chainId/cash-ledger` (trang gọi, để ô tóm tắt dùng chung): tổng cả chuỗi và tổng từng chi nhánh;
+ * Web KHÔNG tự cộng. Bấm một chi nhánh mở sổ chi tiết của chi nhánh đó.
  */
-export default function LedgerByBranch({ chainId, range, branches, single, reloadKey }: {
-  chainId: string | undefined;
+export default function LedgerByBranch({ section, range, branches, single }: {
+  section: { data?: Ledger; error?: string; loading: boolean; reload: () => void };
   range: DateRange;
   /** Chi nhánh đang lọc, đã xếp theo thứ tự chung của trang. */
   branches: { id: string; name: string }[];
-  /** Đang lọc đúng một chi nhánh: ô tổng và dòng "Tổng cộng" lấy số của chi nhánh đó. */
+  /** Đang lọc đúng một chi nhánh: dòng "Tổng cộng" lấy số của chi nhánh đó. */
   single: boolean;
-  reloadKey: number;
 }) {
-  const [apiRows, setRows] = useState<LedgerBranchSummary[]>([]);
-  const [total, setTotal] = useState<LedgerSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [nonce, setNonce] = useState(0);
   const [open, setOpen] = useState<LedgerBranchSummary | null>(null);
-  const seq = useRef(0);
-
-  const load = useCallback(async () => {
-    if (!chainId) return;
-    const mine = ++seq.current;
-    setLoading(true);
-    setError(null);
-    try {
-      // `pageSize: 1`: chỉ cần phần tổng, không cần danh sách dòng.
-      const ledger = await ledgerApi.getChainLedger(chainId, { from: range.from, to: range.to, page: 1, pageSize: 1 });
-      if (mine !== seq.current) return;
-      setRows(ledger.branches);
-      setTotal(ledger.summary);
-    } catch (err) {
-      if (mine !== seq.current) return;
-      setRows([]);
-      setTotal(null);
-      setError(describeApiError(err));
-    } finally {
-      if (mine === seq.current) setLoading(false);
-    }
-  }, [chainId, range.from, range.to]);
-
-  useEffect(() => {
-    void load();
-    return () => {
-      seq.current++;
-    };
-  }, [load, nonce, reloadKey]);
-
-  const rows = total ? ledgerRows(branches, apiRows) : [];
-  // Cả chuỗi thì dùng tổng BE trả, một chi nhánh thì dùng số của chi nhánh đó: web không tự cộng.
-  const shownTotal = total && single ? rows[0]?.summary : total;
+  const { data, error, loading, reload } = section;
+  const rows = data ? ledgerRows(branches, data.branches) : [];
+  const shownTotal = data ? ledgerTotal(data, branches, single) : null;
 
   const columns: ColumnsType<LedgerBranchSummary> = [
     { title: "Chi nhánh", key: "branch", render: (_v, r) => branchTitle(r.name) },
@@ -111,13 +74,12 @@ export default function LedgerByBranch({ chainId, range, branches, single, reloa
           style={{ marginBottom: 12 }}
           message={error}
           action={
-            <Button size="small" onClick={() => setNonce((n) => n + 1)}>
+            <Button size="small" onClick={reload}>
               Thử lại
             </Button>
           }
         />
       )}
-      {shownTotal && <SummaryRow summary={shownTotal} display={DISPLAY} />}
       <Table<LedgerBranchSummary>
         size="small"
         rowKey="branchId"

@@ -182,8 +182,11 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     mount();
     await waitFor(() => expect(screen.getByTestId("report-payments")).toBeTruthy());
     expect(txt("report-payments-total")).toBe("Tổng1.090.000 đ");
-    expect(screen.getByTestId("report-payments-table")).toBeTruthy();
-    expect(txt("report-payments")).not.toMatch(/Trước hoàn|Xem chi tiết thanh toán/);
+    // Bảng chi tiết ẩn cho tới khi bấm "Xem chi tiết thanh toán".
+    expect(screen.queryByTestId("report-payments-table")).toBeNull();
+    expect(txt("report-payments")).not.toMatch(/Trước hoàn/);
+    fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết thanh toán" }));
+    await waitFor(() => expect(screen.getByTestId("report-payments-table")).toBeTruthy());
     expect(txt("report-hours")).toContain("Giờ đông nhất: 12h (11 đơn)");
     expect(txt("report-revenue")).toContain("nghìn");
     expect(txt("report-revenue")).not.toMatch(/\d N\b/);
@@ -194,6 +197,7 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
       payments: [{ method: "BANK_TRANSFER", settledAmount: 100000, receivedAmount: 120000, paymentCount: 1 }],
     }));
     mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết thanh toán" }));
     await waitFor(() => expect(screen.getByTestId("report-payments-table")).toBeTruthy());
     fireEvent.click(screen.getAllByRole("button", { name: "Cách tính Thực nhận (sau hoàn)" })[0]);
     await waitFor(() => expect(txt("report-amount-formula")).toContain("Chênh so với ghi nhận 20.000 đ"));
@@ -210,7 +214,19 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     await waitFor(() => expect(screen.getByTestId("report-top-items")).toBeTruthy());
     const rows = [...screen.getByTestId("report-top-items").querySelectorAll("tbody tr.ant-table-row")].map((r) => [...r.querySelectorAll("td")].slice(0, 2).map((td) => td.textContent).join(" "));
     expect(rows).toEqual(["1 Trà đào", "2 Cà phê đen"]);
-    expect(txt("report-top-items")).toContain("10 món bán chạy nhất");
+    expect(txt("report-top-items")).toContain("2 món bán chạy nhất");
+  });
+
+  it("bán chạy: hiện 5 dòng, 'Xem thêm' mở đến 10", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      topItems: Array.from({ length: 12 }, (_, i) => ({ menuItemId: "m" + i, name: "Món " + i, quantity: 20 - i, lineRevenue: 1000 })),
+    }));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-top-items")).toBeTruthy());
+    const count = () => screen.getByTestId("report-top-items").querySelectorAll("tbody tr.ant-table-row").length;
+    expect(count()).toBe(5);
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    expect(count()).toBe(10);
   });
 
   it("tiền mặt: dòng không có thu ngân ghi 'Chưa ghi nhận thu ngân'; mỗi bảng đối soát có 'Tổng cộng'", async () => {

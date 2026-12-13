@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
-import { Card, Popover, Skeleton } from "antd";
+import { useState, type ReactNode } from "react";
+import { Button, Card, Popover, Skeleton, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Banknote, Info, ReceiptText, Undo2, Wallet } from "lucide-react";
+import DashboardPaymentMix from "../../components/DashboardPaymentMix";
+import FormModal from "../../components/FormModal";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
 import { formatCount } from "../../lib/reportFormat";
 import { palette } from "../../theme";
@@ -183,15 +185,68 @@ export function paymentColumns(payments: ManagerReportPayment[]): ColumnsType<Ma
   ];
 }
 
+/** Số dòng bán chạy hiện sẵn và khi bấm "Xem thêm". */
+const TOP_COLLAPSED = 5;
+const TOP_EXPANDED = 10;
+
+/** Bảng bán chạy thu gọn: 5 dòng đầu, "Xem thêm" mở đến 10. `noun` để ghi tiêu đề "5 món bán chạy nhất". */
+export function TopTable<T extends object>({ rows, columns, rowKey, noun }: {
+  rows: T[];
+  columns: ColumnsType<T>;
+  rowKey: (row: T) => string;
+  noun: string;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = rows.slice(0, all ? TOP_EXPANDED : TOP_COLLAPSED);
+  return (
+    <>
+      <div style={{ fontWeight: 600, marginBottom: 8 }}>{shown.length} {noun} bán chạy nhất</div>
+      <Table<T> size="small" rowKey={rowKey} columns={columns} dataSource={shown} pagination={false} scroll={{ x: 420 }} />
+      {rows.length > TOP_COLLAPSED && (
+        <Button style={{ marginTop: 10 }} onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? "Thu gọn" : "Xem thêm"}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Khối thanh toán: biểu đồ tròn và chú thích; bảng chi tiết mở trong hộp thoại để hai khối cùng hàng không bị xô lệch. */
+export function PaymentBlock({ payments }: { payments: ManagerReportPayment[] }) {
+  const [open, setOpen] = useState(false);
+  // Giữa vòng tròn: tổng sau hoàn, khớp cột "Ghi nhận (sau hoàn)" của bảng chi tiết.
+  const total = payments.reduce((t, p) => t + p.settledAmount, 0);
+  const canDraw = total > 0 && payments.every((p) => p.settledAmount >= 0);
+  return (
+    <>
+      {canDraw ? (
+        <DashboardPaymentMix
+          label={`Tổng tiền ${formatDong(total)}`}
+          center={<span data-testid="report-payments-total">Tổng<br /><b>{formatDong(total)}</b></span>}
+          format={formatDong}
+          rows={payments.map((p) => ({ name: paymentMethodInfo(p.method).label, value: p.settledAmount }))}
+        />
+      ) : (
+        <p>Không còn doanh thu sau hoàn nên không vẽ biểu đồ tỷ trọng.</p>
+      )}
+      <Button onClick={() => setOpen(true)}>Xem chi tiết thanh toán</Button>
+      <FormModal open={open} onClose={() => setOpen(false)} width={760} title="Chi tiết theo hình thức thanh toán">
+        <Table<ManagerReportPayment> data-testid="report-payments-table" rowKey="method" size="small" columns={paymentColumns(payments)} dataSource={payments} pagination={false} scroll={{ x: 560 }} />
+      </FormModal>
+    </>
+  );
+}
+
 /** Khung chờ khi tải lần đầu hoặc đổi khoảng ngày, giữ đúng bố cục các khối. */
 export function DashboardSkeleton() {
   return (
     <div data-testid="report-skeleton" aria-busy="true">
       <KpiSkeleton />
-      {[0, 1].map((row) => (
-        <div className="dashboard-chart-grid" key={row}>
-          <Card style={{ borderRadius: 14 }}><Skeleton active paragraph={{ rows: 6 }} /></Card>
-          <Card style={{ borderRadius: 14 }}><Skeleton active paragraph={{ rows: 6 }} /></Card>
+      {[[8, 4], [7, 5]].map((columns) => (
+        <div className="dashboard-grid" key={columns.join()}>
+          {columns.map((span) => (
+            <Card key={span} className={`dash-col-${span}`} style={{ borderRadius: 14 }}><Skeleton active paragraph={{ rows: 6 }} /></Card>
+          ))}
         </div>
       ))}
     </div>

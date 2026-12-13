@@ -6,24 +6,22 @@ import utc from "dayjs/plugin/utc"
 import timezone from "dayjs/plugin/timezone"
 import { Link, useSearchParams } from "react-router-dom"
 import { SectionTitle } from "../../components/bits"
-import DashboardPaymentMix from "../../components/DashboardPaymentMix"
 import { greetingFor } from "../../components/GreetingTitle"
 import NoBranchState from "./NoBranchState"
 import { useAppStore } from "../../store"
-import type { ManagerReportPayment, ReportCancellations, ReportGranularity, RevenueComparison } from "../../types"
+import type { Ledger, ManagerReportPayment, ReportCancellations, ReportGranularity, RevenueComparison } from "../../types"
 import { usePlan } from "../../plan/usePlan"
 import ReportChart, { seriesColor } from "../../components/ReportChart"
-import { branchPricesApi, reportApi } from "../../api"
+import { branchPricesApi, ledgerApi, reportApi } from "../../api"
 import { palette } from "../../theme"
 import { branchTitle } from "../../lib/branchTitle"
 import { bucketLabel } from "../branch/reportFilters"
-import { KpiCards, KpiSkeleton, comboColumns, itemColumns, paymentColumns, toppingColumns } from "../branch/dashboardParts"
+import { KpiCards, KpiSkeleton, PaymentBlock, TopTable, comboColumns, itemColumns, toppingColumns } from "../branch/dashboardParts"
 import { axisMoney, bucketTitle, bySales, formatDong, rangeText } from "../branch/dashboardText"
-import { paymentMethodInfo } from "../../api/modules/order/codes"
 import { refundReasonText } from "../../api/modules/order/attentionActions"
 import { useReportSection } from "../../components/useReportSection"
 import LedgerByBranch from "./LedgerByBranch"
-import { branchesWithOwnPrice, orderByRevenue, ordersLink } from "./reportScope"
+import { branchesWithOwnPrice, ledgerTotal, orderByRevenue, ordersLink } from "./reportScope"
 import {
   RANGE_PRESETS,
   VN_TIMEZONE,
@@ -51,8 +49,8 @@ const PRODUCT_TABS = {
   combos: { label: "Combo", noun: "combo", columns: comboColumns<ProductRow>("revenue") },
   toppings: { label: "Topping", noun: "topping", columns: toppingColumns<ProductRow>("revenue") },
 }
-/** Số dòng hiện sẵn, bằng dashboard Store Manager; phần còn lại mở bằng nút. */
-const TOP_ROWS = 10
+/** Số đơn huỷ gần nhất hiện ngay trên trang. */
+const RECENT_CANCELLATIONS = 5
 
 interface ProductRow {
   name: string
@@ -89,8 +87,7 @@ export default function Reports() {
       ? ALL_BRANCHES
       : branches[0]?.id
   const [product, setProduct] = useState<keyof typeof PRODUCT_TABS>("items")
-  const [expanded, setExpanded] = useState(false)
-  const [showPayments, setShowPayments] = useState(false)
+  const [showDetail, setShowDetail] = useState(false)
   const [detailTab, setDetailTab] = useState("ledger")
   /** "Làm mới": đổi số này thì mọi khối tải lại. */
   const [refresh, setRefresh] = useState(0)
@@ -120,6 +117,11 @@ export default function Reports() {
     [range, chainId, refresh],
   )
   const chain = useReportSection(loadChain, enabled && canCompare && branchId !== ALL_BRANCHES)
+  const loadLedger = useCallback(
+    () => ledgerApi.getChainLedger(chainId!, { from: range.from, to: range.to, page: 1, pageSize: 1 }),
+    [chainId, range, refresh],
+  )
+  const ledger = useReportSection(loadLedger, enabled && !!chainId)
   const updatedAt = useMemo(() => (comparison.data ? new Date() : null), [comparison.data])
   if (scope === "error")
     return <Alert type="error" message="Không tải được phạm vi chi nhánh." />
@@ -176,9 +178,6 @@ export default function Reports() {
     settledAmount: parseAmount(row.netAmount),
     receivedAmount: parseAmount(row.receivedAmount),
   }))
-  // Giữa vòng tròn: tổng sau hoàn, giống Store Manager và khớp cột "Ghi nhận (sau hoàn)".
-  const paymentTotal = methods.reduce((sum, row) => sum + row.settledAmount, 0)
-  const canDrawMix = paymentTotal > 0 && methods.every((row) => row.settledAmount >= 0)
   const productRows = bySales<ProductRow>(products.data ?? [], (r) => r.quantity, (r) => parseAmount(r.revenue))
   const tab = PRODUCT_TABS[product]
 
@@ -294,7 +293,8 @@ export default function Reports() {
         />
       </SectionState>
 
-      <Card title="Doanh thu theo thời gian" className="dashboard-section" style={{ borderRadius: 14 }}>
+      <div className="dashboard-grid">
+      <Card title="Doanh thu theo thời gian" className="dash-col-8" style={{ borderRadius: 14 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <Segmented
             value={metric}
@@ -339,6 +339,13 @@ export default function Reports() {
         </SectionState>
       </Card>
 
+      <Card title="Theo hình thức thanh toán" className="dash-col-4" style={{ borderRadius: 14 }}>
+        <SectionState section={payments}>
+          {methods.length === 0 ? <Empty>Chưa có khoản thanh toán trong kỳ.</Empty> : <PaymentBlock payments={methods} />}
+        </SectionState>
+      </Card>
+      </div>
+
       {branchId === ALL_BRANCHES && (
         <Card title="Doanh thu theo chi nhánh" className="dashboard-section" style={{ borderRadius: 14 }}>
           <SectionState section={comparison}>
@@ -353,89 +360,66 @@ export default function Reports() {
         </Card>
       )}
 
-      <Card title="Theo hình thức thanh toán" className="dashboard-section" style={{ borderRadius: 14 }}>
-        <SectionState section={payments}>
-          {methods.length === 0 ? (
-            <Empty>Chưa có khoản thanh toán trong kỳ.</Empty>
-          ) : (
-            <div className={canDrawMix ? "dashboard-payment-row" : undefined}>
-              {canDrawMix ? (
-                <DashboardPaymentMix
-                  label={`Tổng tiền ${formatDong(paymentTotal)}`}
-                  center={<span data-testid="report-payments-total">Tổng<br /><b>{formatDong(paymentTotal)}</b></span>}
-                  format={formatDong}
-                  rows={methods.map((row) => ({ name: paymentMethodInfo(row.method).label, value: row.settledAmount }))}
-                />
-              ) : (
-                <p>Không còn doanh thu sau hoàn nên không vẽ biểu đồ tỷ trọng.</p>
-              )}
-              <div>
-                <Button onClick={() => setShowPayments((v) => !v)} aria-expanded={showPayments}>
-                  {showPayments ? "Ẩn chi tiết thanh toán" : "Xem chi tiết thanh toán"}
-                </Button>
-                {showPayments && (
-                  <Table<ManagerReportPayment>
-                    data-testid="report-payments-table"
-                    style={{ marginTop: 10 }}
-                    rowKey="method"
-                    size="small"
-                    columns={paymentColumns(methods)}
-                    dataSource={methods}
-                    pagination={false}
-                    scroll={{ x: 510 }}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-        </SectionState>
-      </Card>
-
-      <Card title="Sản phẩm bán chạy" className="dashboard-section" style={{ borderRadius: 14 }}>
+      <div className="dashboard-grid">
+      <Card title="Sản phẩm bán chạy" className="dash-col-6" style={{ borderRadius: 14 }}>
         <Segmented<typeof product>
           className="dashboard-detail-tabs"
           value={product}
           options={Object.entries(PRODUCT_TABS).map(([value, t]) => ({ label: t.label, value: value as typeof product }))}
-          onChange={(v) => {
-            setProduct(v)
-            setExpanded(false)
-          }}
+          onChange={setProduct}
         />
         <SectionState section={products}>
           {productRows.length === 0 ? (
             <Empty>Chưa có {tab.noun} nào bán trong kỳ.</Empty>
           ) : (
             <div data-testid="report-products">
-              <Table<ProductRow>
-                size="small"
-                rowKey={(row) => row.name}
-                columns={tab.columns}
-                dataSource={expanded ? productRows : productRows.slice(0, TOP_ROWS)}
-                pagination={false}
-                scroll={{ x: 420 }}
-              />
-              {productRows.length > TOP_ROWS && (
-                <Button style={{ marginTop: 10 }} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
-                  {expanded ? "Thu gọn bảng" : "Xem bảng chi tiết"}
-                </Button>
-              )}
+              <TopTable<ProductRow> key={product} rows={productRows} columns={tab.columns} rowKey={(row) => row.name} noun={tab.noun} />
             </div>
           )}
         </SectionState>
       </Card>
 
-      <Card title="Đối soát và đơn huỷ" className="dashboard-section" style={{ borderRadius: 14 }}>
-        <Segmented className="dashboard-detail-tabs" value={detailTab} onChange={setDetailTab}
-          options={[{ label: "Sổ giao dịch", value: "ledger" }, { label: "Đơn huỷ & hoàn tiền", value: "cancel" }]} />
-        <div hidden={detailTab !== "ledger"}>
-          <LedgerByBranch chainId={chainId ?? undefined} range={range} branches={scoped} single={branchId !== ALL_BRANCHES} reloadKey={refresh} />
-        </div>
-        <div hidden={detailTab !== "cancel"}>
-          <SectionState section={cancellations}>
-            <CancellationsSection data={cancellations.data} />
-          </SectionState>
-        </div>
+      <Card title="Đối soát và đơn huỷ" className="dash-col-6" style={{ borderRadius: 14 }}>
+        <SectionState
+          section={{
+            loading: ledger.loading || cancellations.loading,
+            error: ledger.error ?? cancellations.error,
+            reload: () => {
+              ledger.reload()
+              cancellations.reload()
+            },
+          }}
+        >
+          {ledger.data && cancellations.data && (
+            <ReconcileSummary
+              money={ledgerTotal(ledger.data, scoped, branchId !== ALL_BRANCHES)}
+              cancelledCount={cancellations.data.total}
+            />
+          )}
+        </SectionState>
+        <Button style={{ marginTop: 12 }} onClick={() => setShowDetail((v) => !v)} aria-expanded={showDetail}>
+          {showDetail ? "Ẩn chi tiết" : "Xem chi tiết"}
+        </Button>
       </Card>
+      </div>
+
+      {showDetail && (
+        <Card title="Chi tiết đối soát và đơn huỷ" className="dashboard-section" style={{ borderRadius: 14 }}>
+          <Segmented className="dashboard-detail-tabs" value={detailTab} onChange={setDetailTab}
+            options={[{ label: "Sổ giao dịch", value: "ledger" }, { label: "Đơn huỷ & hoàn tiền", value: "cancel" }]} />
+          <div hidden={detailTab !== "ledger"}>
+            <LedgerByBranch section={ledger} range={range} branches={scoped} single={branchId !== ALL_BRANCHES} />
+          </div>
+          <div hidden={detailTab !== "cancel"}>
+            <SectionState section={cancellations}>
+              <CancellationsSection
+                data={cancellations.data}
+                allLink={`/brand-manager/orders?${new URLSearchParams({ status: "CANCELLED", from: range.from, to: range.to, ...(branchId === ALL_BRANCHES ? {} : { branch: branchId }) })}`}
+              />
+            </SectionState>
+          </div>
+        </Card>
+      )}
     </div>
   )
 }
@@ -545,27 +529,28 @@ const personName = (p: { firstName?: string; lastName?: string; employeeCode?: s
   p ? [p.firstName, p.lastName].filter(Boolean).join(" ").trim() || p.employeeCode || "Chưa ghi nhận" : "Chưa ghi nhận"
 
 /** BR-50: hoàn tiền trừ vào ngày huỷ; mục này cho biết đơn nào bị huỷ, ai huỷ và ai hoàn. */
-function CancellationsSection({ data }: { data?: ReportCancellations }) {
+function CancellationsSection({ data, allLink }: { data?: ReportCancellations; allLink: string }) {
   if (!data) return null
+  const recent = data.items.slice(0, RECENT_CANCELLATIONS)
   if (data.total === 0 && data.paidCancellationCount === 0) return <p>Không có đơn huỷ trong kỳ.</p>
   return (
     <div data-testid="report-cancellations">
       <p style={{ marginTop: 0 }}>
         {formatCount(data.total)} đơn huỷ · {formatCount(data.paidCancellationCount)} đơn huỷ sau khi trả · Tiền đã hoàn {formatDong(parseAmount(data.refundAmount))}
         {parseAmount(data.pendingRefundAmount) > 0 && <> · còn chờ hoàn {formatDong(parseAmount(data.pendingRefundAmount))}</>}
-        {data.total > data.items.length && <> · hiện {data.items.length} đơn gần nhất</>}
+        {data.total > recent.length && <> · hiện {recent.length} đơn gần nhất</>}
       </p>
       <Table
         size="small"
         rowKey="id"
         pagination={false}
         scroll={{ x: 860 }}
-        dataSource={data.items}
-        summary={() => data.items.length > 0 ? (
+        dataSource={recent}
+        summary={() => recent.length > 0 ? (
           <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={2}><b>Tổng cộng ({data.items.length} đơn đang hiện)</b></Table.Summary.Cell>
-            <Table.Summary.Cell index={2} align="right"><b style={{ whiteSpace: "nowrap" }}>{formatDong(data.items.reduce((sum, o) => sum + parseAmount(o.totalAmount), 0))}</b></Table.Summary.Cell>
-            <Table.Summary.Cell index={3} align="right"><b style={{ whiteSpace: "nowrap" }}>{formatDong(data.items.reduce((sum, o) => sum + parseAmount(o.refundAmount), 0))}</b></Table.Summary.Cell>
+            <Table.Summary.Cell index={0} colSpan={2}><b>Tổng cộng ({recent.length} đơn đang hiện)</b></Table.Summary.Cell>
+            <Table.Summary.Cell index={2} align="right"><b style={{ whiteSpace: "nowrap" }}>{formatDong(recent.reduce((sum, o) => sum + parseAmount(o.totalAmount), 0))}</b></Table.Summary.Cell>
+            <Table.Summary.Cell index={3} align="right"><b style={{ whiteSpace: "nowrap" }}>{formatDong(recent.reduce((sum, o) => sum + parseAmount(o.refundAmount), 0))}</b></Table.Summary.Cell>
             <Table.Summary.Cell index={4} colSpan={3} />
           </Table.Summary.Row>
         ) : null}
@@ -588,6 +573,31 @@ function CancellationsSection({ data }: { data?: ReportCancellations }) {
           { title: "Lý do", dataIndex: "reason", render: (v: string | null) => v ? refundReasonText(v) : "Chưa có thông tin" },
         ]}
       />
+      {data.total > recent.length && (
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          <Link to={allLink} data-testid="report-cancel-all" style={{ textDecoration: "underline" }}>Xem tất cả</Link>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Bốn số đối soát của phạm vi đang lọc; tên giống cột trong bảng chi tiết. */
+function ReconcileSummary({ money, cancelledCount }: { money: Ledger["summary"]; cancelledCount: number }) {
+  const tiles = [
+    { key: "cash", label: "Tiền mặt thu", value: formatDong(money.cashCollected) },
+    { key: "qr", label: "Tiền QR thu", value: formatDong(money.qrCollected) },
+    { key: "refund", label: "Tiền mặt hoàn", value: formatDong(money.cashRefunded) },
+    { key: "cancelled", label: "Số đơn huỷ", value: formatCount(cancelledCount) },
+  ]
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+      {tiles.map((t) => (
+        <div key={t.key} data-testid={`reconcile-${t.key}`} style={{ border: `1px solid ${palette.line}`, borderRadius: 12, padding: 12 }}>
+          <div style={{ fontSize: 12.5, color: palette.textMuted }}>{t.label}</div>
+          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4, overflowWrap: "anywhere" }}>{t.value}</div>
+        </div>
+      ))}
     </div>
   )
 }
