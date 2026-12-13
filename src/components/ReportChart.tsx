@@ -39,6 +39,8 @@ export default function ReportChart({
   highlightPeak = false,
   caption,
   sortTooltip = true,
+  minWidth = 320,
+  pointWidth = 16,
 }: {
   points: ChartPoint[]
   /** Có `series` thì vẽ nhiều đường (bỏ qua `points[].value`), kèm chú thích màu. */
@@ -54,6 +56,9 @@ export default function ReportChart({
   caption?: string
   /** Hộp số liệu nhiều đường xếp theo giá trị; tắt để giữ đúng thứ tự của `series`. */
   sortTooltip?: boolean
+  /** Bề rộng tối thiểu và chỗ tối thiểu cho mỗi mốc; hẹp hơn thì biểu đồ cuộn ngang. */
+  minWidth?: number
+  pointWidth?: number
 }) {
   const [active, setActive] = useState<number | null>(null)
   const [pointerY, setPointerY] = useState<number | null>(null)
@@ -82,7 +87,7 @@ export default function ReportChart({
   const ticks = niceTicks(Math.min(0, ...values), peak)
   const low = ticks[0]
   const high = ticks[ticks.length - 1] || 1
-  const width = Math.max(320, availableWidth, points.length * 16)
+  const width = Math.max(minWidth, availableWidth, points.length * pointWidth)
   const step = (width - 90) / points.length
   const x = (i: number) => LEFT + (i + 0.5) * step
   const y = (v: number) => 18 + (134 * (high - v)) / (high - low)

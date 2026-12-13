@@ -9,7 +9,7 @@
  * Đây chỉ là lớp ẩn/khoá giao diện; BE vẫn là nơi chặn thật. Hàm thuần để test không cần React.
  */
 import { branchTitle } from "../../lib/branchTitle";
-import type { ApiBranchStatus, LedgerBranchSummary, LedgerSummary } from "../../types";
+import type { ApiBranchStatus, Ledger, LedgerBranchSummary, LedgerSummary } from "../../types";
 
 /** Giá trị chọn "mọi chi nhánh" trong bộ chọn phạm vi. */
 export const ALL_BRANCHES = "__all__";
@@ -95,6 +95,11 @@ const NO_MONEY: LedgerSummary = { cashCollected: 0, qrCollected: 0, cashRefunded
 /** Bảng đối soát: đủ mọi chi nhánh đang lọc theo đúng thứ tự; chi nhánh không có giao dịch là một dòng 0 đ (BE chỉ trả chi nhánh có giao dịch). */
 export function ledgerRows(branches: { id: string; name: string }[], fromApi: LedgerBranchSummary[]): LedgerBranchSummary[] {
   return branches.map((b) => fromApi.find((row) => row.branchId === b.id) ?? { branchId: b.id, code: "", name: b.name, summary: NO_MONEY });
+}
+
+/** Cả chuỗi thì dùng tổng BE trả, một chi nhánh thì dùng số của chi nhánh đó: web không tự cộng. */
+export function ledgerTotal(ledger: Ledger, branches: { id: string; name: string }[], single: boolean): LedgerSummary {
+  return single ? (ledgerRows(branches, ledger.branches)[0]?.summary ?? NO_MONEY) : ledger.summary;
 }
 
 /** Trang Đơn hàng của Brand Manager, lọc sẵn theo chi nhánh và khoảng ngày (đọc bởi `parseFilters`). */
