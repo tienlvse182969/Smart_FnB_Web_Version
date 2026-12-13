@@ -125,9 +125,15 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report());
     mount();
     await waitFor(() => expect(screen.getByTestId("report-kpi-revenue")).toBeTruthy());
-    expect(txt("report-kpi-revenue")).toContain("1.090.000");
+    expect(txt("section-title-large")).toBe("Tổng quan chi nhánh thử");
+    expect(txt("report-updated")).toMatch(/^Cập nhật lúc \d{2}:\d{2}$/);
+    expect(txt("report-kpi-revenue")).toContain("1.090.000 đ");
+    expect(txt("report-kpi-revenue")).toContain("Trước hoàn tiền: 1.090.000 đ");
+    expect(txt("report-kpi-orders")).toContain("Số đơn đã thanh toán");
     expect(txt("report-kpi-orders")).toContain("11");
-    expect(txt("report-kpi-avg")).toContain("99.091"); // định dạng làm tròn đồng, không tính lại
+    expect(txt("report-kpi-avg")).toContain("Trung bình mỗi đơn");
+    expect(txt("report-kpi-avg")).toContain("99.091 đ"); // làm tròn đồng khi hiện, không tính lại
+    expect(txt("report-kpi-refund")).toContain("Tiền đã hoàn");
     expect(screen.queryByTestId("report-kpi-prep")).toBeNull();
     expect(screen.queryByText("Thời gian pha TB")).toBeNull();
   });
@@ -145,23 +151,98 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     expect(screen.getByTestId("probe").textContent).toBe("/manager/dashboard?from=2026-10-01&to=2026-10-10");
   });
 
-  it("thẻ số so với kỳ trước (BE trả previousSummary): doanh thu tăng, hoàn tiền tăng là xấu", async () => {
+  it("thẻ số so với kỳ trước bằng chữ và mũi tên; kỳ trước bằng 0 thì không có phần trăm", async () => {
     vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
       summary: { revenue: 1200000, grossRevenue: 1300000, refundAmount: 100000, pendingRefundAmount: 0, netRevenue: 1200000, orderCount: 12, averageOrderValue: 100000 },
       previousSummary: { from: "2026-10-02", to: "2026-10-08", revenue: 1000000, grossRevenue: 1000000, refundAmount: 50000, orderCount: 12, averageOrderValue: 0 },
     }));
     mount();
-    await waitFor(() => expect(screen.getByTestId("report-kpi-revenue").textContent).toContain("+20%"));
-    expect(txt("report-kpi-revenue")).toContain("▲ +200.000\u00a0₫ (+20%) so với 02/10 – 08/10/2026");
-    expect(txt("report-kpi-revenue")).toContain("Kỳ trước: 1.000.000\u00a0₫");
-    expect(txt("report-kpi-orders")).toContain("±0 đơn (±0%)");
-    expect(txt("report-kpi-orders")).toContain("Kỳ trước: 12 đơn");
-    // Kỳ trước bằng 0: không có %, nhưng vẫn hiện chênh lệch.
-    expect(txt("report-kpi-avg")).toContain("▲ +100.000\u00a0₫ so với");
-    expect(txt("report-kpi-avg")).toContain("Kỳ trước: 0\u00a0₫");
-    const refund = screen.getByTestId("report-kpi-refund").querySelector("[data-testid=stat-delta]")!;
-    expect(refund.textContent).toContain("+100%");
-    expect(refund.getAttribute("data-direction")).toBe("up");
+    await waitFor(() => expect(txt("report-kpi-revenue-compare")).toBe("▲ Tăng 20% so với 02/10–08/10/2026"));
+    expect(txt("report-kpi-orders-compare")).toBe("Không đổi so với 02/10–08/10/2026");
+    expect(txt("report-kpi-avg-compare")).toBe("Kỳ trước chưa có dữ liệu");
+    expect(txt("report-kpi-refund-compare")).toBe("▲ Tăng 100% so với 02/10–08/10/2026");
+  });
+
+  it("'i' Cách tính ghi công thức bằng số đang hiện", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      summary: { revenue: 599000, grossRevenue: 599000, refundAmount: 0, pendingRefundAmount: 0, netRevenue: 599000, orderCount: 4, averageOrderValue: 149750 },
+    }));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-kpi-revenue")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Cách tính Doanh thu thuần" }));
+    await waitFor(() => expect(txt("report-kpi-revenue-formula")).toBe("Doanh thu thuần = Tiền đã thu − Tiền đã hoàn = 599.000 đ − 0 đ = 599.000 đ"));
+    fireEvent.click(screen.getByRole("button", { name: "Cách tính Trung bình mỗi đơn" }));
+    await waitFor(() => expect(txt("report-kpi-avg-formula")).toContain("599.000 đ ÷ 4 đơn = 149.750 đ. Tính trên tiền trước hoàn"));
+    fireEvent.click(screen.getByRole("button", { name: "Cách tính Số đơn đã thanh toán" }));
+    await waitFor(() => expect(txt("report-kpi-orders-formula")).toContain("Đơn đã huỷ sau khi trả tiền không được tính"));
+  });
+
+  it("thanh toán: tổng tiền giữa vòng tròn, bảng hiện luôn; giờ đông nhất; trục 'nghìn'", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report());
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-payments")).toBeTruthy());
+    expect(txt("report-payments-total")).toBe("Tổng1.090.000 đ");
+    // Bảng chi tiết ẩn cho tới khi bấm "Xem chi tiết thanh toán".
+    expect(screen.queryByTestId("report-payments-table")).toBeNull();
+    expect(txt("report-payments")).not.toMatch(/Trước hoàn/);
+    fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết thanh toán" }));
+    await waitFor(() => expect(screen.getByTestId("report-payments-table")).toBeTruthy());
+    expect(txt("report-hours")).toContain("Giờ đông nhất: 12h (11 đơn)");
+    expect(txt("report-revenue")).toContain("nghìn");
+    expect(txt("report-revenue")).not.toMatch(/\d N\b/);
+  });
+
+  it("'i' của Ghi nhận / Thực nhận giải thích phần chuyển dư bằng số thật (A2)", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      payments: [{ method: "BANK_TRANSFER", settledAmount: 100000, receivedAmount: 120000, paymentCount: 1 }],
+    }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết thanh toán" }));
+    await waitFor(() => expect(screen.getByTestId("report-payments-table")).toBeTruthy());
+    fireEvent.click(screen.getAllByRole("button", { name: "Cách tính Thực nhận (sau hoàn)" })[0]);
+    await waitFor(() => expect(txt("report-amount-formula")).toContain("Chênh so với ghi nhận 20.000 đ"));
+  });
+
+  it("món bán chạy: có cột '#', cùng số lượng thì doanh thu cao đứng trước", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      topItems: [
+        { menuItemId: "a", name: "Cà phê đen", quantity: 5, lineRevenue: 100000 },
+        { menuItemId: "b", name: "Trà đào", quantity: 5, lineRevenue: 200000 },
+      ],
+    }));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-top-items")).toBeTruthy());
+    const rows = [...screen.getByTestId("report-top-items").querySelectorAll("tbody tr.ant-table-row")].map((r) => [...r.querySelectorAll("td")].slice(0, 2).map((td) => td.textContent).join(" "));
+    expect(rows).toEqual(["1 Trà đào", "2 Cà phê đen"]);
+    expect(txt("report-top-items")).toContain("2 món bán chạy nhất");
+  });
+
+  it("bán chạy: hiện 5 dòng, 'Xem thêm' mở đến 10", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      topItems: Array.from({ length: 12 }, (_, i) => ({ menuItemId: "m" + i, name: "Món " + i, quantity: 20 - i, lineRevenue: 1000 })),
+    }));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-top-items")).toBeTruthy());
+    const count = () => screen.getByTestId("report-top-items").querySelectorAll("tbody tr.ant-table-row").length;
+    expect(count()).toBe(5);
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    expect(count()).toBe(10);
+  });
+
+  it("tiền mặt: dòng không có thu ngân ghi 'Chưa ghi nhận thu ngân'; mỗi bảng đối soát có 'Tổng cộng'", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      cashDrawer: [
+        { employeeId: "e1", employeeName: "Lan Trần", cashCollected: 250000, cashRefunded: 0, netCash: 250000 },
+        { employeeId: null, employeeName: "Chưa xác định", cashCollected: 150000, cashRefunded: 0, netCash: 150000 },
+      ],
+      cashByDay: [{ day: "2026-10-14", cashCollected: 400000, cashRefunded: 0, netCash: 400000 }],
+    }));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-cash-drawer")).toBeTruthy());
+    expect(txt("report-cash-drawer")).toContain("Chưa ghi nhận thu ngân");
+    expect(txt("report-cash-drawer")).not.toContain("Chưa xác định");
+    for (const id of ["report-cash-drawer", "report-cash-by-day", "report-cancellations"]) expect(txt(id), id).toContain("Tổng cộng");
+    expect(txt("report-cash-drawer")).toContain("400.000 đ");
   });
 
   it("BR-50/BR-83: đơn huỷ nêu người huỷ, người hoàn; có bảng tiền mặt theo ngày", async () => {
@@ -227,10 +308,10 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     expect(txt("report-cancellations")).toContain("25 đơn huỷ");
   });
 
-  it("rỗng: 'Chưa có đơn trong khoảng thời gian này', thẻ số vẫn hiện 0", async () => {
+  it("rỗng: 'Chưa có đơn nào trong khoảng ngày này', thẻ số vẫn hiện 0", async () => {
     mount("/manager/dashboard?from=2000-01-01&to=2000-01-07");
     await waitFor(() => expect(screen.getByTestId("report-empty")).toBeTruthy());
-    expect(txt("report-empty")).toBe("Chưa có đơn trong khoảng thời gian này");
+    expect(txt("report-empty")).toBe("Chưa có đơn nào trong khoảng ngày này");
     expect(txt("report-kpi-orders")).toContain("0");
     expect(screen.queryByTestId("report-payments")).toBeNull();
   });
