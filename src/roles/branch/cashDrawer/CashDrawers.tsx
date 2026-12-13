@@ -427,7 +427,7 @@ export default function CashDrawers() {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, alignItems: "start" }}>
       <Card title="Chính sách của chuỗi" extra={<span style={{ fontSize: 12.5, color: palette.textMuted }}>Brand Manager đặt</span>} style={{ borderRadius: 14 }}>
         <Descriptions column={1} size="small">
-          <Descriptions.Item label="Đếm mù">{data.policy.blindCount ? "Bật: Thu ngân không thấy số dự kiến trước khi xác nhận số đếm" : "Tắt"}</Descriptions.Item>
+          <Descriptions.Item label="Ẩn số tiền trong két khi thu ngân đếm">{data.policy.blindCount ? "Bật" : "Tắt"}</Descriptions.Item>
           <Descriptions.Item label="Hạn mức chi của Thu ngân">{formatVnd(data.policy.cashierSpendLimit)} / khoản</Descriptions.Item>
           <Descriptions.Item label="Tự chấp nhận chênh lệch">±{formatVnd(data.policy.autoAcceptVariance)}</Descriptions.Item>
           <Descriptions.Item label="Bắt đếm lại khi lệch quá">±{formatVnd(data.policy.recountThreshold)}</Descriptions.Item>
