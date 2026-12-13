@@ -1,0 +1,127 @@
+.report-dashboard {
+  container-type: inline-size;
+  min-width: 0;
+}
+.dashboard-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dashboard-kpi-grid > div {
+  min-width: 0;
+}
+.dashboard-kpi {
+  height: 100%;
+  border-radius: 12px;
+}
+.dashboard-kpi .ant-card-body {
+  padding: 14px;
+}
+.dashboard-kpi-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dashboard-kpi-label > span:last-child {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.dashboard-kpi-value {
+  font-size: clamp(16px, 3.5cqi, 25px);
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 10px 0 6px;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-kpi-hint, .dashboard-kpi-comparison {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dashboard-kpi-comparison {
+  margin-top: 7px;
+}
+.dashboard-kpi-comparison [data-testid="stat-previous"] {
+  font-size: 11px;
+}
+.dashboard-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.dashboard-chart-grid > * {
+  min-width: 0;
+}
+.dashboard-detail-tabs {
+  margin-bottom: 12px;
+  max-width: 100%;
+}
+.dashboard-detail-tabs .ant-segmented-group {
+  flex-wrap: wrap;
+}
+.dashboard-payment-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin: 12px 0;
+}
+.dashboard-payment-ring {
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.dashboard-payment-ring > div {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: 12px;
+}
+.dashboard-payment-legend {
+  flex: 1;
+  min-width: 130px;
+  display: grid;
+  gap: 8px;
+}
+.dashboard-payment-legend-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.dashboard-payment-legend-row > b {
+  margin-left: auto;
+}
+@container (min-width: 860px) {
+  .dashboard-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-chart-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+@container (max-width: 330px) {
+  .dashboard-kpi-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.dashboard-tab-panel .dashboard-report-card {
+  border: 0;
+  box-shadow: none;
+}
+.dashboard-tab-panel .dashboard-report-card > .ant-card-body {
+  padding: 4px 0 0;
+}
+
+.dashboard-payment-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
