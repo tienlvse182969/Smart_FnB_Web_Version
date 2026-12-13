@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CHART_SERIES, palette } from "../theme";
 import { formatVnd } from "../lib/reportFormat";
+import "./dashboard.css";
 
 export default function DashboardPaymentMix({ rows, label, center, format = formatVnd }: {
   rows: { name: string; value: number }[];

@@ -59,3 +59,23 @@ export function busiestHourText(rows: { hour: number; orderCount: number }[]): s
   const hours = rows.filter((r) => r.orderCount === peak).map((r) => `${r.hour}h`);
   return `Giờ đông nhất: ${hours.join(", ")} (${WHOLE.format(peak)} đơn)`;
 }
+
+/** Câu "Cách tính" dùng chung cho dashboard Store Manager và Brand Manager, đúng theo cách BE đang tính. */
+export function paidOrdersExplanation(orderCount: number): string {
+  return `Đếm đơn đã thanh toán trong khoảng ngày: ${WHOLE.format(orderCount)} đơn. Đơn đã huỷ sau khi trả tiền không được tính; đơn chỉ hoàn một phần vẫn được tính.`;
+}
+
+/** `orderValue` = tổng tiền (trước hoàn) của các đơn không bị huỷ; null khi BE không trả số đó. */
+export function averageExplanation(average: number, orderCount: number, orderValue: number | null): string {
+  if (orderCount === 0) return "Chưa có đơn đã thanh toán trong khoảng ngày nên chưa tính được.";
+  const basis = "Tính trên tiền trước hoàn của các đơn không bị huỷ (đơn huỷ sau khi trả tiền không tính; tiền hoàn một phần không bị trừ).";
+  const division = orderValue === null
+    ? `${formatDong(average)} = trung bình của ${WHOLE.format(orderCount)} đơn.`
+    : `${formatDong(orderValue)} ÷ ${WHOLE.format(orderCount)} đơn = ${formatDong(average)}.`;
+  return `${division} ${basis}`;
+}
+
+/** Bảng món: xếp theo số lượng, cùng số lượng thì doanh thu cao đứng trước. */
+export function bySales<T>(rows: T[], quantity: (row: T) => number, revenue: (row: T) => number): T[] {
+  return [...rows].sort((a, b) => quantity(b) - quantity(a) || revenue(b) - revenue(a));
+}

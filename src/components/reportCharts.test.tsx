@@ -3,7 +3,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { changeRatio, niceTicks, previousRange } from "../lib/reportFormat";
 import { DeltaBadge, ShareBar, StatCard } from "./bits";
 import ReportChart from "./ReportChart";
-import { rankProducts } from "../roles/owner/Reports";
 
 afterEach(cleanup);
 
@@ -83,14 +82,3 @@ describe("ReportChart", () => {
   });
 });
 
-describe("top products", () => {
-  it("can rank by revenue without changing the data", () => {
-    const rows = [
-      { name: "Trà sữa", quantity: 30, revenue: "900000" },
-      { name: "Cà phê muối", quantity: 20, revenue: "1100000" },
-    ];
-    expect(rankProducts(rows, "quantity").map((r) => r.name)).toEqual(["Trà sữa", "Cà phê muối"]);
-    expect(rankProducts(rows, "revenue").map((r) => r.name)).toEqual(["Cà phê muối", "Trà sữa"]);
-    expect(rows[0].name).toBe("Trà sữa");
-  });
-});

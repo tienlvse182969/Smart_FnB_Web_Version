@@ -86,7 +86,7 @@ it("loads one branch on Basic, renders a refund-only day and retries only the fa
   )
   expect(screen.queryByText("Doanh thu theo chi nhánh")).toBeNull()
   fireEvent.click(await screen.findByText("Thử lại"))
-  expect(await screen.findByText("Chưa có sản phẩm bán trong kỳ.")).toBeTruthy()
+  expect((await screen.findByText(/nào bán trong kỳ/)).textContent).toBe("Chưa có món nào bán trong kỳ.")
   expect(reportApi.getRevenueTimeseries).toHaveBeenCalledTimes(1)
 })
 
@@ -127,9 +127,15 @@ it("compares branches on one chart, labels months, shows chain AOV, price overri
   expect(screen.getByTestId("chart-legend").textContent).toContain("CN a")
   expect(screen.getByTestId("chart-legend").textContent).toContain("CN b")
   // Chain-wide AOV comes from BE totals instead of being hidden.
-  expect(screen.getByTestId("report-kpi-aov").textContent).toContain("125.000")
+  expect(screen.getByTestId("report-kpi-avg").textContent).toContain("125.000 đ")
+  // Cùng tên chỉ số với dashboard Store Manager, không còn tên cũ.
+  expect(document.body.textContent).toContain("Số đơn đã thanh toán")
+  expect(document.body.textContent).toContain("Trước hoàn tiền: 500.000 đ")
+  for (const old of ["Thuần tổng", "Đã trừ hoàn tiền", "Chi tiền mặt (hoàn)", "Gộp ", "TB đơn", "GĐ-", "₫"]) expect(document.body.textContent).not.toContain(old)
+  expect(screen.getByTestId("report-updated").textContent).toMatch(/Cập nhật lúc \d{2}:\d{2}/)
+  expect(screen.getByTestId("branch-orders-a").getAttribute("href")).toMatch(/^\/brand-manager\/orders\?branch=a&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/)
   expect(await screen.findByTestId("branch-custom-prices")).toBeTruthy()
-  expect(screen.getByTestId("branch-rank-b").textContent).toContain("1 giá riêng")
+  expect(screen.getByTestId("branch-rank-b").textContent).toContain("1 món")
   expect(screen.getByTestId("branch-rank-a").textContent).toContain("60%")
   const cancelled = await screen.findByTestId("report-cancellations")
   expect(cancelled.textContent).toContain("Minh Lê")
@@ -138,8 +144,14 @@ it("compares branches on one chart, labels months, shows chain AOV, price overri
   const calls = vi.mocked(reportApi.getRevenueComparison).mock.calls.map((c) => c[0]!)
   expect(calls.length).toBe(2)
   expect(calls[1].from! < calls[0].from!).toBe(true)
-  // Same numbers both periods → flat delta on the revenue card.
-  expect(screen.getByTestId("report-kpi-revenue").textContent).toContain("±0%")
+  // Same numbers both periods → "không đổi", kèm khoảng ngày kỳ trước.
+  expect(screen.getByTestId("report-kpi-revenue-compare").textContent).toMatch(/^Không đổi so với \d{2}\/\d{2}–\d{2}\/\d{2}\/\d{4}$/)
+  // Kỳ trước bằng 0 thì không tính phần trăm.
+  expect(screen.getByTestId("report-kpi-refund-compare").textContent).toBe("Kỳ trước chưa có dữ liệu")
+  // "Làm mới" gọi lại BE.
+  fireEvent.click(screen.getByTestId("report-refresh"))
+  await waitFor(() => expect(reportApi.getRevenueComparison).toHaveBeenCalledTimes(4))
+  await waitFor(() => expect(document.querySelectorAll("[data-series]").length).toBe(2))
   // "Tổng chuỗi" collapses the comparison back into one line.
   fireEvent.click(screen.getByText("Tổng chuỗi"))
   await waitFor(() => expect(document.querySelectorAll("[data-series]").length).toBe(0))

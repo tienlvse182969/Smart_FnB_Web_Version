@@ -8,7 +8,8 @@
  *
  * Đây chỉ là lớp ẩn/khoá giao diện; BE vẫn là nơi chặn thật. Hàm thuần để test không cần React.
  */
-import type { ApiBranchStatus } from "../../types";
+import { branchTitle } from "../../lib/branchTitle";
+import type { ApiBranchStatus, LedgerBranchSummary, LedgerSummary } from "../../types";
 
 /** Giá trị chọn "mọi chi nhánh" trong bộ chọn phạm vi. */
 export const ALL_BRANCHES = "__all__";
@@ -80,4 +81,23 @@ export function branchesWithOwnPrice(cells: { branchId: string; priceOverride: n
     result.set(cell.branchId, (result.get(cell.branchId) ?? 0) + 1);
   }
   return result;
+}
+
+/** Một thứ tự chi nhánh cho mọi danh sách trên trang: doanh thu thuần giảm dần, bằng nhau (hoặc chưa biết) thì theo tên. */
+export function orderByRevenue<T extends { id: string; name: string }>(branches: T[], revenue: Map<string, number>): T[] {
+  return [...branches].sort(
+    (a, b) => (revenue.get(b.id) ?? 0) - (revenue.get(a.id) ?? 0) || branchTitle(a.name).localeCompare(branchTitle(b.name), "vi", { numeric: true }),
+  );
+}
+
+const NO_MONEY: LedgerSummary = { cashCollected: 0, qrCollected: 0, cashRefunded: 0, netCash: 0, netTotal: 0 };
+
+/** Bảng đối soát: đủ mọi chi nhánh đang lọc theo đúng thứ tự; chi nhánh không có giao dịch là một dòng 0 đ (BE chỉ trả chi nhánh có giao dịch). */
+export function ledgerRows(branches: { id: string; name: string }[], fromApi: LedgerBranchSummary[]): LedgerBranchSummary[] {
+  return branches.map((b) => fromApi.find((row) => row.branchId === b.id) ?? { branchId: b.id, code: "", name: b.name, summary: NO_MONEY });
+}
+
+/** Trang Đơn hàng của Brand Manager, lọc sẵn theo chi nhánh và khoảng ngày (đọc bởi `parseFilters`). */
+export function ordersLink(branchId: string, range: { from: string; to: string }): string {
+  return `/brand-manager/orders?${new URLSearchParams({ branch: branchId, from: range.from, to: range.to })}`;
 }

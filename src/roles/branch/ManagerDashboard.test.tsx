@@ -172,7 +172,9 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cách tính Doanh thu thuần" }));
     await waitFor(() => expect(txt("report-kpi-revenue-formula")).toBe("Doanh thu thuần = Tiền đã thu − Tiền đã hoàn = 599.000 đ − 0 đ = 599.000 đ"));
     fireEvent.click(screen.getByRole("button", { name: "Cách tính Trung bình mỗi đơn" }));
-    await waitFor(() => expect(txt("report-kpi-avg-formula")).toContain("599.000 đ ÷ 4 = 149.750 đ"));
+    await waitFor(() => expect(txt("report-kpi-avg-formula")).toContain("599.000 đ ÷ 4 đơn = 149.750 đ. Tính trên tiền trước hoàn"));
+    fireEvent.click(screen.getByRole("button", { name: "Cách tính Số đơn đã thanh toán" }));
+    await waitFor(() => expect(txt("report-kpi-orders-formula")).toContain("Đơn đã huỷ sau khi trả tiền không được tính"));
   });
 
   it("thanh toán: tổng tiền giữa vòng tròn, bảng hiện luôn; giờ đông nhất; trục 'nghìn'", async () => {
@@ -185,6 +187,16 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     expect(txt("report-hours")).toContain("Giờ đông nhất: 12h (11 đơn)");
     expect(txt("report-revenue")).toContain("nghìn");
     expect(txt("report-revenue")).not.toMatch(/\d N\b/);
+  });
+
+  it("'i' của Ghi nhận / Thực nhận giải thích phần chuyển dư bằng số thật (A2)", async () => {
+    vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report({
+      payments: [{ method: "BANK_TRANSFER", settledAmount: 100000, receivedAmount: 120000, paymentCount: 1 }],
+    }));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("report-payments-table")).toBeTruthy());
+    fireEvent.click(screen.getAllByRole("button", { name: "Cách tính Thực nhận (sau hoàn)" })[0]);
+    await waitFor(() => expect(txt("report-amount-formula")).toContain("Chênh so với ghi nhận 20.000 đ"));
   });
 
   it("món bán chạy: có cột '#', cùng số lượng thì doanh thu cao đứng trước", async () => {

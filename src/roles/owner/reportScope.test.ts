@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/http/errors";
-import { ALL_BRANCHES, branchStatusSuffix, branchesWithOwnPrice, isPlanFeatureError, resolveReportScope } from "./reportScope";
+import { ALL_BRANCHES, branchStatusSuffix, branchesWithOwnPrice, isPlanFeatureError, resolveReportScope, ledgerRows, orderByRevenue, ordersLink } from "./reportScope";
 
 const three = ["b1", "b2", "b3"];
 
@@ -78,5 +78,25 @@ describe("chi nhánh Tạm ngưng và giá riêng", () => {
     ]);
     expect(map.get("b1")).toBe(2);
     expect(map.has("b2")).toBe(false);
+  });
+});
+
+describe("dashboard Brand Manager: thứ tự chi nhánh, dòng 0 đ, link đơn", () => {
+  const branches = [{ id: "c", name: "Chi nhánh 10" }, { id: "a", name: "Chi nhánh 2" }, { id: "b", name: "Bến Thành" }];
+
+  it("xếp doanh thu thuần giảm dần, bằng nhau thì theo tên", () => {
+    expect(orderByRevenue(branches, new Map([["c", 5]])).map((b) => b.id)).toEqual(["c", "a", "b"]);
+    expect(orderByRevenue(branches, new Map()).map((b) => b.id)).toEqual(["a", "c", "b"]);
+    expect(branches[0].id).toBe("c");
+  });
+
+  it("chi nhánh không có giao dịch vẫn có một dòng 0 đ", () => {
+    const summary = { cashCollected: 10, qrCollected: 0, cashRefunded: 0, netCash: 10, netTotal: 10 };
+    const rows = ledgerRows(branches, [{ branchId: "a", code: "HC-01", name: "Chi nhánh 2", summary }]);
+    expect(rows.map((r) => [r.branchId, r.summary.netTotal])).toEqual([["c", 0], ["a", 10], ["b", 0]]);
+  });
+
+  it("link 'Xem đơn' mang theo chi nhánh và khoảng ngày", () => {
+    expect(ordersLink("x1", { from: "2026-12-01", to: "2026-12-07" })).toBe("/brand-manager/orders?branch=x1&from=2026-12-01&to=2026-12-07");
   });
 });
