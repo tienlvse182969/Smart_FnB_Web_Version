@@ -37,6 +37,7 @@ export default function ReportChart({
   formatFull,
   title,
   highlightPeak = false,
+  caption,
 }: {
   points: ChartPoint[]
   /** Có `series` thì vẽ nhiều đường (bỏ qua `points[].value`), kèm chú thích màu. */
@@ -48,6 +49,8 @@ export default function ReportChart({
   formatFull?: (value: number) => string
   title: string
   highlightPeak?: boolean
+  /** Dòng chú thích dưới biểu đồ thay cho câu mặc định. */
+  caption?: string
 }) {
   const [active, setActive] = useState<number | null>(null)
   const [pointerY, setPointerY] = useState<number | null>(null)
@@ -294,7 +297,8 @@ export default function ReportChart({
         </div>
       </div>
       <figcaption style={{ minHeight: 20, fontSize: 13, color: palette.textMuted }}>
-        {highlightPeak && singlePeak > 0
+        {caption ??
+          (highlightPeak && singlePeak > 0
           ? "Cao điểm: " +
             points
               .filter((p) => p.value === singlePeak)
@@ -303,7 +307,7 @@ export default function ReportChart({
             " · " +
             format(singlePeak) +
             " đơn"
-          : "Rê chuột lên biểu đồ để xem số liệu từng mốc."}
+          : "Rê chuột lên biểu đồ để xem số liệu từng mốc.")}
         <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
           {current?.detail ?? ""}
         </span>
