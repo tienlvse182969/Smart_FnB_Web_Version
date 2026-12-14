@@ -6,7 +6,6 @@ import { palette } from "../../theme";
 import { formatVnd } from "../../lib/reportFormat";
 import type { RegistrationBusinessType, RegistrationDocumentType, ServicePlan } from "../../types";
 import EvidenceField from "../registration/EvidenceField";
-import TurnstileWidget, { TURNSTILE_SITE_KEY, type TurnstileHandle } from "../registration/TurnstileWidget";
 import {
   DEFAULT_MAX_BYTES,
   emailPattern,
@@ -98,9 +97,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
   const [serverFileError, setServerFileError] = useState("");
 
   // Bước 3
-  const [submitToken, setSubmitToken] = useState<string | null>(null);
-  const submitCaptcha = useRef<TurnstileHandle>(null);
-  const [captchaDown, setCaptchaDown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [progress, setProgress] = useState(0);
@@ -158,7 +154,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
 
   const submit = async () => {
     if (submitLock.current || !chosenPlan || !requirements) return;
-    if (TURNSTILE_SITE_KEY && !submitToken) { setSubmitError("Vui lòng hoàn thành captcha trước khi nộp."); return; }
     submitLock.current = true;
     setSubmitting(true);
     setSubmitError("");
@@ -176,7 +171,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
           representativeEmail: values.representativeEmail,
           representativePhone: values.representativePhone,
           consentVersion: requirements.consentVersion,
-          turnstileToken: submitToken ?? undefined,
         },
         files as Record<RegistrationDocumentType, File>,
       );
@@ -191,8 +185,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
       else if (failure.step === 1) setErrors((prev) => ({ ...prev, ...(failure.text.includes("Mã số thuế") ? { taxCode: failure.text } : { planId: failure.text }) }));
       setSubmitError(failure.step === 3 || failure.step === 2 ? failure.text : "");
       setStep(failure.step);
-      // Mỗi token Turnstile chỉ dùng một lần: lấy token mới cho lần nộp kế tiếp.
-      submitCaptcha.current?.reset();
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -342,8 +334,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   ["Điện thoại", values.representativePhone.trim()],
                 ]} />
                 <Summary title="Minh chứng" onEdit={() => setStep(2)} disabled={submitting} rows={DOCUMENT_TYPES.map((type) => [DOCUMENT_LABEL[type], files[type]?.name ?? "—"] as [string, string])} />
-                <TurnstileWidget ref={submitCaptcha} onToken={setSubmitToken} onUnavailable={() => setCaptchaDown(true)} />
-                {captchaDown && <p role="alert" className="text-sm" style={{ color: palette.error.text }}>Không tải được captcha. Hãy tắt trình chặn quảng cáo hoặc tải lại trang.</p>}
                 {submitting && (
                   <div aria-live="polite">
                     <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: palette.line }}>

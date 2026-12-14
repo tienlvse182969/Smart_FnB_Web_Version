@@ -121,3 +121,33 @@ describe("TrackingScreen", () => {
     expect(await screen.findByText("Liên kết không hợp lệ")).toBeTruthy();
   });
 });
+
+describe("TrackingScreen: hạn link và hết hạn duyệt", () => {
+  it("hồ sơ đã duyệt: nhắc mở lại link hết hạn để nhận link mới và nêu hạn kích hoạt", async () => {
+    api.tracking.mockResolvedValue(view({ status: "APPROVED", approvalExpiresAt: "2026-12-31T03:00:00Z" }));
+    renderTracking();
+    expect(await screen.findByText("Hồ sơ đã được duyệt")).toBeTruthy();
+    expect(screen.getByText(/Gửi liên kết mới/)).toBeTruthy();
+    expect(screen.getByText(/kích hoạt trước 31\/12\/2026/)).toBeTruthy();
+  });
+
+  it("hồ sơ đã duyệt không có hạn (duyệt trước quy tắc): không nêu ngày", async () => {
+    api.tracking.mockResolvedValue(view({ status: "APPROVED", approvalExpiresAt: null }));
+    renderTracking();
+    await screen.findByText("Hồ sơ đã được duyệt");
+    expect(screen.queryByText(/kích hoạt trước/)).toBeNull();
+  });
+
+  it("hết hạn duyệt (APPROVAL_TIMEOUT) khác hết hạn bổ sung", async () => {
+    api.tracking.mockRejectedValue(new ApiError(410, "x", [], "TRACKING_CLOSED", { code: "TRACKING_CLOSED", status: "EXPIRED", expiredReason: "APPROVAL_TIMEOUT" }));
+    const { unmount } = renderTracking();
+    expect(await screen.findByText("Hồ sơ đã hết hạn kích hoạt")).toBeTruthy();
+    expect(screen.getByText(/quá 30 ngày kể từ khi được duyệt/)).toBeTruthy();
+    expect(screen.getByText("Nộp hồ sơ mới").closest("a")?.getAttribute("href")).toBe("/signup");
+    unmount();
+    api.tracking.mockRejectedValue(new ApiError(410, "x", [], "TRACKING_CLOSED", { code: "TRACKING_CLOSED", status: "EXPIRED", expiredReason: "NEEDS_INFO_TIMEOUT" }));
+    renderTracking();
+    expect(await screen.findByText("Hồ sơ đã hết hạn")).toBeTruthy();
+    expect(screen.getByText(/không được bổ sung trong 7 ngày/)).toBeTruthy();
+  });
+});

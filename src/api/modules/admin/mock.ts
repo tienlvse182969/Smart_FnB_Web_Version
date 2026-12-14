@@ -298,6 +298,7 @@ const reg = (
   emailDeliveryStatus: null,
   businessType: "ENTERPRISE",
   expectedBranchCount: 1,
+  phoneInUse: false,
   taxCodeMatches: { applications: [], businesses: [] },
 
   approved: null,
@@ -427,12 +428,14 @@ const findRegistration = (id: string): StoredRegistration => {
 };
 
 export const adminMock: AdminApi = {
-  async listRegistrations({ status, ...page } = {}) {
+  async listRegistrations({ status, expiredReason, ...page } = {}) {
     await mockDelay();
 
     const rows = registrations
 
       .filter((r) => !status || r.status === status)
+
+      .filter((r) => !expiredReason || r.expiredReason === expiredReason)
 
       .filter((r) =>
         matches(

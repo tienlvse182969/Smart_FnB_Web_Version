@@ -34,16 +34,12 @@ describe("tệp minh chứng", () => {
 });
 
 describe("thông báo lỗi theo mã BE", () => {
-  it("nộp hồ sơ: lỗi tệp và đồng ý về bước 2, lỗi captcha và giới hạn về bước 3", () => {
+  it("nộp hồ sơ: lỗi tệp và đồng ý về bước 2, giới hạn và lỗi chung về bước 3", () => {
     expect(submitFailure(new ApiError(400, "Tệp lỗi", [], "DOCUMENT_FORMAT"))).toMatchObject({ step: 2, text: "Tệp lỗi" });
     expect(submitFailure(new ApiError(400, "x", [], "CONSENT_VERSION_MISMATCH")).step).toBe(2);
     expect(submitFailure(new ApiError(400, "x", [], "TAX_CODE_INVALID")).step).toBe(1);
     expect(submitFailure(new ApiError(400, "x", [], "PLAN_INVALID")).step).toBe(1);
-    expect(submitFailure(new ApiError(400, "x", [], "CAPTCHA_FAILED"))).toMatchObject({ step: 3, text: "Xác minh captcha chưa thành công. Vui lòng thử lại." });
     expect(submitFailure(new ApiError(429, "x", [], "TOO_MANY_REQUESTS")).step).toBe(3);
     expect(submitFailure(new ApiError(500, "Máy chủ lỗi")).step).toBe(3);
-  });
-  it("captcha không khả dụng: báo sự cố hệ thống, không nhắc captcha", () => {
-    expect(submitFailure(new ApiError(503, "x", [], "CAPTCHA_UNAVAILABLE"))).toEqual({ step: 3, text: "Hệ thống đăng ký đang gặp sự cố, vui lòng thử lại sau ít phút" });
   });
 });
