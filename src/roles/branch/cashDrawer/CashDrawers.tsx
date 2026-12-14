@@ -3,7 +3,7 @@ import { Alert, App, Button, Card, Descriptions, Dropdown, Input, InputNumber, R
 import type { MenuProps } from "antd";
 import { useSearchParams } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
-import { ArrowLeft, Banknote, ClipboardCheck, HandCoins, History, MoreHorizontal, TriangleAlert, Vault, Wallet } from "lucide-react";
+import { ArrowLeft, Banknote, ClipboardCheck, HandCoins, History, MoreHorizontal, RefreshCw, TriangleAlert, Vault, Wallet } from "lucide-react";
 import { EmptyState, SectionTitle, StatCard } from "../../../components/bits";
 import FormModal from "../../../components/FormModal";
 import TableCard, { useListPaging } from "../../../components/ListPaging";
@@ -13,7 +13,7 @@ import { formatDateTime, formatVnd } from "../../../lib/reportFormat";
 import { palette } from "../../../theme";
 import { Chip } from "../../admin/adminUi";
 import { cashDrawerApi, modeOf } from "../../../api";
-import { REASON_LABEL, RESOLUTION_LABEL } from "./labels";
+import { COUNT_DESC_STYLES, REASON_LABEL, RESOLUTION_LABEL, attemptLines } from "./labels";
 import type {
   CashDrawerOverview,
   DrawerActivities,
@@ -101,7 +101,7 @@ export default function CashDrawers() {
   const [rejecting, setRejecting] = useState<DrawerRequest | null>(null);
   const [rejectNote, setRejectNote] = useState("");
   const [tab, setTab] = useState<Tab>("stations");
-  const [countFilter, setCountFilter] = useState<CountFilter>("todo");
+  const [countFilter, setCountFilter] = useState<CountFilter>("all");
   const [cashOp, setCashOp] = useState<CashOp | null>(null);
   // Chi tiết két của một quầy mở bằng ?station=<id>, để nút Back của trình duyệt quay về danh sách
   const [searchParams, setSearchParams] = useSearchParams();
@@ -133,6 +133,24 @@ export default function CashDrawers() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Nút Làm mới: tải lại tổng quan; trang chi tiết két tự tải lại giao dịch theo tổng quan mới
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      setData(await cashDrawerApi.getOverview());
+    } catch {
+      message.error("Không tải lại được dữ liệu két, thử lại sau");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  const refreshButton = (
+    <Button icon={<RefreshCw size={15} />} loading={refreshing} onClick={() => void refresh()} data-testid="cash-drawers-refresh">
+      Làm mới
+    </Button>
+  );
 
   // Tải giao dịch của két đang mở; tải lại mỗi khi tổng quan đổi (sau nạp tiền lẻ, rút cất két sắt…)
   useEffect(() => {
@@ -286,37 +304,19 @@ export default function CashDrawers() {
     { title: "Nộp về", dataIndex: "handover", align: "right", width: 110, render: (v: number | null) => (v === null ? "—" : formatVnd(v)) },
     { title: "Nhận tiền", key: "handoverState", width: 150, render: (_, c) => <HandoverChip count={c} /> },
     { title: "Chênh lệch két", key: "varianceState", width: 160, render: (_, c) => <VarianceChip count={c} /> },
-    {
-      title: "Thao tác",
-      key: "actions",
-      fixed: "right",
-      width: 260,
-      render: (_, c) => (
-        <Space wrap size={6}>
-          {awaitingHandover(c) && (
-            <Button
-              type="primary"
-              size="small"
-              onClick={() => {
-                setReceiving(c);
-                setReceived(c.handover ?? 0);
-              }}
-            >
-              Nhận tiền
-            </Button>
-          )}
-          {needsAction(c) && (
-            <Button size="small" onClick={() => openResolve(c)}>
-              Xử lý chênh lệch
-            </Button>
-          )}
-          <Button size="small" type="text" onClick={() => setDetail(c)}>
-            Chi tiết
-          </Button>
-        </Space>
-      ),
-    },
   ];
+  // Bảng không có cột thao tác: bấm dòng mở chi tiết, nút Nhận tiền nộp về / Xử lý chênh lệch nằm ở chân chi tiết.
+
+  const startResolveFromDetail = (c: DrawerCount) => {
+    setDetail(null);
+    openResolve(c);
+  };
+
+  const startReceive = (c: DrawerCount) => {
+    setDetail(null);
+    setReceiving(c);
+    setReceived(c.handover ?? 0);
+  };
 
   const requestColumns: ColumnsType<DrawerRequest> = [
     { title: "Gửi lúc", dataIndex: "requestedAt", width: 140, render: (v: string) => formatDateTime(v) },
@@ -415,18 +415,17 @@ export default function CashDrawers() {
     </div>
   );
 
+  // bộ lọc lần chốt nằm cùng hàng với thanh tab (bên phải)
   const countsBar = (
-    <div>
-        <Segmented
-          value={countFilter}
-          onChange={(v) => setCountFilter(v as CountFilter)}
-          options={[
-            { label: `Cần xử lý (${countTodo})`, value: "todo" },
-            { label: `Chờ nhận tiền (${handoverRows.length})`, value: "handover" },
-            { label: "Tất cả", value: "all" },
-          ]}
-        />
-    </div>
+    <Segmented
+      value={countFilter}
+      onChange={(v) => setCountFilter(v as CountFilter)}
+      options={[
+        { label: "Tất cả", value: "all" },
+        { label: `Cần xử lý (${countTodo})`, value: "todo" },
+        { label: `Chờ nhận tiền (${handoverRows.length})`, value: "handover" },
+      ]}
+    />
   );
 
   const countsTab = (
@@ -438,20 +437,24 @@ export default function CashDrawers() {
         dataSource={countsPaging.pageItems}
         pagination={false}
         sticky={{ offsetHeader: listSticky }}
-        scroll={{ x: 1500 }}
+        scroll={{ x: 1300 }}
+        onRow={(c) => ({ onClick: () => setDetail(c), style: { cursor: "pointer" } })}
         locale={{ emptyText: <EmptyState icon={<ClipboardCheck size={24} />} title="Không có lần chốt két cần xử lý" description="Lần chốt bị lệch hoặc còn tiền nộp về chưa nhận sẽ hiện ở đây." /> }}
       />
     </TableCard>
   );
 
-  const requestsBar = (
-    <div style={{ fontSize: 12.5, color: palette.textMuted }}>
-      Thu ngân tự ghi khoản chi đến {formatVnd(data.policy.cashierSpendLimit)}. Khoản lớn hơn cần bạn duyệt; khi duyệt, khoản đó mới trừ vào két.
-    </div>
-  );
-
   const requestsTab = (
-    <TableCard paging={requestsPaging.paging} unit="yêu cầu" testId="drawer-requests">
+    <TableCard
+      paging={requestsPaging.paging}
+      unit="yêu cầu"
+      testId="drawer-requests"
+      // ghi chú hạn mức chi nằm sau icon i ở chân bảng, tự bật khi vào trang, có "Không hiện lại"
+      hint={{
+        id: "drawer-requests-limit",
+        content: `Thu ngân tự ghi khoản chi đến ${formatVnd(data.policy.cashierSpendLimit)}. Khoản lớn hơn cần bạn duyệt; khi duyệt, khoản đó mới trừ vào két.`,
+      }}
+    >
       <Table<DrawerRequest>
         rowKey="id"
         size="middle"
@@ -465,10 +468,24 @@ export default function CashDrawers() {
     </TableCard>
   );
 
+  // Hai card giãn tới đáy màn hình, cùng chiều cao; nội dung dài thì cuộn trong card
+  const settingsCard = { borderRadius: 14, height: "100%", display: "flex", flexDirection: "column" as const };
+  const settingsBody = { flex: 1, minHeight: 0, overflow: "auto" };
   const settingsTab = (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, alignItems: "start" }}>
-      <Card title="Chính sách của chuỗi" extra={<span style={{ fontSize: 12.5, color: palette.textMuted }}>Brand Manager đặt</span>} style={{ borderRadius: 14 }}>
-        <Descriptions column={1} size="small">
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, flex: 1, minHeight: 0, paddingBottom: 8 }}>
+      <Card
+        title="Chính sách của chuỗi"
+        extra={<span style={{ fontSize: 12.5, color: palette.textMuted }}>Brand Manager đặt</span>}
+        style={settingsCard}
+        styles={{ body: settingsBody }}
+      >
+        {/* nhãn cùng bề rộng, không dấu hai chấm: các giá trị thẳng một cột */}
+        <Descriptions
+          column={1}
+          size="small"
+          colon={false}
+          styles={{ label: { width: 280, color: palette.textMuted }, content: { fontWeight: 600 } }}
+        >
           <Descriptions.Item label="Ẩn số tiền trong két khi thu ngân đếm">{data.policy.blindCount ? "Bật" : "Tắt"}</Descriptions.Item>
           <Descriptions.Item label="Hạn mức chi của Thu ngân">{formatVnd(data.policy.cashierSpendLimit)} / khoản</Descriptions.Item>
           <Descriptions.Item label="Tự chấp nhận chênh lệch">±{formatVnd(data.policy.autoAcceptVariance)}</Descriptions.Item>
@@ -476,7 +493,7 @@ export default function CashDrawers() {
           <Descriptions.Item label="Báo sắp hết tiền lẻ khi dưới">{formatVnd(data.policy.minChangeFloat)}</Descriptions.Item>
         </Descriptions>
       </Card>
-      <Card title="Mức để lại trong két khi chốt" style={{ borderRadius: 14 }}>
+      <Card title="Mức để lại trong két khi chốt" style={settingsCard} styles={{ body: settingsBody }}>
         <div style={{ fontSize: 12.5, color: palette.textMuted, marginBottom: 12 }}>Số tiền lẻ giữ lại cho kỳ sau; phần còn lại Thu ngân nộp về cho bạn. Đặt 0 nếu quán rút hết tiền mỗi tối.</div>
         <Table
           rowKey="id"
@@ -534,10 +551,16 @@ export default function CashDrawers() {
           failed={acts?.failed ?? false}
           onBack={closeStation}
           onCashOp={(kind) => openCashOp({ station: shownStation, kind })}
+          refreshButton={refreshButton}
         />
       ) : (
       <>
-      <SectionTitle large title="Két tiền mặt" sub="Tiền mặt trong két của từng quầy: nhận tiền nộp về sau khi Thu ngân chốt két, xử lý chênh lệch và duyệt khoản chi." />
+      <SectionTitle
+        large
+        title="Két tiền mặt"
+        sub="Tiền mặt trong két của từng quầy: nhận tiền nộp về sau khi Thu ngân chốt két, xử lý chênh lệch và duyệt khoản chi."
+        extra={refreshButton}
+      />
       {modeOf("cash_drawer") === "mock" && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Dữ liệu mẫu" description="Đang chạy với VITE_API_CASH_DRAWER=mock: thao tác chỉ thay đổi dữ liệu mẫu trong trình duyệt." />
       )}
@@ -553,7 +576,8 @@ export default function CashDrawers() {
         <Tabs
           activeKey={tab}
           onChange={(key) => setTab(key as Tab)}
-          tabBarStyle={{ marginBottom: tab === "counts" || tab === "requests" ? 12 : 0 }}
+          tabBarStyle={{ marginBottom: 0 }}
+          tabBarExtraContent={tab === "counts" ? countsBar : undefined}
           items={[
             { key: "stations", label: "Két theo quầy" },
             { key: "counts", label: `Lần chốt két${countTodo ? ` (${countTodo})` : ""}` },
@@ -561,8 +585,6 @@ export default function CashDrawers() {
             { key: "settings", label: "Cấu hình" },
           ]}
         />
-        {tab === "counts" && countsBar}
-        {tab === "requests" && requestsBar}
       </StickyTop>
       {tab === "stations" && stationsTab}
       {tab === "counts" && countsTab}
@@ -645,12 +667,14 @@ export default function CashDrawers() {
       >
         {resolving && (
           <Space direction="vertical" size={12} style={{ width: "100%" }}>
-            <Descriptions column={2} size="small" bordered>
+            <Descriptions column={2} size="small" bordered styles={COUNT_DESC_STYLES}>
               <Descriptions.Item label="Quầy">{resolving.stationName}</Descriptions.Item>
               <Descriptions.Item label="Người chốt">{resolving.countedBy ?? "—"}</Descriptions.Item>
               <Descriptions.Item label="Dự kiến">{formatVnd(resolving.expected)}</Descriptions.Item>
               <Descriptions.Item label="Đếm được">{formatVnd(resolving.counted)}</Descriptions.Item>
-              <Descriptions.Item label="Các lần đếm">{resolving.attempts.map((a) => `Lần ${a.attempt}: ${formatVnd(a.amount)}`).join(" · ")}</Descriptions.Item>
+              <Descriptions.Item label="Các lần đếm">
+                <span style={{ whiteSpace: "pre-line" }}>{attemptLines(resolving.attempts)}</span>
+              </Descriptions.Item>
               <Descriptions.Item label="Chênh lệch">
                 <VarianceText count={resolving} tolerance={data.policy.autoAcceptVariance} />
               </Descriptions.Item>
@@ -678,14 +702,38 @@ export default function CashDrawers() {
         )}
       </FormModal>
 
-      <FormModal open={!!detail} onClose={() => setDetail(null)} title="Chi tiết lần chốt két" width={760} cancelText="Đóng">
+      <FormModal
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        title="Chi tiết lần chốt két"
+        width={760}
+        cancelText="Đóng"
+        footer={
+          detail && (awaitingHandover(detail) || needsAction(detail)) ? (
+            <Space size={8}>
+              {needsAction(detail) && (
+                <Button icon={<TriangleAlert size={15} />} onClick={() => startResolveFromDetail(detail)}>
+                  Xử lý chênh lệch
+                </Button>
+              )}
+              {awaitingHandover(detail) && (
+                <Button type="primary" icon={<HandCoins size={15} />} onClick={() => startReceive(detail)}>
+                  Nhận tiền nộp về
+                </Button>
+              )}
+            </Space>
+          ) : undefined
+        }
+      >
         {detail && (
           <Space direction="vertical" size={14} style={{ width: "100%" }}>
-            <Descriptions column={2} size="small" bordered>
+            <Descriptions column={2} size="small" bordered styles={COUNT_DESC_STYLES}>
               <Descriptions.Item label="Quầy">{detail.stationName}</Descriptions.Item>
               <Descriptions.Item label="Người chốt">{detail.countedBy ?? "—"}</Descriptions.Item>
               <Descriptions.Item label="Chốt lúc">{formatDateTime(detail.countedAt)}</Descriptions.Item>
-              <Descriptions.Item label="Các lần đếm">{detail.attempts.map((a) => `Lần ${a.attempt}: ${formatVnd(a.amount)}`).join(" · ")}</Descriptions.Item>
+              <Descriptions.Item label="Các lần đếm">
+                <span style={{ whiteSpace: "pre-line" }}>{attemptLines(detail.attempts)}</span>
+              </Descriptions.Item>
               <Descriptions.Item label="Dự kiến">{formatVnd(detail.expected)}</Descriptions.Item>
               <Descriptions.Item label="Chênh lệch">
                 <VarianceText count={detail} tolerance={data.policy.autoAcceptVariance} />
@@ -739,6 +787,7 @@ function StationDrawerPage({
   failed,
   onBack,
   onCashOp,
+  refreshButton,
 }: {
   station: DrawerStation;
   counts: DrawerCount[];
@@ -746,6 +795,7 @@ function StationDrawerPage({
   failed: boolean;
   onBack: () => void;
   onCashOp: (kind: "CHANGE_FLOAT" | "SAFE_DROP") => void;
+  refreshButton: ReactNode;
 }) {
   const totals = station.totals!;
   const movementsPaging = useListPaging(activities?.movements ?? [], station.id);
@@ -766,6 +816,7 @@ function StationDrawerPage({
         }
         extra={
           <Space wrap size={8}>
+            {refreshButton}
             <Button icon={<Banknote size={15} />} onClick={() => onCashOp("CHANGE_FLOAT")}>
               Nạp tiền lẻ
             </Button>
