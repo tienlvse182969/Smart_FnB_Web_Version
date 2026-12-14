@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App as AntApp } from "antd";
+import { MemoryRouter } from "react-router-dom";
 import { cashDrawerMock, resetCashDrawerMock } from "../../../api/modules/cashDrawer/mock";
 import { mapOverview } from "../../../api/modules/cashDrawer/real";
 import { mockControl } from "../../../api/mock/control";
@@ -20,9 +21,11 @@ mockControl.failure = null;
 
 const renderPage = () =>
   render(
-    <AntApp>
-      <CashDrawers />
-    </AntApp>,
+    <MemoryRouter>
+      <AntApp>
+        <CashDrawers />
+      </AntApp>
+    </MemoryRouter>,
   );
 
 beforeEach(() => resetCashDrawerMock());
@@ -64,6 +67,35 @@ describe("CashDrawers", () => {
     renderPage();
     expect(within(await screen.findByTestId("drawer-station-st-3")).getByText("Chưa khởi tạo két")).toBeTruthy();
     expect(within(screen.getByTestId("drawer-station-st-2")).getByText("Chưa chốt két hơn 1 ngày")).toBeTruthy();
+  }, 60_000);
+
+  it("card chỉ hiện tiền dự kiến, thao tác nằm trong menu 3 chấm", async () => {
+    renderPage();
+    const card = await screen.findByTestId("drawer-station-st-1");
+    expect(within(card).getByText("Tiền dự kiến trong két")).toBeTruthy();
+    expect(within(card).queryByText("Thu tiền mặt")).toBeNull();
+    expect(within(card).queryByText("Nạp tiền lẻ")).toBeNull();
+    fireEvent.click(within(card).getByTestId("drawer-menu-st-1"));
+    expect(await screen.findByText("Nạp tiền lẻ")).toBeTruthy();
+    expect(screen.getByText("Rút cất két sắt")).toBeTruthy();
+    expect(screen.getByText(/^Giao dịch \(\d+\)$/)).toBeTruthy();
+    expect(within(await screen.findByTestId("drawer-station-st-3")).queryByTestId("drawer-menu-st-3")).toBeNull();
+  }, 60_000);
+
+  it("bấm card mở trang chi tiết két kèm bảng giao dịch, Quay lại về danh sách", async () => {
+    renderPage();
+    const card = await screen.findByTestId("drawer-station-st-1");
+    fireEvent.click(within(card).getByTestId("drawer-menu-st-1"));
+    expect(screen.queryByTestId("drawer-detail")).toBeNull();
+    fireEvent.click(within(card).getByText("Tiền dự kiến trong két"));
+    const detail = await screen.findByTestId("drawer-detail");
+    expect(within(detail).getByText("Két · Quầy 1")).toBeTruthy();
+    expect(within(detail).getByText("Chi ngoài đơn")).toBeTruthy();
+    expect(within(detail).getByText(/^Kỳ bắt đầu/)).toBeTruthy();
+    expect((await within(detail).findAllByText(/^Thu đơn #/)).length).toBeGreaterThan(0);
+    fireEvent.click(within(detail).getByTestId("drawer-detail-back"));
+    expect(await screen.findByTestId("drawer-station-st-1")).toBeTruthy();
+    expect(screen.queryByTestId("drawer-detail")).toBeNull();
   }, 60_000);
 
   it("nhận tiền nộp về lệch thì báo lệch khi bàn giao", async () => {

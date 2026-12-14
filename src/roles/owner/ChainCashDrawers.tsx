@@ -6,6 +6,9 @@ import { cashDrawerApi, modeOf } from "../../api";
 import type { ChainBranchDrawers, ChainCashDrawerOverview, ChainCountFilter, ChainDrawerCount, DrawerPolicy, Resolution } from "../../api/modules/cashDrawer";
 import { EmptyState, SectionTitle, StatCard } from "../../components/bits";
 import FormModal from "../../components/FormModal";
+import TableCard, { useListPaging } from "../../components/ListPaging";
+import FillHeight from "../../components/FillHeight";
+import StickyTop from "../../components/StickyTop";
 import { formatDateTime, formatVnd } from "../../lib/reportFormat";
 import { useWriteGuard } from "../../plan/useReadOnly";
 import { useAppStore } from "../../store";
@@ -44,7 +47,7 @@ function StatusChip({ count }: { count: ChainDrawerCount }) {
 /** Một ô chính sách: tên, giải thích ngắn bằng lời thường, ô nhập. */
 function PolicyField({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 220px", gap: 16, alignItems: "center", padding: "12px 0", borderTop: `1px solid ${palette.lineSubtle}` }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 16, alignItems: "center", padding: "12px 0", borderTop: `1px solid ${palette.lineSubtle}` }}>
       <div>
         <div style={{ fontWeight: 600 }}>{label}</div>
         <div style={{ fontSize: 12.5, color: palette.textMuted, marginTop: 2 }}>{hint}</div>
@@ -76,6 +79,10 @@ export default function ChainCashDrawers() {
   const [resolveNote, setResolveNote] = useState("");
   const [detail, setDetail] = useState<ChainDrawerCount | null>(null);
   const seq = useRef(0);
+  // phân trang phía client như các màn khác; đổi bộ lọc thì về trang 1
+  const countsPaging = useListPaging(data?.counts ?? [], `${filter}|${branchFilter}`);
+  const branchesPaging = useListPaging(data?.branches ?? []);
+  const [stickyHeight, setStickyHeight] = useState(0);
 
   const reload = useCallback(async () => {
     if (!chainId) return;
@@ -100,16 +107,16 @@ export default function ChainCashDrawers() {
 
   if (!chainId) {
     return (
-      <div data-testid="chain-cash-drawers">
+      <FillHeight testId="chain-cash-drawers">
         <SectionTitle large title="Két tiền mặt" />
         <EmptyState icon={<Wallet size={24} />} title="Chưa chọn chuỗi" description="Chọn chuỗi để xem két tiền mặt của các chi nhánh." />
-      </div>
+      </FillHeight>
     );
   }
 
   if (!data) {
     return (
-      <div data-testid="chain-cash-drawers">
+      <FillHeight testId="chain-cash-drawers">
         <SectionTitle large title="Két tiền mặt" sub="Két tiền mặt của các chi nhánh trong chuỗi." />
         {loadFailed ? (
           <EmptyState icon={<Wallet size={24} />} title="Không tải được két tiền mặt" description="Kiểm tra kết nối rồi thử lại." action={{ label: "Thử lại", onClick: () => void reload() }} />
@@ -118,7 +125,7 @@ export default function ChainCashDrawers() {
             <Spin />
           </div>
         )}
-      </div>
+      </FillHeight>
     );
   }
 
@@ -190,7 +197,9 @@ export default function ChainCashDrawers() {
           {b.overdueCount > 0 && <Chip tone="warning">{b.overdueCount} két quên chốt</Chip>}
           {b.lowFloatCount > 0 && <Chip tone="warning">{b.lowFloatCount} két sắp hết tiền lẻ</Chip>}
           {b.drawerCount < b.stationCount && <Chip tone="neutral">{b.stationCount - b.drawerCount} quầy chưa có két</Chip>}
-          {b.escalated + b.openVariances + b.overdueCount + b.lowFloatCount === 0 && b.drawerCount === b.stationCount && <Chip tone="success">Ổn</Chip>}
+          {/* chi nhánh chưa có quầy thì không có két để đánh giá */}
+          {b.stationCount === 0 && <Chip tone="neutral">Chưa có quầy</Chip>}
+          {b.stationCount > 0 && b.escalated + b.openVariances + b.overdueCount + b.lowFloatCount === 0 && b.drawerCount === b.stationCount && <Chip tone="success">Hoạt động bình thường</Chip>}
         </Space>
       ),
     },
@@ -244,70 +253,92 @@ export default function ChainCashDrawers() {
   ];
 
   const branchesTab = (
-    <Table rowKey="id" columns={branchColumns} dataSource={data.branches} pagination={false} locale={{ emptyText: "Chuỗi chưa có chi nhánh" }} />
+    <TableCard paging={branchesPaging.paging} unit="chi nhánh" testId="chain-drawer-branches">
+      <Table<ChainBranchDrawers>
+        rowKey="id"
+        size="middle"
+        columns={branchColumns}
+        dataSource={branchesPaging.pageItems}
+        pagination={false}
+        sticky={{ offsetHeader: stickyHeight }}
+        locale={{ emptyText: <span style={{ color: palette.textMuted }}>Chuỗi chưa có chi nhánh</span> }}
+      />
+    </TableCard>
+  );
+
+  const countsBar = (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", alignItems: "center" }}>
+      <Segmented<ChainCountFilter>
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "escalated", label: `Chờ bạn xử lý (${totals.escalated})` },
+          { value: "open", label: `Còn chênh lệch (${totals.open})` },
+          { value: "all", label: "Tất cả" },
+        ]}
+      />
+      <Select
+        aria-label="Lọc theo chi nhánh"
+        value={branchFilter}
+        onChange={setBranchFilter}
+        style={{ minWidth: 220 }}
+        options={[{ value: ALL, label: "Tất cả chi nhánh" }, ...data.branches.map((b) => ({ value: b.id, label: b.name }))]}
+      />
+    </div>
   );
 
   const countsTab = (
-    <Space direction="vertical" size={12} style={{ width: "100%" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", alignItems: "center" }}>
-        <Segmented<ChainCountFilter>
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "escalated", label: `Chờ bạn xử lý (${totals.escalated})` },
-            { value: "open", label: `Còn chênh lệch (${totals.open})` },
-            { value: "all", label: "Tất cả" },
-          ]}
-        />
-        <Select
-          aria-label="Lọc theo chi nhánh"
-          value={branchFilter}
-          onChange={setBranchFilter}
-          style={{ minWidth: 220 }}
-          options={[{ value: ALL, label: "Tất cả chi nhánh" }, ...data.branches.map((b) => ({ value: b.id, label: b.name }))]}
-        />
-      </div>
-      {filter === "escalated" && (
-        <div style={{ fontSize: 12.5, color: palette.textMuted }}>
-          Lần chốt do chính Store Manager đứng quầy: Store Manager không tự duyệt chênh lệch của mình, nên chỉ bạn xử lý được.
-        </div>
-      )}
-      <Table
+    <TableCard
+      paging={countsPaging.paging}
+      unit="lần chốt"
+      testId="chain-drawer-counts"
+      loading={loading}
+      hint={{
+        id: "chain-drawer-escalated",
+        content: <>Lần chốt <b>Chờ bạn xử lý</b> là lần do chính Store Manager đứng quầy: Store Manager không tự duyệt chênh lệch của mình, nên chỉ bạn xử lý được.</>,
+      }}
+    >
+      <Table<ChainDrawerCount>
         rowKey="id"
+        size="middle"
         loading={loading}
         columns={countColumns}
-        dataSource={data.counts}
-        pagination={{ pageSize: 20, hideOnSinglePage: true }}
+        dataSource={countsPaging.pageItems}
+        pagination={false}
+        sticky={{ offsetHeader: stickyHeight }}
         scroll={{ x: 1100 }}
-        locale={{ emptyText: filter === "escalated" ? "Không có lần chốt nào chờ bạn xử lý" : "Không có lần chốt nào" }}
+        locale={{ emptyText: <span style={{ color: palette.textMuted }}>{filter === "escalated" ? "Không có lần chốt nào chờ bạn xử lý" : "Không có lần chốt nào"}</span> }}
       />
-    </Space>
+    </TableCard>
   );
 
   const policyTab = draft && (
-    <Card style={{ borderRadius: 14, maxWidth: 820 }}>
+    <Card style={{ borderRadius: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 8 }}>
         <div style={{ fontSize: 13, color: palette.textMuted }}>Áp dụng cho mọi chi nhánh trong chuỗi, từ lần đếm và khoản chi tiếp theo.</div>
         {data.policyIsDefault ? <Chip tone="neutral">Đang dùng mặc định</Chip> : data.policyUpdatedAt && <Chip tone="neutral">Cập nhật {formatDateTime(data.policyUpdatedAt)}</Chip>}
       </div>
-      <PolicyField label="Ẩn số tiền trong két khi thu ngân đếm" hint="Thu ngân không thấy két phải có bao nhiêu tiền cho tới khi nhập xong số đếm, để số đếm là số thật.">
-        <Switch aria-label="Ẩn số tiền trong két khi thu ngân đếm" checked={draft.blindCount} onChange={(v) => setDraft({ ...draft, blindCount: v })} />
-      </PolicyField>
-      <PolicyField label="Mức để lại gợi ý" hint="Gợi ý khi Store Manager khởi tạo két; mỗi quầy vẫn chỉnh riêng được.">
-        <InputNumber<number> aria-label="Mức để lại gợi ý" min={0} step={50_000} value={draft.defaultKeep} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, defaultKeep: v ?? 0 })} style={{ width: 220 }} />
-      </PolicyField>
-      <PolicyField label="Hạn mức chi của thu ngân" hint="Khoản chi lớn hơn mức này phải chờ Store Manager duyệt.">
-        <InputNumber<number> aria-label="Hạn mức chi của thu ngân" min={0} step={10_000} value={draft.cashierSpendLimit} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, cashierSpendLimit: v ?? 0 })} style={{ width: 220 }} />
-      </PolicyField>
-      <PolicyField label="Tiền lẻ tối thiểu trong két" hint="Két còn ít hơn mức này thì thu ngân và Store Manager được báo sắp hết tiền thối.">
-        <InputNumber<number> aria-label="Tiền lẻ tối thiểu trong két" min={0} step={50_000} value={draft.minChangeFloat} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, minChangeFloat: v ?? 0 })} style={{ width: 220 }} />
-      </PolicyField>
-      <PolicyField label="Lệch bao nhiêu thì tự chấp nhận" hint="Lệch trong khoảng ± này thì không cần giải trình.">
-        <InputNumber<number> aria-label="Lệch bao nhiêu thì tự chấp nhận" min={0} step={1_000} value={draft.autoAcceptVariance} formatter={vndFormatter} parser={vndParser} addonBefore="±" addonAfter="₫" onChange={(v) => setDraft({ ...draft, autoAcceptVariance: v ?? 0 })} style={{ width: 220 }} />
-      </PolicyField>
-      <PolicyField label="Lệch bao nhiêu thì bắt đếm lại" hint="Lần đếm đầu lệch quá mức này, thu ngân phải đếm lại một lần. Không nhỏ hơn mức tự chấp nhận.">
-        <InputNumber<number> aria-label="Lệch bao nhiêu thì bắt đếm lại" min={0} step={1_000} value={draft.recountThreshold} formatter={vndFormatter} parser={vndParser} addonBefore="±" addonAfter="₫" onChange={(v) => setDraft({ ...draft, recountThreshold: v ?? 0 })} style={{ width: 220 }} />
-      </PolicyField>
+      {/* lưới 2 cột (1 cột khi màn hẹp) để 6 mục vừa một màn hình */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(440px, 1fr))", columnGap: 40 }}>
+        <PolicyField label="Ẩn số tiền trong két khi thu ngân đếm" hint="Thu ngân không thấy két phải có bao nhiêu tiền cho tới khi nhập xong số đếm, để số đếm là số thật.">
+          <Switch aria-label="Ẩn số tiền trong két khi thu ngân đếm" checked={draft.blindCount} onChange={(v) => setDraft({ ...draft, blindCount: v })} />
+        </PolicyField>
+        <PolicyField label="Mức để lại gợi ý" hint="Gợi ý khi Store Manager khởi tạo két; mỗi quầy vẫn chỉnh riêng được.">
+          <InputNumber<number> aria-label="Mức để lại gợi ý" min={0} step={50_000} value={draft.defaultKeep} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, defaultKeep: v ?? 0 })} style={{ width: 220 }} />
+        </PolicyField>
+        <PolicyField label="Hạn mức chi của thu ngân" hint="Khoản chi lớn hơn mức này phải chờ Store Manager duyệt.">
+          <InputNumber<number> aria-label="Hạn mức chi của thu ngân" min={0} step={10_000} value={draft.cashierSpendLimit} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, cashierSpendLimit: v ?? 0 })} style={{ width: 220 }} />
+        </PolicyField>
+        <PolicyField label="Tiền lẻ tối thiểu trong két" hint="Két còn ít hơn mức này thì thu ngân và Store Manager được báo sắp hết tiền thối.">
+          <InputNumber<number> aria-label="Tiền lẻ tối thiểu trong két" min={0} step={50_000} value={draft.minChangeFloat} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, minChangeFloat: v ?? 0 })} style={{ width: 220 }} />
+        </PolicyField>
+        <PolicyField label="Lệch bao nhiêu thì tự chấp nhận" hint="Lệch trong khoảng ± này thì không cần giải trình.">
+          <InputNumber<number> aria-label="Lệch bao nhiêu thì tự chấp nhận" min={0} step={1_000} value={draft.autoAcceptVariance} formatter={vndFormatter} parser={vndParser} addonBefore="±" addonAfter="₫" onChange={(v) => setDraft({ ...draft, autoAcceptVariance: v ?? 0 })} style={{ width: 220 }} />
+        </PolicyField>
+        <PolicyField label="Lệch bao nhiêu thì bắt đếm lại" hint="Lần đếm đầu lệch quá mức này, thu ngân phải đếm lại một lần. Không nhỏ hơn mức tự chấp nhận.">
+          <InputNumber<number> aria-label="Lệch bao nhiêu thì bắt đếm lại" min={0} step={1_000} value={draft.recountThreshold} formatter={vndFormatter} parser={vndParser} addonBefore="±" addonAfter="₫" onChange={(v) => setDraft({ ...draft, recountThreshold: v ?? 0 })} style={{ width: 220 }} />
+        </PolicyField>
+      </div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, paddingTop: 16, borderTop: `1px solid ${palette.lineSubtle}` }}>
         <Button disabled={busy || samePolicy(draft, data.defaultPolicy)} onClick={() => setDraft(data.defaultPolicy)}>
           Dùng mức mặc định
@@ -326,26 +357,33 @@ export default function ChainCashDrawers() {
   );
 
   return (
-    <div data-testid="chain-cash-drawers">
+    <FillHeight testId="chain-cash-drawers">
       <SectionTitle large title="Két tiền mặt" sub="Tiền mặt trong két của các chi nhánh, chênh lệch cần xử lý và chính sách két của chuỗi." />
       {modeOf("cash_drawer") === "mock" && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Dữ liệu mẫu" description="Đang chạy với VITE_API_CASH_DRAWER=mock: thao tác chỉ thay đổi dữ liệu mẫu trong trình duyệt." />
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 24 }}>
         <StatCard label="Tiền mặt trong các két" value={formatVnd(totals.cash)} hint={`${data.branches.length} chi nhánh`} icon={<Wallet size={18} />} emphasis />
         <StatCard label="Chờ bạn xử lý" value={totals.escalated} hint="lần Store Manager tự chốt" icon={<ShieldAlert size={18} />} />
         <StatCard label="Chênh lệch chưa xử lý" value={totals.open} hint="lần chốt két" icon={<TriangleAlert size={18} />} />
         <StatCard label="Tiền nộp về chờ nhận" value={formatVnd(totals.handover)} hint={`${totals.handoverCount} lần chốt`} icon={<HandCoins size={18} />} />
       </div>
-      <Tabs
-        activeKey={tab}
-        onChange={(key) => setTab(key as Tab)}
-        items={[
-          { key: "counts", label: "Lần chốt két", children: countsTab },
-          { key: "branches", label: "Chi nhánh", children: branchesTab },
-          { key: "policy", label: "Chính sách", children: policyTab },
-        ]}
-      />
+      <StickyTop onHeight={setStickyHeight}>
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => setTab(key as Tab)}
+          tabBarStyle={{ marginBottom: tab === "counts" ? 12 : 0 }}
+          items={[
+            { key: "counts", label: "Lần chốt két" },
+            { key: "branches", label: "Chi nhánh" },
+            { key: "policy", label: "Chính sách" },
+          ]}
+        />
+        {tab === "counts" && countsBar}
+      </StickyTop>
+      {tab === "counts" && countsTab}
+      {tab === "branches" && branchesTab}
+      {tab === "policy" && policyTab}
 
       <FormModal
         open={!!resolving}
@@ -415,6 +453,6 @@ export default function ChainCashDrawers() {
           </Descriptions>
         )}
       </FormModal>
-    </div>
+    </FillHeight>
   );
 }
