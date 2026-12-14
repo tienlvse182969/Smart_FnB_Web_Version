@@ -22,6 +22,9 @@ type MailStatus = "SENT" | "PENDING" | "FAILED";
 export const ACTIVATION_POLL_MS = 3000;
 type Checkout = { emailStatus?: MailStatus; id: string; checkoutUrl: string | null; status: "PENDING" | "PAID" | "FAILED" | "NEEDS_REVIEW"; reviewReason?: string | null };
 
+/** BR-113: email/số điện thoại của hồ sơ đã thuộc tài khoản khác; dùng cho cả trả phí và dùng thử. */
+export const ACCOUNT_INFO_IN_USE_MESSAGE = "Thông tin đăng ký đã được dùng cho một tài khoản khác. Vui lòng liên hệ nền tảng để được hỗ trợ.";
+
 /** Mã lỗi `GET activation` của BE → màn lỗi riêng. */
 export type ActivationFailure = "INVALID" | "EXPIRED" | "APPROVAL_EXPIRED" | "ALREADY_ACTIVATED" | "CANCELLED" | "UNKNOWN";
 export function activationFailure(error: unknown): ActivationFailure {
@@ -102,7 +105,8 @@ export default function ActivationScreen() {
       setDone(true);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : null;
-      if (code === "TRIAL_ALREADY_USED") {
+      if (code === "ACCOUNT_INFO_IN_USE") setError(ACCOUNT_INFO_IN_USE_MESSAGE);
+      else if (code === "TRIAL_ALREADY_USED") {
         setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TAX_CODE_ALREADY_TRIED" });
         setError("Mã số thuế này đã từng dùng thử nên không thể dùng thử lần nữa. Bạn có thể trả tháng đầu để kích hoạt.");
       } else if (activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
@@ -117,7 +121,8 @@ export default function ActivationScreen() {
       if (!result.checkoutUrl) throw new Error("Missing checkout URL");
       window.location.assign(result.checkoutUrl);
     } catch (err) {
-      if (err instanceof ApiError && activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
+      if (err instanceof ApiError && err.code === "ACCOUNT_INFO_IN_USE") setError(ACCOUNT_INFO_IN_USE_MESSAGE);
+      else if (err instanceof ApiError && activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
       else setError(err instanceof ApiError && err.status === 409 ? err.message : "Không tạo được liên kết PayOS. Vui lòng thử lại sau.");
       setBusy(false);
     }
