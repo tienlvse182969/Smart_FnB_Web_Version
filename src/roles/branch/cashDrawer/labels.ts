@@ -1,5 +1,6 @@
 /** Nhãn dùng chung cho màn két tiền mặt của Store Manager và Brand Manager. */
 import type { CashReason, Resolution } from "../../../api/modules/cashDrawer";
+import { formatVnd } from "../../../lib/reportFormat";
 
 export const REASON_LABEL: Record<CashReason, string> = {
   OPERATING: "Chi vận hành",
@@ -16,3 +17,13 @@ export const RESOLUTION_LABEL: Record<Resolution, { label: string; hint: string 
   ACCEPT_LOSS: { label: "Chấp nhận hao hụt", hint: "Ghi nhận khoản lệch là hao hụt của quán." },
   REJECT: { label: "Không chấp nhận giải trình", hint: "Khoản lệch được ghi nhận cho người đã chốt két." },
 };
+
+/** Bảng thông tin lần chốt (2 cặp nhãn – giá trị mỗi hàng): cột nhãn cùng bề rộng, không xuống dòng; hai cột giá trị chia đều. */
+export const COUNT_DESC_STYLES = {
+  label: { width: 120, whiteSpace: "nowrap" as const },
+  content: { width: "50%" },
+};
+
+/** Các lần đếm, mỗi lần một dòng (hiện trong ô có white-space: pre-line). */
+export const attemptLines = (attempts: { attempt: number; amount: number }[]) =>
+  attempts.map((a) => `Lần ${a.attempt}: ${formatVnd(a.amount)}`).join("\n") || "—";

@@ -68,12 +68,29 @@ describe("chain cash drawer mock", () => {
 });
 
 describe("ChainCashDrawers", () => {
-  it("mở ở danh sách chờ Brand Manager, có nút Xử lý cho lần Store Manager tự chốt", async () => {
+  it("nút Làm mới tải lại dữ liệu két của chuỗi", async () => {
+    renderPage();
+    const button = await screen.findByTestId("chain-cash-drawers-refresh");
+    const spy = vi.spyOn(cashDrawerMock, "getChainOverview");
+    fireEvent.click(button);
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    spy.mockRestore();
+  }, 60_000);
+
+  it("mở ở bộ lọc Tất cả, lọc Chờ bạn xử lý chỉ còn lần Store Manager tự chốt", async () => {
     renderPage();
     const page = await screen.findByTestId("chain-cash-drawers");
     expect(await within(page).findByText("Chi nhánh Thủ Đức · Quầy chính")).toBeTruthy();
     expect(within(page).getAllByText("Store Manager tự chốt").length).toBeGreaterThan(0);
-    expect(within(page).getAllByText("Xử lý").length).toBe(2);
+    const rows = () => Array.from(page.querySelectorAll("tr.ant-table-row"));
+    expect(rows().length).toBeGreaterThan(2);
+    fireEvent.click(within(page).getByText(/^Chờ bạn xử lý \(\d+\)$/));
+    await waitFor(() => expect(rows().length).toBe(2));
+    expect(rows().every((row) => row.textContent?.includes("Store Manager tự chốt"))).toBe(true);
+    // không còn cột thao tác: bấm dòng mở chi tiết, nút xử lý nằm ở chân chi tiết
+    fireEvent.click(rows()[0]);
+    fireEvent.click(await screen.findByText("Xử lý chênh lệch", { selector: "button span" }));
+    expect(await screen.findByText("Xác nhận")).toBeTruthy();
   }, 60_000);
 
   it("ghi chú lần Store Manager tự chốt tự bật khi vào trang, Không hiện lại thì lần sau không bật", async () => {

@@ -1,6 +1,6 @@
 /** Két tiền mặt (Store Manager): số dư theo quầy, nhận tiền nộp về, không tự duyệt lần chốt của chính mình. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App as AntApp } from "antd";
 import { MemoryRouter } from "react-router-dom";
 import { cashDrawerMock, resetCashDrawerMock } from "../../../api/modules/cashDrawer/mock";
@@ -98,10 +98,30 @@ describe("CashDrawers", () => {
     expect(screen.queryByTestId("drawer-detail")).toBeNull();
   }, 60_000);
 
-  it("nhận tiền nộp về lệch thì báo lệch khi bàn giao", async () => {
+  it("nút Làm mới tải lại dữ liệu két, ở cả danh sách và trang chi tiết", async () => {
+    renderPage();
+    const card = await screen.findByTestId("drawer-station-st-1");
+    const spy = vi.spyOn(cashDrawerMock, "getOverview");
+    fireEvent.click(screen.getByTestId("cash-drawers-refresh"));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(card).getByText("Tiền dự kiến trong két"));
+    const detail = await screen.findByTestId("drawer-detail");
+    fireEvent.click(within(detail).getByTestId("cash-drawers-refresh"));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    spy.mockRestore();
+  }, 60_000);
+
+  it("bấm dòng lần chốt mở chi tiết, nhận tiền nộp về lệch thì báo lệch khi bàn giao", async () => {
     renderPage();
     fireEvent.click(await screen.findByText(/^Lần chốt két/));
-    fireEvent.click((await screen.findAllByText("Nhận tiền")).find((el) => el.closest("button"))!);
+    fireEvent.click(await screen.findByText(/^Chờ nhận tiền \(\d+\)$/));
+    const row = await waitFor(() => {
+      const found = document.querySelector("tr.ant-table-row");
+      if (!found) throw new Error("chưa có dòng");
+      return found;
+    });
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByText("Nhận tiền nộp về", { selector: "button span" }));
     const input = await screen.findByLabelText("Số tiền nhận được");
     fireEvent.change(input, { target: { value: "670000" } });
     expect(await screen.findByText(/Lệch khi bàn giao −10\.000/)).toBeTruthy();
@@ -110,9 +130,9 @@ describe("CashDrawers", () => {
   it("Store Manager không tự duyệt chênh lệch của lần chốt do chính mình đứng quầy", async () => {
     renderPage();
     fireEvent.click(await screen.findByText(/^Lần chốt két/));
-    const buttons = await screen.findAllByText("Xử lý chênh lệch");
-    // dòng thứ hai là lần chốt Quầy 2 do Store Manager tự chốt
-    fireEvent.click(buttons[1]);
+    // lần chốt Quầy 2 do chính Store Manager (Trần Minh Quân) đứng quầy: bấm dòng, xử lý ở chân chi tiết
+    fireEvent.click((await screen.findByText("Trần Minh Quân", { selector: "td" })).closest("tr")!);
+    fireEvent.click(await screen.findByText("Xử lý chênh lệch", { selector: "button span" }));
     expect(await screen.findByText("Bạn là người chốt lần này")).toBeTruthy();
   }, 60_000);
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, App, Button, Card, Descriptions, Input, InputNumber, Radio, Segmented, Select, Space, Spin, Switch, Table, Tabs } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { HandCoins, ShieldAlert, TriangleAlert, Wallet } from "lucide-react";
+import { HandCoins, RefreshCw, ShieldAlert, TriangleAlert, Wallet } from "lucide-react";
 import { cashDrawerApi, modeOf } from "../../api";
 import type { ChainBranchDrawers, ChainCashDrawerOverview, ChainCountFilter, ChainDrawerCount, DrawerPolicy, Resolution } from "../../api/modules/cashDrawer";
 import { EmptyState, SectionTitle, StatCard } from "../../components/bits";
@@ -14,7 +14,7 @@ import { useWriteGuard } from "../../plan/useReadOnly";
 import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 import { Chip } from "../admin/adminUi";
-import { RESOLUTION_LABEL } from "../branch/cashDrawer/labels";
+import { COUNT_DESC_STYLES, RESOLUTION_LABEL, attemptLines } from "../branch/cashDrawer/labels";
 
 type Tab = "branches" | "counts" | "policy";
 
@@ -71,7 +71,7 @@ export default function ChainCashDrawers() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("counts");
-  const [filter, setFilter] = useState<ChainCountFilter>("escalated");
+  const [filter, setFilter] = useState<ChainCountFilter>("all");
   const [branchFilter, setBranchFilter] = useState<string>(ALL);
   const [draft, setDraft] = useState<DrawerPolicy | null>(null);
   const [resolving, setResolving] = useState<ChainDrawerCount | null>(null);
@@ -84,18 +84,21 @@ export default function ChainCashDrawers() {
   const branchesPaging = useListPaging(data?.branches ?? []);
   const [stickyHeight, setStickyHeight] = useState(0);
 
+  /** Tải lại; trả về false khi lỗi (lần tải bị lần sau thay thế thì coi như không lỗi). */
   const reload = useCallback(async () => {
-    if (!chainId) return;
+    if (!chainId) return true;
     const mine = ++seq.current;
     setLoading(true);
     try {
       const overview = await cashDrawerApi.getChainOverview(chainId, { filter, ...(branchFilter === ALL ? {} : { branchId: branchFilter }) });
-      if (mine !== seq.current) return;
+      if (mine !== seq.current) return true;
       setData(overview);
       setDraft((prev) => prev ?? overview.policy);
       setLoadFailed(false);
+      return true;
     } catch {
       if (mine === seq.current) setLoadFailed(true);
+      return mine !== seq.current;
     } finally {
       if (mine === seq.current) setLoading(false);
     }
@@ -104,6 +107,11 @@ export default function ChainCashDrawers() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Nút Làm mới: tải lại số liệu, bảng lần chốt và chi nhánh; lỗi thì giữ số liệu cũ và báo
+  const refresh = async () => {
+    if (!(await reload())) message.error("Không tải lại được dữ liệu két, thử lại sau");
+  };
 
   if (!chainId) {
     return (
@@ -233,23 +241,7 @@ export default function ChainCashDrawers() {
     { title: "Đếm được", dataIndex: "counted", align: "right", width: 120, render: (v: number) => formatVnd(v) },
     { title: "Chênh lệch", key: "variance", align: "right", width: 120, render: (_, c) => <VarianceText count={c} tolerance={tolerance} /> },
     { title: "Trạng thái", key: "status", width: 200, render: (_, c) => <StatusChip count={c} /> },
-    {
-      title: "",
-      key: "actions",
-      width: 170,
-      render: (_, c) => (
-        <Space size={6}>
-          {isOpen(c) && (
-            <Button type="primary" size="small" disabled={busy || writeGuard.disabled} title={writeGuard.reason ?? undefined} onClick={() => startResolve(c)}>
-              Xử lý
-            </Button>
-          )}
-          <Button size="small" onClick={() => setDetail(c)}>
-            Chi tiết
-          </Button>
-        </Space>
-      ),
-    },
+    // Không có cột thao tác: bấm dòng mở chi tiết, nút Xử lý chênh lệch nằm ở chân chi tiết.
   ];
 
   const branchesTab = (
@@ -266,15 +258,16 @@ export default function ChainCashDrawers() {
     </TableCard>
   );
 
+  // bộ lọc lần chốt nằm cùng hàng với thanh tab (bên phải)
   const countsBar = (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", alignItems: "center" }}>
+    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
       <Segmented<ChainCountFilter>
         value={filter}
         onChange={setFilter}
         options={[
+          { value: "all", label: "Tất cả" },
           { value: "escalated", label: `Chờ bạn xử lý (${totals.escalated})` },
           { value: "open", label: `Còn chênh lệch (${totals.open})` },
-          { value: "all", label: "Tất cả" },
         ]}
       />
       <Select
@@ -307,6 +300,7 @@ export default function ChainCashDrawers() {
         pagination={false}
         sticky={{ offsetHeader: stickyHeight }}
         scroll={{ x: 1100 }}
+        onRow={(c) => ({ onClick: () => setDetail(c), style: { cursor: "pointer" } })}
         locale={{ emptyText: <span style={{ color: palette.textMuted }}>{filter === "escalated" ? "Không có lần chốt nào chờ bạn xử lý" : "Không có lần chốt nào"}</span> }}
       />
     </TableCard>
@@ -358,7 +352,16 @@ export default function ChainCashDrawers() {
 
   return (
     <FillHeight testId="chain-cash-drawers">
-      <SectionTitle large title="Két tiền mặt" sub="Tiền mặt trong két của các chi nhánh, chênh lệch cần xử lý và chính sách két của chuỗi." />
+      <SectionTitle
+        large
+        title="Két tiền mặt"
+        sub="Tiền mặt trong két của các chi nhánh, chênh lệch cần xử lý và chính sách két của chuỗi."
+        extra={
+          <Button icon={<RefreshCw size={15} />} loading={loading} onClick={() => void refresh()} data-testid="chain-cash-drawers-refresh">
+            Làm mới
+          </Button>
+        }
+      />
       {modeOf("cash_drawer") === "mock" && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Dữ liệu mẫu" description="Đang chạy với VITE_API_CASH_DRAWER=mock: thao tác chỉ thay đổi dữ liệu mẫu trong trình duyệt." />
       )}
@@ -372,14 +375,14 @@ export default function ChainCashDrawers() {
         <Tabs
           activeKey={tab}
           onChange={(key) => setTab(key as Tab)}
-          tabBarStyle={{ marginBottom: tab === "counts" ? 12 : 0 }}
+          tabBarStyle={{ marginBottom: 0 }}
+          tabBarExtraContent={tab === "counts" ? countsBar : undefined}
           items={[
             { key: "counts", label: "Lần chốt két" },
             { key: "branches", label: "Chi nhánh" },
             { key: "policy", label: "Chính sách" },
           ]}
         />
-        {tab === "counts" && countsBar}
       </StickyTop>
       {tab === "counts" && countsTab}
       {tab === "branches" && branchesTab}
@@ -397,7 +400,7 @@ export default function ChainCashDrawers() {
       >
         {resolving && (
           <Space direction="vertical" size={12} style={{ width: "100%" }}>
-            <Descriptions column={2} size="small" bordered>
+            <Descriptions column={2} size="small" bordered styles={COUNT_DESC_STYLES}>
               <Descriptions.Item label="Chi nhánh" span={2}>
                 {resolving.branchName} · {resolving.stationName}
               </Descriptions.Item>
@@ -424,9 +427,31 @@ export default function ChainCashDrawers() {
         )}
       </FormModal>
 
-      <FormModal open={!!detail} onClose={() => setDetail(null)} title="Chi tiết lần chốt két" width={620}>
+      <FormModal
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        title="Chi tiết lần chốt két"
+        width={620}
+        cancelText="Đóng"
+        footer={
+          detail && isOpen(detail) ? (
+            <Button
+              type="primary"
+              disabled={busy || writeGuard.disabled}
+              title={writeGuard.reason ?? undefined}
+              onClick={() => {
+                const count = detail;
+                setDetail(null);
+                startResolve(count);
+              }}
+            >
+              Xử lý chênh lệch
+            </Button>
+          ) : undefined
+        }
+      >
         {detail && (
-          <Descriptions column={2} size="small" bordered>
+          <Descriptions column={2} size="small" bordered styles={COUNT_DESC_STYLES}>
             <Descriptions.Item label="Chi nhánh" span={2}>
               {detail.branchName} · {detail.stationName}
             </Descriptions.Item>
@@ -435,7 +460,7 @@ export default function ChainCashDrawers() {
             <Descriptions.Item label="Dự kiến">{formatVnd(detail.expected)}</Descriptions.Item>
             <Descriptions.Item label="Đếm được">{formatVnd(detail.counted)}</Descriptions.Item>
             <Descriptions.Item label="Các lần đếm" span={2}>
-              {detail.attempts.map((a) => `Lần ${a.attempt}: ${formatVnd(a.amount)}`).join(" · ") || "—"}
+              <span style={{ whiteSpace: "pre-line" }}>{attemptLines(detail.attempts)}</span>
             </Descriptions.Item>
             <Descriptions.Item label="Để lại">{detail.kept === null ? "—" : formatVnd(detail.kept)}</Descriptions.Item>
             <Descriptions.Item label="Nộp về">{detail.handover === null ? "—" : formatVnd(detail.handover)}</Descriptions.Item>
