@@ -53,6 +53,18 @@ describe("ActivationScreen", () => {
     expect(screen.queryByRole("button", { name: /Dùng thử/ })).toBeNull();
   });
 
+  for (const button of [/Trả tháng đầu/, /Dùng thử 14 ngày/]) {
+    it(`ACCOUNT_INFO_IN_USE hiện thông báo liên hệ nền tảng khi bấm ${button.source}`, async () => {
+      api.request.mockImplementation(async (_url: string, options?: { method?: string }) => {
+        if (options?.method === "POST") throw new ApiError(409, "x", [], "ACCOUNT_INFO_IN_USE");
+        return activation();
+      });
+      renderActivation();
+      fireEvent.click(await screen.findByRole("button", { name: button }));
+      expect(await screen.findByText("Thông tin đăng ký đã được dùng cho một tài khoản khác. Vui lòng liên hệ nền tảng để được hỗ trợ.")).toBeTruthy();
+    });
+  }
+
   for (const [code, title, status] of FAILURES) {
     it(`màn lỗi riêng cho ${code}`, async () => {
       api.request.mockImplementation(async () => { throw new ApiError(status, "x", [], code); });

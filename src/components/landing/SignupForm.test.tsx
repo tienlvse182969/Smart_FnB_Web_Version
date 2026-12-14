@@ -173,8 +173,8 @@ describe("SignupForm wizard", () => {
   });
 
   it.each([
-    ["CAPTCHA_UNAVAILABLE", 503, "Hệ thống đăng ký đang gặp sự cố, vui lòng thử lại sau ít phút"],
-    ["CAPTCHA_FAILED", 400, "Xác minh captcha chưa thành công. Vui lòng thử lại."],
+    ["TOO_MANY_REQUESTS", 429, "Bạn nộp quá nhiều lần. Vui lòng thử lại sau."],
+    ["SUBMIT_CONFLICT", 409, "Hệ thống đang xử lý một yêu cầu khác của bạn. Vui lòng thử lại sau vài giây."],
   ])("lỗi %s lúc nộp: hiện đúng thông báo, ở lại bước cuối và giữ nguyên dữ liệu", async (code, status, text) => {
     api.submit.mockImplementation(async () => { throw new ApiError(status, "x", [], code); });
     await reachEvidence();

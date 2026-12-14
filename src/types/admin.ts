@@ -92,6 +92,9 @@ export type ServicePlanInput = {
 
 export type RegistrationStatus = "PENDING" | "NEEDS_INFO" | "APPROVED" | "ACTIVATED" | "REJECTED" | "CANCELLED" | "EXPIRED";
 
+/** Vì sao hồ sơ `EXPIRED`: không bổ sung minh chứng trong 7 ngày, hoặc đã duyệt nhưng 30 ngày chưa kích hoạt. */
+export type RegistrationExpiredReason = "NEEDS_INFO_TIMEOUT" | "APPROVAL_TIMEOUT";
+
 export type RegistrationBusinessType = "ENTERPRISE" | "HOUSEHOLD";
 
 /** Ba loại minh chứng nộp kèm hồ sơ (BR-97). */
@@ -123,6 +126,9 @@ export type RegistrationApplication = {
 
   status: RegistrationStatus;
 
+  /** Chỉ có khi `status = EXPIRED` (hồ sơ cũ trước khi có cột này được BE điền `NEEDS_INFO_TIMEOUT`). */
+  expiredReason?: RegistrationExpiredReason | null;
+
   rejectionReason: string | null;
 
   createdAt: string;
@@ -142,6 +148,8 @@ export type RegistrationApplication = {
 export type RegistrationDetail = RegistrationApplication & {
   hasFirstPeriodInvoice: boolean;
   activationExpiresAt: string | null;
+  /** Hạn duyệt: sau mốc này không gửi lại link hay đổi gói được. Null với hồ sơ duyệt trước khi có quy tắc. */
+  approvalExpiresAt?: string | null;
   /** actor = null khi hệ thống hoặc người nộp hồ sơ thực hiện (xem actorType). */
   supportActions: { id: string; action: string; actorType: "USER" | "APPLICANT" | "SYSTEM"; note: string; createdAt: string; actor: { email: string } | null }[];
   documents: RegistrationDocument[];
@@ -149,6 +157,8 @@ export type RegistrationDetail = RegistrationApplication & {
   needsInfo: { documentTypes: RegistrationDocumentType[]; note: string; expiresAt: string | null } | null;
   /** Trạng thái gửi email kích hoạt; chỉ có ở hồ sơ đã duyệt. */
   emailDeliveryStatus: "PENDING" | "SENT" | "FAILED" | null;
+  /** BR-139: số điện thoại người đại diện đã thuộc một tài khoản. BE chặn duyệt, nên cần từ chối kèm lý do. */
+  phoneInUse: boolean;
   /** Cảnh báo trùng mã số thuế (không chặn duyệt). */
   taxCodeMatches: {
     applications: { id: string; applicationCode: string; businessName: string; status: string }[];

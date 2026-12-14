@@ -12,6 +12,7 @@ import type {
   Paginated,
   RegistrationApplication,
   RegistrationDetail,
+  RegistrationExpiredReason,
   RegistrationStatus,
   RenewInput,
   ServicePlan,
@@ -23,7 +24,7 @@ import { adminReal } from "./real";
 
 export interface AdminApi {
   // PA-01..03 — hồ sơ đăng ký
-  listRegistrations(query?: PageQuery & { status?: RegistrationStatus }): Promise<Paginated<RegistrationApplication>>;
+  listRegistrations(query?: PageQuery & { status?: RegistrationStatus; expiredReason?: RegistrationExpiredReason }): Promise<Paginated<RegistrationApplication>>;
   getRegistration(id: string): Promise<RegistrationDetail>;
   approveRegistration(id: string, input: ApproveRegistrationInput): Promise<RegistrationDetail>;
   /** `reason` bắt buộc (BR-04). BE xếp email từ chối vào outbox; worker gửi mail vẫn đang chờ BE. */

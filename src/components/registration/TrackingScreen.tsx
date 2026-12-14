@@ -20,13 +20,21 @@ const CLOSED_TEXT: Record<string, { type: "success" | "info" | "warning" | "erro
   EXPIRED: { type: "warning", title: "Hồ sơ đã hết hạn", body: "Hồ sơ không được bổ sung trong 7 ngày nên đã đóng. Bạn có thể nộp hồ sơ mới." },
 };
 
+/** Hồ sơ hết hạn vì hai lý do khác nhau; `expiredReason` từ BE (`TRACKING_CLOSED`) quyết định câu nói. */
+export function closedText(status: string, expiredReason?: string | null) {
+  if (status === "EXPIRED" && expiredReason === "APPROVAL_TIMEOUT") {
+    return { type: "warning" as const, title: "Hồ sơ đã hết hạn kích hoạt", body: "Hồ sơ đã quá 30 ngày kể từ khi được duyệt mà chưa kích hoạt. Bạn có thể nộp hồ sơ mới." };
+  }
+  return CLOSED_TEXT[status] ?? { type: "info" as const, title: "Hồ sơ đã kết thúc", body: "Liên kết theo dõi này không còn dùng được." };
+}
+
 export function trackingStepIndex(status: RegistrationStatus): number {
   if (status === "APPROVED") return 2;
   if (status === "ACTIVATED") return 3;
   return 1;
 }
 
-type Load = { state: "loading" } | { state: "ready"; view: TrackingView } | { state: "closed"; status: string } | { state: "invalid" } | { state: "failed"; message: string };
+type Load = { state: "loading" } | { state: "ready"; view: TrackingView } | { state: "closed"; status: string; expiredReason?: string | null } | { state: "invalid" } | { state: "failed"; message: string };
 
 /** Trang người nộp theo dõi hồ sơ qua link trong email. Không hiện tệp hay link tệp. */
 export default function TrackingScreen() {
@@ -58,7 +66,8 @@ export default function TrackingScreen() {
       setLoad({ state: "ready", view: await registrationApi.tracking(token) });
     } catch (error) {
       if (error instanceof ApiError && error.code === "TRACKING_CLOSED") {
-        setLoad({ state: "closed", status: String((error.body as { status?: string } | null)?.status ?? "") });
+        const body = error.body as { status?: string; expiredReason?: string | null } | null;
+        setLoad({ state: "closed", status: String(body?.status ?? ""), expiredReason: body?.expiredReason ?? null });
       } else if (error instanceof ApiError && error.status === 404) setLoad({ state: "invalid" });
       else setLoad({ state: "failed", message: error instanceof ApiError && error.status === 0 ? error.message : "Không tải được hồ sơ. Vui lòng thử lại." });
     }
@@ -122,7 +131,7 @@ export default function TrackingScreen() {
         )}
 
         {load.state === "closed" && (() => {
-          const text = CLOSED_TEXT[load.status] ?? { type: "info" as const, title: "Hồ sơ đã kết thúc", body: "Liên kết theo dõi này không còn dùng được." };
+          const text = closedText(load.status, load.expiredReason);
           return (
             <Alert
               type={text.type}
@@ -149,7 +158,7 @@ export default function TrackingScreen() {
             />
 
             {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice("")} style={{ marginBottom: 16 }} />}
-            {view.status === "APPROVED" && <Alert type="success" showIcon style={{ marginBottom: 16 }} message="Hồ sơ đã được duyệt" description="Chúng tôi đã gửi email kèm link kích hoạt. Mở email đó để trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản." />}
+            {view.status === "APPROVED" && <Alert type="success" showIcon style={{ marginBottom: 16 }} message="Hồ sơ đã được duyệt" description={`Chúng tôi đã gửi email kèm link kích hoạt. Mở email đó để trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản. Nếu link đã hết hạn, mở lại link đó và bấm "Gửi liên kết mới".${view.approvalExpiresAt ? ` Hồ sơ cần được kích hoạt trước ${formatDateTime(view.approvalExpiresAt)}.` : ""}`} />}
             {view.status === "PENDING" && <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Hồ sơ đang chờ xét duyệt" description="Nhân viên nền tảng sẽ kiểm tra giấy tờ và báo kết quả qua email." />}
 
             {view.status === "NEEDS_INFO" && view.needsInfo && (

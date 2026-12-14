@@ -24,9 +24,9 @@ function query(params: Record<string, string | number | undefined>): string {
 }
 
 export const adminReal: AdminApi = {
-  async listRegistrations({ page = 1, limit = 20, search, status } = {}) {
+  async listRegistrations({ page = 1, limit = 20, search, status, expiredReason } = {}) {
     const raw = await request<RawPage<RawRegistration>>(
-      `/admin/registration-applications${query({ page, limit, search: search?.trim(), status })}`,
+      `/admin/registration-applications${query({ page, limit, search: search?.trim(), status, expiredReason })}`,
     );
     return mapPage(raw, mapRegistration);
   },
