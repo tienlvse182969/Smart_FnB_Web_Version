@@ -52,6 +52,8 @@ const actionLabel: Record<MenuImportDraftItem["action"], string> = {
   UPDATE_PRICE: "Cập nhật giá",
   SKIP: "Bỏ qua",
 }
+/** Canh trên mọi ô: ô tên có thêm dòng cảnh báo bên dưới mà các ô khác vẫn thẳng hàng với ô nhập tên. */
+const topAligned = () => ({ style: { verticalAlign: "top" as const } })
 const importKey = (chainId: string, excel: boolean) => `smartfnb_menu_import_${chainId}${excel ? "_excel" : ""}`
 
 export default function MenuImport() {
@@ -520,7 +522,8 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                       rowKey={(_, itemIndex) => String(itemIndex)}
                       pagination={false}
                       size="small"
-                      scroll={{ x: 980 }}
+                      tableLayout="fixed"
+                      scroll={{ x: 1000 }}
                       dataSource={category.items}
                       onRow={(_, itemIndex) =>
                         onlyIssues && duplicates && !duplicates.rows.has(rowKey(categoryIndex, itemIndex ?? -1))
@@ -530,7 +533,8 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                       columns={[
                         {
                           title: "Món",
-                          width: 180,
+                          // Không đặt width: cột tên nhận phần trống còn lại của bảng.
+                          onCell: topAligned,
                           render: (_, item, itemIndex) => {
                             const check = duplicates?.rows.get(rowKey(categoryIndex, itemIndex))
                             return (
@@ -547,7 +551,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                                 }
                               />
                               {check?.problem ? (
-                                <div data-testid="import-row-problem">
+                                <div data-testid="import-row-problem" style={{ marginTop: 2, lineHeight: 1.4 }}>
                                   <Typography.Text type="danger" style={{ fontSize: 11 }}>
                                     {check.problem}
                                   </Typography.Text>
@@ -568,11 +572,11 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                                   </Space>
                                 </div>
                               ) : check?.info ? (
-                                <Typography.Text type="warning" style={{ fontSize: 11 }}>
+                                <Typography.Text type="warning" style={{ display: "block", fontSize: 11, marginTop: 2 }}>
                                   {check.info}
                                 </Typography.Text>
                               ) : !duplicates && item.warning ? (
-                                <Typography.Text type="warning" style={{ fontSize: 11 }}>
+                                <Typography.Text type="warning" style={{ display: "block", fontSize: 11, marginTop: 2 }}>
                                   {item.warning}
                                 </Typography.Text>
                               ) : null}
@@ -583,6 +587,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                         {
                           title: "Giá",
                           width: 145,
+                          onCell: topAligned,
                           render: (_, item, itemIndex) => (
                             <MoneyInput
                               value={item.price}
@@ -600,6 +605,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                         {
                           title: "Xử lý",
                           width: 150,
+                          onCell: topAligned,
                           render: (_, item, itemIndex) => (
                             <Select
                               value={item.action}
@@ -622,6 +628,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                         {
                           title: "Chi nhánh",
                           width: 220,
+                          onCell: topAligned,
                           render: (_, item, itemIndex) => (
                             <Select
                               mode="multiple"
@@ -666,40 +673,43 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                         },
                         {
                           title: "Tuỳ chọn món / Topping thêm",
-                          width: 200,
-                          render: (_, item, itemIndex) => (
-                            <Space direction="vertical" size={2}>
-                              <span>
-                                {item.optionGroups.some(entry => entry.groupId)
-                                  ? item.optionGroups.filter(entry => entry.groupId)
-                                      .map((group) => `${group.name}: ${group.options.map((option) => `${option.name} +${money(option.priceDelta)}`).join(", ")}`)
-                                      .join(" · ")
-                                  : "Chưa có tuỳ chọn món"}
-                              </span>
-                              <span>
-                                {item.extras.some(entry => entry.extraId)
-                                  ? item.extras.filter(entry => entry.extraId)
-                                      .map(
-                                        (extra) =>
-                                          `${extra.name} +${money(extra.price)}`,
-                                      )
-                                      .join(", ")
-                                  : "Chưa có topping thêm"}
-                              </span>
-                              <Button
-                                size="small"
-                                onClick={() =>
-                                  setDetailEditor({ categoryIndex, itemIndex })
-                                }
-                              >
-                                Sửa tuỳ chọn món / topping thêm
-                              </Button>
-                            </Space>
-                          ),
+                          width: 210,
+                          onCell: topAligned,
+                          render: (_, item, itemIndex) => {
+                            const groups = item.optionGroups.filter((entry) => entry.groupId)
+                            const extras = item.extras.filter((entry) => entry.extraId)
+                            const detail = [
+                              ...groups.map((group) => `${group.name}: ${group.options.map((option) => `${option.name} +${money(option.priceDelta)}`).join(", ")}`),
+                              ...extras.map((extra) => `${extra.name} +${money(extra.price)}`),
+                            ]
+                            return (
+                              <div data-testid="import-row-options" style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 32 }}>
+                                <Tooltip title={detail.length ? detail.join(" · ") : undefined}>
+                                  <Typography.Text
+                                    type={detail.length ? undefined : "secondary"}
+                                    ellipsis
+                                    style={{ flex: 1, minWidth: 0, fontSize: 13 }}
+                                  >
+                                    {groups.length ? `${groups.length} nhóm tuỳ chọn` : "Chưa có tuỳ chọn"}
+                                    {" · "}
+                                    {extras.length ? `${extras.length} topping` : "chưa có topping"}
+                                  </Typography.Text>
+                                </Tooltip>
+                                <Button
+                                  size="small"
+                                  aria-label="Sửa tuỳ chọn món / topping thêm"
+                                  onClick={() => setDetailEditor({ categoryIndex, itemIndex })}
+                                >
+                                  Sửa
+                                </Button>
+                              </div>
+                            )
+                          },
                         },
                         {
                           title: "",
                           width: 48,
+                          onCell: topAligned,
                           render: (_, __, itemIndex) => (
                             <Button
                               type="text"
