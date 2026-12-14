@@ -50,6 +50,19 @@ describe("checklist helpers", () => {
 });
 
 describe("Platform Staff reviews a registration", () => {
+  it("BR-139: số điện thoại đã có tài khoản thì cảnh báo ngay khi mở hồ sơ, kèm lý do từ chối", async () => {
+    await open("PENDING", { phoneInUse: true });
+    const warning = screen.getByTestId("phone-duplicate");
+    expect(warning.textContent).toContain("Số điện thoại đã thuộc về một tài khoản");
+    expect(warning.textContent).toContain("vui lòng nộp hồ sơ mới với số khác");
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
+  it("BR-139: số điện thoại chưa có tài khoản thì không cảnh báo", async () => {
+    await open("PENDING", { phoneInUse: false });
+    expect(screen.queryByTestId("phone-duplicate")).toBeNull();
+  });
+
   it("Duyệt chỉ bật khi tick đủ 5 mục, rồi gửi checklist cho BE", async () => {
     await open();
     const approve = vi.spyOn(platformStaffApi, "approveRegistration").mockResolvedValue(detail("APPROVED"));

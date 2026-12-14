@@ -298,6 +298,7 @@ const reg = (
   emailDeliveryStatus: null,
   businessType: "ENTERPRISE",
   expectedBranchCount: 1,
+  phoneInUse: false,
   taxCodeMatches: { applications: [], businesses: [] },
 
   approved: null,

@@ -289,6 +289,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
               <Field label="Địa chỉ trụ sở" wide>{dash(detail.headquartersAddress)}</Field>
             </DetailSection>
             <TaxCodeWarning matches={detail.taxCodeMatches} />
+            <PhoneInUseWarning inUse={detail.phoneInUse} />
             <DetailSection title="Người đại diện">
               <Field label="Họ tên">{detail.representativeName}</Field>
               <Field label="Điện thoại">{detail.representativePhone}</Field>
@@ -787,6 +788,28 @@ const REGISTRATION_STATUS_TEXT: Record<string, string> = {
   CANCELLED: "Đã hủy",
   EXPIRED: "Hết hạn",
 };
+
+export const PHONE_IN_USE_REJECT_REASON = "Số điện thoại đã được dùng cho một tài khoản, vui lòng nộp hồ sơ mới với số khác";
+
+/** BR-139: số điện thoại đã thuộc một tài khoản. Cùng kiểu với cảnh báo mã số thuế, nhưng hồ sơ này không duyệt được. */
+export function PhoneInUseWarning({ inUse }: { inUse?: boolean }) {
+  if (!inUse) return null;
+  return (
+    <Alert
+      data-testid="phone-duplicate"
+      type="warning"
+      showIcon
+      style={{ margin: "4px 0 14px" }}
+      message="Số điện thoại đã thuộc về một tài khoản"
+      description={
+        <div style={{ display: "grid", gap: 2, fontSize: 13 }}>
+          <div>Không duyệt được hồ sơ này. Hãy Từ chối với lý do:</div>
+          <div style={{ color: palette.textMuted }}>{`“${PHONE_IN_USE_REJECT_REASON}”`}</div>
+        </div>
+      }
+    />
+  );
+}
 
 /** PA01-02: cảnh báo hồ sơ trùng mã số thuế với hồ sơ/doanh nghiệp khác. Chỉ cảnh báo, không chặn duyệt. */
 export function TaxCodeWarning({ matches }: { matches?: RegistrationDetail["taxCodeMatches"] }) {

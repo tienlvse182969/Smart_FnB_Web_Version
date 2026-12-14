@@ -157,6 +157,8 @@ export type RegistrationDetail = RegistrationApplication & {
   needsInfo: { documentTypes: RegistrationDocumentType[]; note: string; expiresAt: string | null } | null;
   /** Trạng thái gửi email kích hoạt; chỉ có ở hồ sơ đã duyệt. */
   emailDeliveryStatus: "PENDING" | "SENT" | "FAILED" | null;
+  /** BR-139: số điện thoại người đại diện đã thuộc một tài khoản. BE chặn duyệt, nên cần từ chối kèm lý do. */
+  phoneInUse: boolean;
   /** Cảnh báo trùng mã số thuế (không chặn duyệt). */
   taxCodeMatches: {
     applications: { id: string; applicationCode: string; businessName: string; status: string }[];

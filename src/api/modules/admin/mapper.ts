@@ -92,6 +92,7 @@ export interface RawRegistration {
   approvedPlan?: RawPlan | null;
   activationExpiresAt?: string | null;
   supportActions?: { id: string; action: string; actorType?: "USER" | "APPLICANT" | "SYSTEM"; note: string; createdAt: string; actor: { email: string } | null }[];
+  phoneInUse?: boolean;
   /** Hồ sơ/doanh nghiệp khác cùng mã số thuế (so theo chữ số), chỉ có ở API chi tiết hồ sơ. */
   taxCodeMatches?: {
     applications?: { id: string; applicationCode: string; businessName: string; status: string }[];
@@ -227,6 +228,7 @@ export function mapRegistrationDetail(raw: RawRegistration): RegistrationDetail 
     documents: raw.documents ?? [],
     needsInfo: raw.status === "NEEDS_INFO" && raw.needsInfoTypes?.length ? { documentTypes: raw.needsInfoTypes, note: raw.needsInfoNote ?? "", expiresAt: raw.needsInfoExpiresAt ?? null } : null,
     emailDeliveryStatus: raw.emailDeliveryStatus ?? null,
+    phoneInUse: raw.phoneInUse === true,
     taxCodeMatches: {
       applications: (raw.taxCodeMatches?.applications ?? []).map((a) => ({
         id: a.id,
