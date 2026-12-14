@@ -16,8 +16,8 @@ export interface ChartSeries {
   values: number[]
 }
 
-/** Series đầu tiên (series chính) dùng màu nhấn của chuỗi; các series sau lấy bảng màu phân biệt cố định. */
-export const seriesColor = (index: number) => (index === 0 ? palette.chartMain : CHART_SERIES[index % CHART_SERIES.length])
+/** Mỗi chi nhánh dùng một màu phân loại cố định để các đường dễ phân biệt. */
+export const seriesColor = (index: number) => CHART_SERIES[index % CHART_SERIES.length]
 
 const HEIGHT = 184
 const LEFT = 68
@@ -37,6 +37,10 @@ export default function ReportChart({
   formatFull,
   title,
   highlightPeak = false,
+  caption,
+  sortTooltip = true,
+  minWidth = 320,
+  pointWidth = 16,
 }: {
   points: ChartPoint[]
   /** Có `series` thì vẽ nhiều đường (bỏ qua `points[].value`), kèm chú thích màu. */
@@ -48,6 +52,13 @@ export default function ReportChart({
   formatFull?: (value: number) => string
   title: string
   highlightPeak?: boolean
+  /** Dòng chú thích dưới biểu đồ thay cho câu mặc định. */
+  caption?: string
+  /** Hộp số liệu nhiều đường xếp theo giá trị; tắt để giữ đúng thứ tự của `series`. */
+  sortTooltip?: boolean
+  /** Bề rộng tối thiểu và chỗ tối thiểu cho mỗi mốc; hẹp hơn thì biểu đồ cuộn ngang. */
+  minWidth?: number
+  pointWidth?: number
 }) {
   const [active, setActive] = useState<number | null>(null)
   const [pointerY, setPointerY] = useState<number | null>(null)
@@ -76,7 +87,7 @@ export default function ReportChart({
   const ticks = niceTicks(Math.min(0, ...values), peak)
   const low = ticks[0]
   const high = ticks[ticks.length - 1] || 1
-  const width = Math.max(320, availableWidth, points.length * 16)
+  const width = Math.max(minWidth, availableWidth, points.length * pointWidth)
   const step = (width - 90) / points.length
   const x = (i: number) => LEFT + (i + 0.5) * step
   const y = (v: number) => 18 + (134 * (high - v)) / (high - low)
@@ -118,7 +129,7 @@ export default function ReportChart({
       : multi
         ? series!
             .map((s, si) => ({ key: s.key, name: s.name, color: seriesColor(si), value: s.values[active] ?? 0 }))
-            .sort((a, b) => b.value - a.value)
+            .sort((a, b) => (sortTooltip ? b.value - a.value : 0))
         : []
   // Hộp số liệu: bám theo con trỏ theo chiều dọc, lật sang trái khi gần mép phải để không tràn khỏi biểu đồ.
   const scale = renderedWidth > 0 ? renderedWidth / width : 1
@@ -294,7 +305,8 @@ export default function ReportChart({
         </div>
       </div>
       <figcaption style={{ minHeight: 20, fontSize: 13, color: palette.textMuted }}>
-        {highlightPeak && singlePeak > 0
+        {caption ??
+          (highlightPeak && singlePeak > 0
           ? "Cao điểm: " +
             points
               .filter((p) => p.value === singlePeak)
@@ -303,7 +315,7 @@ export default function ReportChart({
             " · " +
             format(singlePeak) +
             " đơn"
-          : "Rê chuột lên biểu đồ để xem số liệu từng mốc."}
+          : "Rê chuột lên biểu đồ để xem số liệu từng mốc.")}
         <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
           {current?.detail ?? ""}
         </span>

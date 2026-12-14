@@ -54,6 +54,8 @@ export interface BranchRevenueRow {
   orderCount: number;
   /** Doanh thu thuần trung bình mỗi đơn, chuỗi thập phân (BE tính). */
   averageOrderValue: string;
+  /** Tổng tiền trước hoàn của các đơn đã thanh toán và không bị huỷ (mẫu số của trung bình). */
+  completedOrderValue?: string;
 }
 
 export interface RevenueComparison {

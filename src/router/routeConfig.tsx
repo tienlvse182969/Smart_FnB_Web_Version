@@ -31,6 +31,7 @@ import {
   UserPlus,
   UsersRound,
   UtensilsCrossed,
+  Wallet,
 } from "lucide-react";
 import AdminOverview from "../roles/admin/AdminOverview";
 import TenantsTable from "../roles/admin/TenantsTable";
@@ -50,6 +51,7 @@ import Posters from "../roles/owner/Posters";
 import PayosLink from "../roles/owner/PayosLink";
 import MyPlan from "../roles/owner/MyPlan";
 import MenuImport from "../roles/owner/MenuImport";
+import ChainCashDrawers from "../roles/owner/ChainCashDrawers";
 import ManagerDashboard from "../roles/branch/ManagerDashboard";
 import BranchInfo from "../roles/branch/BranchInfo";
 import ReceiptSettings from "../roles/branch/ReceiptSettings";
@@ -61,6 +63,7 @@ import OrderDetail from "../roles/branch/OrderDetail";
 import AttentionOrders from "../roles/branch/AttentionOrders";
 import RefundApprovals from "../roles/branch/RefundApprovals";
 import TransactionLedger from "../roles/branch/TransactionLedger";
+import CashDrawers from "../roles/branch/cashDrawer/CashDrawers";
 import PlatformBusinesses from "../roles/platform-staff/Businesses";
 import PlatformStaffPlans from "../roles/platform-staff/PlatformStaffPlans";
 import PlatformStaffAccounts from "../roles/admin/PlatformStaffAccounts";
@@ -152,6 +155,7 @@ export const ownerRoutes: RouteDef[] = [
   { path: "branches", label: "Chi nhánh", icon: <Store size={18} />, code: "OW-01", element: <Branches /> },
   { path: "orders", label: "Đơn hàng", icon: <ClipboardList size={18} />, code: "GAP-310", element: <OrderSearch scope="chain" /> },
   { path: "orders/:orderId", label: "Chi tiết đơn", icon: <Receipt size={18} />, code: "GAP-310", nav: false, element: <OrderDetail scope="chain" /> },
+  { path: "cash-drawers", label: "Két tiền mặt", icon: <Wallet size={18} />, element: <ChainCashDrawers /> },
   { path: "menu/import", label: "Nhập từ ảnh", group: "menu", tag: "AI", icon: <ScanLine size={18} />, code: "OW-12", element: <MenuImport /> },
   { path: "menu", label: "Món & danh mục", group: "menu", icon: <UtensilsCrossed size={18} />, code: "OW-02 · OW-04", element: <MenuHub /> },
   {
@@ -175,7 +179,7 @@ export const ownerRoutes: RouteDef[] = [
   { path: "plan", label: "Gói dịch vụ", icon: <ScrollText size={18} />, code: "OW-10", element: <MyPlan /> },
 ];
 
-/** Cùng bố cục với Brand Manager: Tổng quan, Chi nhánh ▾, Đơn hàng ▾, Sổ giao dịch, Thực đơn ▾, Nhân viên. */
+/** Cùng bố cục với Brand Manager: Tổng quan, Chi nhánh ▾, Đơn hàng ▾, Sổ giao dịch, Két tiền mặt, Thực đơn ▾, Nhân viên. */
 export const managerRoutes: RouteDef[] = [
   { path: "dashboard", label: "Tổng quan", icon: <LayoutDashboard size={18} />, code: "BM-03", element: <ManagerDashboard /> },
   { path: "cash-ledger", label: "Sổ giao dịch", icon: <ScrollText size={18} />, nav: false, element: <Navigate to="/store-manager/ledger" replace /> },
@@ -187,6 +191,7 @@ export const managerRoutes: RouteDef[] = [
   { path: "refund-approvals", label: "Duyệt hoàn tiền", group: "orders", icon: <Undo2 size={18} />, code: "BM-06", element: <RefundApprovals /> },
   { path: "orders/:orderId", label: "Chi tiết đơn", icon: <Receipt size={18} />, code: "BM-04 · BM-06", nav: false, element: <OrderDetail /> },
   { path: "ledger", label: "Sổ giao dịch", icon: <ScrollText size={18} />, code: "BM-07", element: <TransactionLedger /> },
+  { path: "cash-drawer", label: "Két tiền mặt", icon: <Wallet size={18} />, element: <CashDrawers /> },
   { path: "menu", label: "Món tại chi nhánh", group: "menu", icon: <UtensilsCrossed size={18} />, code: "BM-02", element: <BranchMenu /> },
   { path: "prices", label: "Bảng giá chi nhánh", group: "menu", icon: <Tags size={18} />, code: "OW-16", element: <BranchPriceList /> },
   { path: "staff", label: "Nhân viên", icon: <UsersRound size={18} />, code: "BM-01", element: <StaffTable /> },
