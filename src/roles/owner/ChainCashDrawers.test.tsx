@@ -76,6 +76,17 @@ describe("ChainCashDrawers", () => {
     expect(within(page).getAllByText("Xử lý").length).toBe(2);
   }, 60_000);
 
+  it("ghi chú lần Store Manager tự chốt tự bật khi vào trang, Không hiện lại thì lần sau không bật", async () => {
+    localStorage.removeItem("fnb.hint.dismissed.chain-drawer-escalated");
+    const first = renderPage();
+    expect(await screen.findByTestId("hint-chain-drawer-escalated")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("hint-chain-drawer-escalated-never"));
+    first.unmount();
+    renderPage();
+    expect(await screen.findByTestId("hint-chain-drawer-escalated-trigger")).toBeTruthy();
+    expect(screen.queryByTestId("hint-chain-drawer-escalated")).toBeNull();
+  }, 60_000);
+
   it("lưu chính sách cho cả chuỗi", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("tab", { name: "Chính sách" }));

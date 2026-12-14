@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Alert, App, Button, Card, Descriptions, Input, InputNumber, Radio, Segmented, Space, Spin, Table, Tabs } from "antd";
+import { Alert, App, Button, Card, Descriptions, Dropdown, Input, InputNumber, Radio, Segmented, Space, Spin, Table, Tabs } from "antd";
+import type { MenuProps } from "antd";
+import { useSearchParams } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
-import { Banknote, ClipboardCheck, HandCoins, TriangleAlert, Vault, Wallet } from "lucide-react";
+import { ArrowLeft, Banknote, ClipboardCheck, HandCoins, History, MoreHorizontal, TriangleAlert, Vault, Wallet } from "lucide-react";
 import { EmptyState, SectionTitle, StatCard } from "../../../components/bits";
 import FormModal from "../../../components/FormModal";
+import TableCard, { useListPaging } from "../../../components/ListPaging";
+import FillHeight from "../../../components/FillHeight";
+import StickyTop from "../../../components/StickyTop";
 import { formatDateTime, formatVnd } from "../../../lib/reportFormat";
 import { palette } from "../../../theme";
 import { Chip } from "../../admin/adminUi";
@@ -82,15 +87,6 @@ const movementColumns: ColumnsType<DrawerMovement> = [
   },
 ];
 
-function Line({ label, value, strong }: { label: string; value: ReactNode; strong?: boolean }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: strong ? 14 : 13, padding: "2px 0" }}>
-      <span style={{ color: strong ? palette.ink : palette.textMuted, fontWeight: strong ? 600 : 400 }}>{label}</span>
-      <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-    </div>
-  );
-}
-
 /**
  * Két tiền mặt theo quầy (Store Manager): số dư từng két, nhận tiền nộp về sau khi Thu ngân chốt két, xử lý chênh lệch,
  * duyệt khoản chi vượt hạn mức, và đặt mức để lại cho từng quầy.
@@ -102,13 +98,15 @@ export default function CashDrawers() {
   const [data, setData] = useState<CashDrawerOverview | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [activities, setActivities] = useState<DrawerActivities | null>(null);
   const [rejecting, setRejecting] = useState<DrawerRequest | null>(null);
   const [rejectNote, setRejectNote] = useState("");
   const [tab, setTab] = useState<Tab>("stations");
   const [countFilter, setCountFilter] = useState<CountFilter>("todo");
-  const [viewing, setViewing] = useState<DrawerStation | null>(null);
   const [cashOp, setCashOp] = useState<CashOp | null>(null);
+  // Chi tiết két của một quầy mở bằng ?station=<id>, để nút Back của trình duyệt quay về danh sách
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openStationId = searchParams.get("station");
+  const [stationActs, setStationActs] = useState<{ id: string; data: DrawerActivities | null; failed: boolean } | null>(null);
   const [opAmount, setOpAmount] = useState(0);
   const [opNote, setOpNote] = useState("");
   const [receiving, setReceiving] = useState<DrawerCount | null>(null);
@@ -118,6 +116,10 @@ export default function CashDrawers() {
   const [resolveNote, setResolveNote] = useState("");
   const [detail, setDetail] = useState<DrawerCount | null>(null);
   const [keepDraft, setKeepDraft] = useState<Record<string, number>>({});
+  const shownCounts = (data?.counts ?? []).filter((c) => (countFilter === "todo" ? needsAction(c) || awaitingHandover(c) : countFilter === "handover" ? awaitingHandover(c) : true));
+  const countsPaging = useListPaging(shownCounts, countFilter);
+  const [listSticky, setListSticky] = useState(0);
+  const requestsPaging = useListPaging(data?.requests ?? []);
 
   const reload = useCallback(async () => {
     try {
@@ -132,9 +134,22 @@ export default function CashDrawers() {
     void reload();
   }, [reload]);
 
+  // Tải giao dịch của két đang mở; tải lại mỗi khi tổng quan đổi (sau nạp tiền lẻ, rút cất két sắt…)
+  useEffect(() => {
+    if (!openStationId || !data) return;
+    let alive = true;
+    cashDrawerApi
+      .getActivities(openStationId)
+      .then((acts) => alive && setStationActs({ id: openStationId, data: acts, failed: false }))
+      .catch(() => alive && setStationActs({ id: openStationId, data: null, failed: true }));
+    return () => {
+      alive = false;
+    };
+  }, [openStationId, data]);
+
   if (!data) {
     return (
-      <div data-testid="cash-drawers">
+      <FillHeight testId="cash-drawers">
         <SectionTitle large title="Két tiền mặt" sub="Tiền mặt trong két của từng quầy." />
         {loadFailed ? (
           <EmptyState icon={<Wallet size={24} />} title="Không tải được két tiền mặt" description="Kiểm tra kết nối rồi thử lại." action={{ label: "Thử lại", onClick: () => void reload() }} />
@@ -143,7 +158,7 @@ export default function CashDrawers() {
             <Spin />
           </div>
         )}
-      </div>
+      </FillHeight>
     );
   }
 
@@ -169,17 +184,17 @@ export default function CashDrawers() {
   const pendingRequests = data.requests;
   const countTodo = data.counts.filter((c) => needsAction(c) || awaitingHandover(c)).length;
 
-  const shownCounts = data.counts.filter((c) => (countFilter === "todo" ? needsAction(c) || awaitingHandover(c) : countFilter === "handover" ? awaitingHandover(c) : true));
 
-  const openActivities = async (station: DrawerStation) => {
-    setViewing(station);
-    setActivities(null);
-    try {
-      setActivities(await cashDrawerApi.getActivities(station.id));
-    } catch {
-      setViewing(null);
-    }
-  };
+  const openStation = (id: string) =>
+    setSearchParams((p) => {
+      p.set("station", id);
+      return p;
+    });
+  const closeStation = () =>
+    setSearchParams((p) => {
+      p.delete("station");
+      return p;
+    });
 
   const openCashOp = (op: CashOp) => {
     setCashOp(op);
@@ -340,12 +355,42 @@ export default function CashDrawers() {
       {data.stations.map((station) => {
         const totals = station.totals;
         const overdue = station.periodStartedAt ? Date.now() - new Date(station.periodStartedAt).getTime() > OVERDUE_MS : false;
-        const lastCount = data.counts.filter((c) => c.stationId === station.id).sort((a, b) => b.countedAt.localeCompare(a.countedAt))[0];
+        // Giao dịch, nạp tiền lẻ, rút cất két sắt gom vào menu 3 chấm để card chỉ còn số tiền dự kiến
+        const actions: MenuProps["items"] = [
+          { key: "activities", icon: <History size={15} />, label: `Giao dịch (${station.activityCount})`, onClick: () => openStation(station.id) },
+          { key: "float", icon: <Banknote size={15} />, label: "Nạp tiền lẻ", onClick: () => openCashOp({ station, kind: "CHANGE_FLOAT" }) },
+          { key: "safe", icon: <Vault size={15} />, label: "Rút cất két sắt", onClick: () => openCashOp({ station, kind: "SAFE_DROP" }) },
+        ];
+        const ready = station.initialized && !!totals;
+        // bấm card (két đã khởi tạo) mở chi tiết két; nút ⋯ và menu chặn lan sự kiện để không mở chi tiết
         return (
-          <Card key={station.id} style={{ borderRadius: 14 }} styles={{ body: { padding: 18, display: "flex", flexDirection: "column", gap: 10, height: "100%" } }} data-testid={`drawer-station-${station.id}`}>
+          <Card
+            key={station.id}
+            hoverable={ready}
+            onClick={ready ? () => openStation(station.id) : undefined}
+            style={{ borderRadius: 14, cursor: ready ? "pointer" : undefined }}
+            styles={{ body: { padding: 18, display: "flex", flexDirection: "column", gap: 10, height: "100%" } }}
+            data-testid={`drawer-station-${station.id}`}
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 16, fontWeight: 700 }}>{station.name}</span>
-              {!station.initialized ? <Chip tone="neutral">Chưa khởi tạo két</Chip> : overdue ? <Chip tone="error">Chưa chốt két hơn 1 ngày</Chip> : <Chip tone="success">Đang dùng</Chip>}
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 10px", minWidth: 0 }}>
+                <span style={{ fontSize: 16, fontWeight: 700 }}>{station.name}</span>
+                {!station.initialized ? <Chip tone="neutral">Chưa khởi tạo két</Chip> : overdue ? <Chip tone="error">Chưa chốt két hơn 1 ngày</Chip> : <Chip tone="success">Đang dùng</Chip>}
+              </div>
+              {ready ? (
+                <span onClick={(e) => e.stopPropagation()}>
+                <Dropdown menu={{ items: actions }} trigger={["click"]} placement="bottomRight">
+                  <Button
+                    type="text"
+                    size="small"
+                    aria-label={`Thao tác két ${station.name}`}
+                    data-testid={`drawer-menu-${station.id}`}
+                    icon={<MoreHorizontal size={20} />}
+                    style={{ flexShrink: 0 }}
+                  />
+                </Dropdown>
+                </span>
+              ) : null}
             </div>
             {station.initialized && totals ? (
               <>
@@ -353,28 +398,8 @@ export default function CashDrawers() {
                   <div style={{ fontSize: 12.5, color: palette.textMuted }}>Tiền dự kiến trong két</div>
                   <div style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatVnd(totals.expected)}</div>
                 </div>
-                <div>
-                  <Line label="Đầu kỳ (để lại lần chốt trước)" value={formatVnd(station.openingAmount)} />
-                  <Line label="Thu tiền mặt" value={signed(totals.sales)} />
-                  <Line label="Hoàn tiền mặt" value={signed(-totals.refunds)} />
-                  <Line label="Nạp ngoài đơn" value={signed(totals.cashIn)} />
-                  <Line label="Chi ngoài đơn" value={signed(-totals.cashOut)} />
-                </div>
-                <div style={{ fontSize: 12.5, color: palette.textMuted }}>
-                  Kỳ bắt đầu {formatDateTime(station.periodStartedAt)}
-                  {lastCount ? ` · lần chốt trước do ${lastCount.countedBy}` : ""}
-                </div>
                 {station.recountPending && <Chip tone="warning">Thu ngân đang đếm lại két</Chip>}
                 {station.lowFloat && <Chip tone="error">Sắp hết tiền lẻ, nên nạp thêm</Chip>}
-                <Space wrap size={8} style={{ marginTop: "auto" }}>
-                  <Button onClick={() => void openActivities(station)}>Giao dịch ({station.activityCount})</Button>
-                  <Button icon={<Banknote size={15} />} onClick={() => openCashOp({ station, kind: "CHANGE_FLOAT" })}>
-                    Nạp tiền lẻ
-                  </Button>
-                  <Button icon={<Vault size={15} />} onClick={() => openCashOp({ station, kind: "SAFE_DROP" })}>
-                    Rút cất két sắt
-                  </Button>
-                </Space>
               </>
             ) : (
               <>
@@ -390,9 +415,8 @@ export default function CashDrawers() {
     </div>
   );
 
-  const countsTab = (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
-      <div style={{ marginBottom: 12 }}>
+  const countsBar = (
+    <div>
         <Segmented
           value={countFilter}
           onChange={(v) => setCountFilter(v as CountFilter)}
@@ -402,25 +426,43 @@ export default function CashDrawers() {
             { label: "Tất cả", value: "all" },
           ]}
         />
-      </div>
-      <Table
+    </div>
+  );
+
+  const countsTab = (
+    <TableCard paging={countsPaging.paging} unit="lần chốt" testId="drawer-counts">
+      <Table<DrawerCount>
         rowKey="id"
+        size="middle"
         columns={countColumns}
-        dataSource={shownCounts}
+        dataSource={countsPaging.pageItems}
         pagination={false}
+        sticky={{ offsetHeader: listSticky }}
         scroll={{ x: 1500 }}
         locale={{ emptyText: <EmptyState icon={<ClipboardCheck size={24} />} title="Không có lần chốt két cần xử lý" description="Lần chốt bị lệch hoặc còn tiền nộp về chưa nhận sẽ hiện ở đây." /> }}
       />
-    </Card>
+    </TableCard>
+  );
+
+  const requestsBar = (
+    <div style={{ fontSize: 12.5, color: palette.textMuted }}>
+      Thu ngân tự ghi khoản chi đến {formatVnd(data.policy.cashierSpendLimit)}. Khoản lớn hơn cần bạn duyệt; khi duyệt, khoản đó mới trừ vào két.
+    </div>
   );
 
   const requestsTab = (
-    <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
-      <div style={{ fontSize: 12.5, color: palette.textMuted, marginBottom: 12 }}>
-        Thu ngân tự ghi khoản chi đến {formatVnd(data.policy.cashierSpendLimit)}. Khoản lớn hơn cần bạn duyệt; khi duyệt, khoản đó mới trừ vào két.
-      </div>
-      <Table rowKey="id" columns={requestColumns} dataSource={data.requests} pagination={false} scroll={{ x: 1100 }} locale={{ emptyText: "Không có yêu cầu nào" }} />
-    </Card>
+    <TableCard paging={requestsPaging.paging} unit="yêu cầu" testId="drawer-requests">
+      <Table<DrawerRequest>
+        rowKey="id"
+        size="middle"
+        columns={requestColumns}
+        dataSource={requestsPaging.pageItems}
+        pagination={false}
+        sticky={{ offsetHeader: listSticky }}
+        scroll={{ x: 1100 }}
+        locale={{ emptyText: <span style={{ color: palette.textMuted }}>Không có yêu cầu nào</span> }}
+      />
+    </TableCard>
   );
 
   const settingsTab = (
@@ -438,7 +480,7 @@ export default function CashDrawers() {
         <div style={{ fontSize: 12.5, color: palette.textMuted, marginBottom: 12 }}>Số tiền lẻ giữ lại cho kỳ sau; phần còn lại Thu ngân nộp về cho bạn. Đặt 0 nếu quán rút hết tiền mỗi tối.</div>
         <Table
           rowKey="id"
-          size="small"
+          size="middle"
           pagination={false}
           dataSource={data.stations}
           columns={[
@@ -479,46 +521,55 @@ export default function CashDrawers() {
 
   const receiveDiff = receiving ? received - (receiving.handover ?? 0) : 0;
 
+  const shownStation = openStationId ? data.stations.find((st) => st.id === openStationId && st.initialized && st.totals) : undefined;
+  const acts = stationActs && stationActs.id === openStationId ? stationActs : null;
+
   return (
-    <div data-testid="cash-drawers">
+    <FillHeight testId="cash-drawers">
+      {shownStation ? (
+        <StationDrawerPage
+          station={shownStation}
+          counts={data.counts}
+          activities={acts?.data ?? null}
+          failed={acts?.failed ?? false}
+          onBack={closeStation}
+          onCashOp={(kind) => openCashOp({ station: shownStation, kind })}
+        />
+      ) : (
+      <>
       <SectionTitle large title="Két tiền mặt" sub="Tiền mặt trong két của từng quầy: nhận tiền nộp về sau khi Thu ngân chốt két, xử lý chênh lệch và duyệt khoản chi." />
       {modeOf("cash_drawer") === "mock" && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Dữ liệu mẫu" description="Đang chạy với VITE_API_CASH_DRAWER=mock: thao tác chỉ thay đổi dữ liệu mẫu trong trình duyệt." />
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 24 }}>
         <StatCard label="Tiền mặt trong các két" value={formatVnd(cashInDrawers)} icon={<Wallet size={18} />} emphasis />
         <StatCard label="Tiền nộp về chờ nhận" value={formatVnd(handoverRows.reduce((s, c) => s + (c.handover ?? 0), 0))} hint={`${handoverRows.length} lần chốt`} icon={<HandCoins size={18} />} />
         <StatCard label="Chênh lệch cần xử lý" value={todoRows.length} hint="lần chốt két" icon={<TriangleAlert size={18} />} />
         <StatCard label="Yêu cầu chờ duyệt" value={pendingRequests.length} hint="khoản chi vượt hạn mức" icon={<ClipboardCheck size={18} />} />
       </div>
 
-      <Tabs
-        activeKey={tab}
-        onChange={(key) => setTab(key as Tab)}
-        items={[
-          { key: "stations", label: "Két theo quầy", children: stationsTab },
-          { key: "counts", label: `Lần chốt két${countTodo ? ` (${countTodo})` : ""}`, children: countsTab },
-          { key: "requests", label: `Yêu cầu chờ duyệt${pendingRequests.length ? ` (${pendingRequests.length})` : ""}`, children: requestsTab },
-          { key: "settings", label: "Cấu hình", children: settingsTab },
-        ]}
-      />
-
-      <FormModal open={!!viewing} onClose={() => setViewing(null)} title={viewing ? `Giao dịch trong kỳ · ${viewing.name}` : ""} width={860} cancelText="Đóng">
-        {viewing && !activities && (
-          <div style={{ padding: 32, textAlign: "center" }}>
-            <Spin />
-          </div>
-        )}
-        {viewing && activities && (
-          <>
-            <div style={{ fontSize: 12.5, color: palette.textMuted, marginBottom: 10 }}>
-              Từ {formatDateTime(activities.periodStartedAt)} · đầu kỳ {formatVnd(activities.openingAmount)} · dự kiến hiện tại <b>{formatVnd(activities.totals.expected)}</b>
-            </div>
-            <Table rowKey="id" size="small" columns={movementColumns} dataSource={activities.movements} pagination={false} locale={{ emptyText: "Chưa có giao dịch tiền mặt trong kỳ" }} />
-          </>
-        )}
-      </FormModal>
+      <StickyTop onHeight={setListSticky}>
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => setTab(key as Tab)}
+          tabBarStyle={{ marginBottom: tab === "counts" || tab === "requests" ? 12 : 0 }}
+          items={[
+            { key: "stations", label: "Két theo quầy" },
+            { key: "counts", label: `Lần chốt két${countTodo ? ` (${countTodo})` : ""}` },
+            { key: "requests", label: `Yêu cầu chờ duyệt${pendingRequests.length ? ` (${pendingRequests.length})` : ""}` },
+            { key: "settings", label: "Cấu hình" },
+          ]}
+        />
+        {tab === "counts" && countsBar}
+        {tab === "requests" && requestsBar}
+      </StickyTop>
+      {tab === "stations" && stationsTab}
+      {tab === "counts" && countsTab}
+      {tab === "requests" && requestsTab}
+      {tab === "settings" && settingsTab}
+      </>
+      )}
 
       <FormModal
         open={!!cashOp}
@@ -676,6 +727,85 @@ export default function CashDrawers() {
           </Space>
         )}
       </FormModal>
+    </FillHeight>
+  );
+}
+
+/** Trang chi tiết két của một quầy: tiền dự kiến, cách ra số đó, mốc của kỳ và bảng giao dịch trong kỳ. */
+function StationDrawerPage({
+  station,
+  counts,
+  activities,
+  failed,
+  onBack,
+  onCashOp,
+}: {
+  station: DrawerStation;
+  counts: DrawerCount[];
+  activities: DrawerActivities | null;
+  failed: boolean;
+  onBack: () => void;
+  onCashOp: (kind: "CHANGE_FLOAT" | "SAFE_DROP") => void;
+}) {
+  const totals = station.totals!;
+  const movementsPaging = useListPaging(activities?.movements ?? [], station.id);
+  const [stickyHeight, setStickyHeight] = useState(0);
+  const overdue = station.periodStartedAt ? Date.now() - new Date(station.periodStartedAt).getTime() > OVERDUE_MS : false;
+  const lastCount = counts.filter((c) => c.stationId === station.id).sort((a, b) => b.countedAt.localeCompare(a.countedAt))[0];
+  return (
+    <div data-testid="drawer-detail" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+      <StickyTop onHeight={setStickyHeight}>
+      <SectionTitle
+        large
+        title={`Két · ${station.name}`}
+        sub={`Kỳ bắt đầu ${formatDateTime(station.periodStartedAt)}${lastCount ? ` · lần chốt trước do ${lastCount.countedBy}` : ""}`}
+        leading={
+          <Button icon={<ArrowLeft size={15} />} onClick={onBack} data-testid="drawer-detail-back">
+            Quay lại
+          </Button>
+        }
+        extra={
+          <Space wrap size={8}>
+            <Button icon={<Banknote size={15} />} onClick={() => onCashOp("CHANGE_FLOAT")}>
+              Nạp tiền lẻ
+            </Button>
+            <Button icon={<Vault size={15} />} onClick={() => onCashOp("SAFE_DROP")}>
+              Rút cất két sắt
+            </Button>
+          </Space>
+        }
+      />
+
+      <Space wrap size={8} style={{ marginBottom: 12 }}>
+        {overdue ? <Chip tone="error">Chưa chốt két hơn 1 ngày</Chip> : <Chip tone="success">Đang dùng</Chip>}
+        {station.recountPending && <Chip tone="warning">Thu ngân đang đếm lại két</Chip>}
+        {station.lowFloat && <Chip tone="error">Sắp hết tiền lẻ, nên nạp thêm</Chip>}
+      </Space>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 16 }}>
+        <StatCard label="Tiền dự kiến trong két" value={formatVnd(totals.expected)} icon={<Wallet size={18} />} emphasis />
+        <StatCard label={lastCount ? "Để lại từ lần chốt trước" : "Tiền ban đầu"} value={formatVnd(station.openingAmount)} />
+        <StatCard label="Thu tiền mặt" value={signed(totals.sales)} />
+        <StatCard label="Hoàn tiền mặt" value={signed(-totals.refunds)} />
+        <StatCard label="Nạp ngoài đơn" value={signed(totals.cashIn)} />
+        <StatCard label="Chi ngoài đơn" value={signed(-totals.cashOut)} />
+      </div>
+
+      <div style={{ fontSize: 16, fontWeight: 700 }}>Giao dịch trong kỳ</div>
+      </StickyTop>
+      <TableCard paging={movementsPaging.paging} unit="giao dịch" testId="drawer-movements" loading={!activities && !failed}>
+        <Table<DrawerMovement>
+          rowKey="id"
+          size="middle"
+          columns={movementColumns}
+          dataSource={movementsPaging.pageItems}
+          loading={!activities && !failed}
+          pagination={false}
+          sticky={{ offsetHeader: stickyHeight }}
+          scroll={{ x: 960 }}
+          locale={{ emptyText: <span style={{ color: palette.textMuted }}>{failed ? "Không tải được giao dịch" : "Chưa có giao dịch tiền mặt trong kỳ"}</span> }}
+        />
+      </TableCard>
     </div>
   );
 }
