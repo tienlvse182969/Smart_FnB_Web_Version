@@ -270,7 +270,7 @@ export function refundMethodInfo(code: string): StatusInfo {
 export function refundSourceInfo(code: string): StatusInfo {
   switch (code) {
     case "MANAGER_CANCELLATION":
-      return known("Store Manager huỷ đơn đã trả", "neutral");
+      return known("Quản lý cửa hàng huỷ đơn đã trả", "neutral");
     case "LATE_PAYMENT":
       return known("Tiền về sau khi đơn đã huỷ", "warning");
     default:

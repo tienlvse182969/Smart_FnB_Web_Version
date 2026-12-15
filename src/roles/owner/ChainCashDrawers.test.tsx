@@ -81,12 +81,12 @@ describe("ChainCashDrawers", () => {
     renderPage();
     const page = await screen.findByTestId("chain-cash-drawers");
     expect(await within(page).findByText("Chi nhánh Thủ Đức · Quầy chính")).toBeTruthy();
-    expect(within(page).getAllByText("Store Manager tự chốt").length).toBeGreaterThan(0);
+    expect(within(page).getAllByText("Quản lý cửa hàng tự chốt").length).toBeGreaterThan(0);
     const rows = () => Array.from(page.querySelectorAll("tr.ant-table-row"));
     expect(rows().length).toBeGreaterThan(2);
     fireEvent.click(within(page).getByText(/^Chờ bạn xử lý \(\d+\)$/));
     await waitFor(() => expect(rows().length).toBe(2));
-    expect(rows().every((row) => row.textContent?.includes("Store Manager tự chốt"))).toBe(true);
+    expect(rows().every((row) => row.textContent?.includes("Quản lý cửa hàng tự chốt"))).toBe(true);
     // không còn cột thao tác: bấm dòng mở chi tiết, nút xử lý nằm ở chân chi tiết
     fireEvent.click(rows()[0]);
     fireEvent.click(await screen.findByText("Xử lý chênh lệch", { selector: "button span" }));

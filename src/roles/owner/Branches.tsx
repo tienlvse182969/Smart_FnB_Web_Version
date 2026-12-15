@@ -162,7 +162,7 @@ export default function Branches() {
     modal.confirm({
       title: `Gán toàn bộ menu cho ${branchTitle(b.name)}?`,
       content:
-        "Mọi món và combo của chuỗi sẽ được bán ở chi nhánh này. Món đã gán giữ nguyên giá riêng; Store Manager vẫn bật/tắt “còn bán” mỗi ngày. Muốn bỏ bớt món nào thì bỏ chọn ở màn Menu toàn chuỗi.",
+        "Mọi món và combo của chuỗi sẽ được bán ở chi nhánh này. Món đã gán giữ nguyên giá riêng; quản lý cửa hàng vẫn bật/tắt “còn bán” mỗi ngày. Muốn bỏ bớt món nào thì bỏ chọn ở màn Menu toàn chuỗi.",
       okText: "Gán toàn bộ",
       cancelText: "Huỷ",
       onOk: async () => {

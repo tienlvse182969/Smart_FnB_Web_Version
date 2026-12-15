@@ -305,7 +305,7 @@ export const cashDrawerMock: CashDrawerApi = {
   async resolveCount(countId, resolution, note) {
     await mockDelay();
     const found = findCount(countId);
-    if (found.countedBySelf) throw new ApiError(403, "Bạn là người chốt lần này; Brand Manager sẽ xử lý");
+    if (found.countedBySelf) throw new ApiError(403, "Bạn là người chốt lần này; quản lý toàn chuỗi sẽ xử lý");
     if (!isOpen(found)) throw new ApiError(409, "Lần chốt này không còn chênh lệch cần xử lý");
     updateCount(countId, { varianceStatus: "RESOLVED", resolution, resolutionNote: note, resolvedBy: SELF });
   },

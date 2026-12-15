@@ -258,7 +258,7 @@ function Detail({ business, onDialog }: { business: Business; onDialog: (d: Dial
             </ActionButton>
           )}
           <ActionButton block icon={<KeyRound size={16} />} disabled={business.owners.length === 0} onClick={() => onDialog("reset")}>
-            Đặt lại mật khẩu Brand Manager
+            Đặt lại mật khẩu quản lý toàn chuỗi
           </ActionButton>
         </div>
       )}
@@ -443,7 +443,7 @@ function ResetModal({ open, business, onClose }: DialogProps) {
 
   return (
     <FormModal
-      title="Đặt lại mật khẩu Brand Manager"
+      title="Đặt lại mật khẩu quản lý toàn chuỗi"
       open={open}
       onClose={() => { if (!saving) onClose(); }}
       closable={!saving}
@@ -456,12 +456,12 @@ function ResetModal({ open, business, onClose }: DialogProps) {
       }
     >
       <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-        Hệ thống thu hồi các phiên đang đăng nhập của Brand Manager và xếp một email đặt mật khẩu mới (dùng một lần, hiệu lực 24 giờ). Thao tác này không hiện mật
+        Hệ thống thu hồi các phiên đang đăng nhập của quản lý toàn chuỗi và xếp một email đặt mật khẩu mới (dùng một lần, hiệu lực 24 giờ). Thao tác này không hiện mật
         khẩu.
       </div>
       {business.owners.length > 1 && (
         <>
-          {label("Chọn Brand Manager")}
+          {label("Chọn quản lý toàn chuỗi")}
           <Select
             style={{ width: "100%" }}
             value={ownerId}
@@ -472,11 +472,11 @@ function ResetModal({ open, business, onClose }: DialogProps) {
       )}
       {owner && (
         <div style={{ marginTop: 12, padding: "10px 14px", background: palette.paperSubtle, borderRadius: 10, fontSize: 13.5 }}>
-          Brand Manager: <b>{owner.name}</b> · {owner.email}
+          Quản lý toàn chuỗi: <b>{owner.name}</b> · {owner.email}
         </div>
       )}
       {label("Ghi chú yêu cầu (bắt buộc)")}
-      <Input.TextArea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: đã gọi xác minh Brand Manager" />
+      <Input.TextArea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: đã gọi xác minh quản lý toàn chuỗi" />
     </FormModal>
   );
 }

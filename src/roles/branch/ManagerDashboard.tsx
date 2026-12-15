@@ -191,7 +191,8 @@ export default function ManagerDashboard() {
     <div data-testid="manager-report" className="report-dashboard">
       <SectionTitle
         large
-        title={branchName ? `Tổng quan chi nhánh ${branchName}` : "Tổng quan chi nhánh"}
+        title={`${greetingFor(new Date().getHours())}${userName ? `, ${userName}` : ""}`}
+        sub={`${branchName ? `Tổng quan chi nhánh ${branchName}` : "Tổng quan chi nhánh"} · ${rangeText({ from: filters.from, to: filters.to })}`}
         extra={
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
             {report && data && (
@@ -205,10 +206,6 @@ export default function ManagerDashboard() {
           </div>
         }
       />
-      <div data-testid="greeting-title" style={{ fontSize: 13, color: palette.textMuted, margin: "-8px 0 14px" }}>
-        {greetingFor(new Date().getHours())}
-        {userName ? `, ${userName}` : ""} · {rangeText({ from: filters.from, to: filters.to })}
-      </div>
 
       <Card style={{ borderRadius: 14, marginBottom: 16 }} styles={{ body: { padding: 16 } }} data-testid="report-filters">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>

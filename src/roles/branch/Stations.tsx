@@ -202,7 +202,16 @@ export default function Stations() {
           ),
         }}
         columns={[
-          { title: "Quầy", dataIndex: "name", render: (v: string) => <span style={{ fontWeight: 600 }}>{v}</span> },
+          {
+            title: "Quầy",
+            dataIndex: "name",
+            render: (v: string) => (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                <Monitor size={16} color={palette.textMuted} />
+                {v}
+              </span>
+            ),
+          },
           {
             title: "Trạng thái",
             dataIndex: "status",

@@ -138,6 +138,9 @@ export default function ReportChart({
   const topValue = active === null ? 0 : multi ? Math.max(...series!.map((s) => s.values[active] ?? 0)) : points[active].value
   const anchorY = Math.min(HEIGHT - 24, Math.max(24, pointerY ?? y(topValue)))
   const [header, ...lines] = current ? current.detail.split(" · ") : []
+  // Đổi dữ liệu (kỳ, bộ lọc) thì vẽ lại từ đầu để hiệu ứng chạy lại; rê chuột không làm đổi khoá này.
+  const animKey = multi ? series!.map((s) => s.key + ":" + s.values.join(",")).join("|") : points.map((p) => p.key + ":" + p.value).join("|")
+  const delay = (i: number) => `${Math.min(i * 28, 420)}ms`
 
   return (
     <figure ref={container} style={{ margin: "12px 0 0" }} aria-label={title}>
@@ -187,13 +190,16 @@ export default function ReportChart({
                 pointerEvents="none"
               />
             )}
+            <g key={animKey}>
             {multi
               ? series!.map((s, si) => (
                   <g key={s.key} data-series={s.key} pointerEvents="none">
-                    <polyline fill="none" stroke={seriesColor(si)} strokeWidth={2} strokeLinejoin="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+                    <polyline className="rc-line" pathLength={1} style={{ animationDelay: `${si * 90}ms` }} fill="none" stroke={seriesColor(si)} strokeWidth={2} strokeLinejoin="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
                     {s.values.map((v, i) => (
                       <circle
                         key={i}
+                        className="rc-dot"
+                        style={{ animationDelay: `${600 + si * 90}ms` }}
                         cx={x(i)}
                         cy={y(v)}
                         r={i === active ? 5 : 2.5}
@@ -206,6 +212,8 @@ export default function ReportChart({
                 ))
               : mode === "line" && (
                   <polyline
+                    className="rc-line"
+                    pathLength={1}
                     fill="none"
                     stroke={palette.chartMain}
                     strokeWidth={2.5}
@@ -218,6 +226,8 @@ export default function ReportChart({
               <g key={p.key} data-key={p.key} data-value={p.value} data-negative={p.value < 0} data-active={i === active || undefined} pointerEvents="none">
                 {multi ? null : mode === "line" ? (
                   <circle
+                    className="rc-dot"
+                    style={{ animationDelay: `${Math.min(i * 28, 420) + 500}ms` }}
                     cx={x(i)}
                     cy={y(p.value)}
                     r={i === active ? 5.5 : 3}
@@ -227,6 +237,8 @@ export default function ReportChart({
                   />
                 ) : (
                   <rect
+                    className="rc-bar"
+                    style={{ animationDelay: delay(i), transformOrigin: p.value < 0 ? "50% 0%" : "50% 100%" }}
                     x={x(i) - step * 0.32}
                     y={Math.min(y(0), y(p.value))}
                     width={step * 0.64}
@@ -256,10 +268,12 @@ export default function ReportChart({
                 )}
               </g>
             ))}
+            </g>
           </svg>
           {current && (
             <div
               data-testid="chart-tooltip"
+              className="rc-tooltip"
               role="presentation"
               style={{
                 position: "absolute",

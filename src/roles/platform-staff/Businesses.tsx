@@ -74,7 +74,7 @@ export default function PlatformBusinesses() {
     if (!resetOwner) return;
     if (resetNote.trim().length < 3) { message.warning("Nhập ghi chú yêu cầu ít nhất 3 ký tự"); return; }
     modal.confirm({
-      title: "Đặt lại mật khẩu Brand Manager?",
+      title: "Đặt lại mật khẩu quản lý toàn chuỗi?",
       content: `Mật khẩu hiện tại và mọi phiên đăng nhập của ${resetOwner.name} bị vô hiệu ngay. Link đặt mật khẩu mới (24 giờ) chỉ gửi tới ${resetOwner.email}.`,
       okText: "Đặt lại",
       okButtonProps: { danger: true },
@@ -88,7 +88,7 @@ export default function PlatformBusinesses() {
           } else if (result.emailStatus === "FAILED") {
             message.error(`Chưa gửi được email tới ${result.recipient}. Tài khoản đã bị vô hiệu hoá; hãy kiểm tra cấu hình email và gửi lại link.`);
           } else {
-            message.warning(`Email tới ${result.recipient} đang chờ gửi. Tài khoản đã bị vô hiệu hoá; hãy kiểm tra trạng thái gửi trước khi báo cho Brand Manager.`);
+            message.warning(`Email tới ${result.recipient} đang chờ gửi. Tài khoản đã bị vô hiệu hoá; hãy kiểm tra trạng thái gửi trước khi báo cho quản lý toàn chuỗi.`);
           }
         } catch (err) { showApiError(message.error, err, "Không đặt lại được mật khẩu"); }
         finally { setResetBusy(false); }
@@ -142,12 +142,12 @@ export default function PlatformBusinesses() {
           <Button loading={busy} disabled={!canResend || note.trim().length < 3} onClick={() => void support("resend")}>Gửi lại hoá đơn PayOS đang chờ</Button>
         </div>
         <div data-testid="bm-reset" style={{ marginTop: 22, display: "grid", gap: 10 }}>
-          <Typography.Title level={5}>Đặt lại mật khẩu Brand Manager</Typography.Title>
-          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>Dùng khi Brand Manager báo quên mật khẩu, sau khi đã gọi xác minh. Hệ thống không hiện mật khẩu; Brand Manager tự đặt mật khẩu mới từ link trong email.</Typography.Text>
+          <Typography.Title level={5}>Đặt lại mật khẩu quản lý toàn chuỗi</Typography.Title>
+          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>Dùng khi quản lý toàn chuỗi báo quên mật khẩu, sau khi đã gọi xác minh. Hệ thống không hiện mật khẩu; quản lý toàn chuỗi tự đặt mật khẩu mới từ link trong email.</Typography.Text>
           {selected.owners.length > 1 && <Select value={resetOwner?.id} onChange={setResetOwnerId} options={selected.owners.map((o) => ({ value: o.id, label: `${o.name} · ${o.email}` }))} />}
-          {resetOwner ? <div style={{ fontSize: 13 }}>Brand Manager: <b>{resetOwner.name}</b> · {resetOwner.email}</div> : <Typography.Text type="secondary">Doanh nghiệp chưa có tài khoản Brand Manager.</Typography.Text>}
+          {resetOwner ? <div style={{ fontSize: 13 }}>Quản lý toàn chuỗi: <b>{resetOwner.name}</b> · {resetOwner.email}</div> : <Typography.Text type="secondary">Doanh nghiệp chưa có tài khoản quản lý toàn chuỗi.</Typography.Text>}
           <Input.TextArea data-testid="bm-reset-note" placeholder="Ghi chú yêu cầu bắt buộc (VD: đã gọi số đăng ký, BM xác nhận quên mật khẩu)" value={resetNote} onChange={(e) => setResetNote(e.target.value)} rows={2} maxLength={1000} />
-          <Button danger data-testid="bm-reset-submit" loading={resetBusy} disabled={!resetOwner || resetNote.trim().length < 3} onClick={resetBrandManager}>Đặt lại mật khẩu Brand Manager</Button>
+          <Button danger data-testid="bm-reset-submit" loading={resetBusy} disabled={!resetOwner || resetNote.trim().length < 3} onClick={resetBrandManager}>Đặt lại mật khẩu quản lý toàn chuỗi</Button>
         </div>
         {selected.subscription && selected.subscription.plan.code !== "TRIAL" && nextAdapter && (
           <>

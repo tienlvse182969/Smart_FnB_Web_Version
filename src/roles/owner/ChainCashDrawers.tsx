@@ -201,7 +201,7 @@ export default function ChainCashDrawers() {
       render: (_, b) => (
         <Space size={6} wrap>
           {b.escalated > 0 && <Chip tone="error">{b.escalated} chờ bạn xử lý</Chip>}
-          {b.openVariances - b.escalated > 0 && <Chip tone="warning">{b.openVariances - b.escalated} chênh lệch Store Manager xử lý</Chip>}
+          {b.openVariances - b.escalated > 0 && <Chip tone="warning">{b.openVariances - b.escalated} chênh lệch quản lý cửa hàng xử lý</Chip>}
           {b.overdueCount > 0 && <Chip tone="warning">{b.overdueCount} két quên chốt</Chip>}
           {b.lowFloatCount > 0 && <Chip tone="warning">{b.lowFloatCount} két sắp hết tiền lẻ</Chip>}
           {b.drawerCount < b.stationCount && <Chip tone="neutral">{b.stationCount - b.drawerCount} quầy chưa có két</Chip>}
@@ -233,7 +233,7 @@ export default function ChainCashDrawers() {
       render: (_, c) => (
         <Space direction="vertical" size={2}>
           <span>{c.countedBy ?? "—"}</span>
-          {c.escalated && <Chip tone="info">Store Manager tự chốt</Chip>}
+          {c.escalated && <Chip tone="info">Quản lý cửa hàng tự chốt</Chip>}
         </Space>
       ),
     },
@@ -288,7 +288,7 @@ export default function ChainCashDrawers() {
       loading={loading}
       hint={{
         id: "chain-drawer-escalated",
-        content: <>Lần chốt <b>Chờ bạn xử lý</b> là lần do chính Store Manager đứng quầy: Store Manager không tự duyệt chênh lệch của mình, nên chỉ bạn xử lý được.</>,
+        content: <>Lần chốt <b>Chờ bạn xử lý</b> là lần do chính quản lý cửa hàng đứng quầy: quản lý cửa hàng không tự duyệt chênh lệch của mình, nên chỉ bạn xử lý được.</>,
       }}
     >
       <Table<ChainDrawerCount>
@@ -317,13 +317,13 @@ export default function ChainCashDrawers() {
         <PolicyField label="Ẩn số tiền trong két khi thu ngân đếm" hint="Thu ngân không thấy két phải có bao nhiêu tiền cho tới khi nhập xong số đếm, để số đếm là số thật.">
           <Switch aria-label="Ẩn số tiền trong két khi thu ngân đếm" checked={draft.blindCount} onChange={(v) => setDraft({ ...draft, blindCount: v })} />
         </PolicyField>
-        <PolicyField label="Mức để lại gợi ý" hint="Gợi ý khi Store Manager khởi tạo két; mỗi quầy vẫn chỉnh riêng được.">
+        <PolicyField label="Mức để lại gợi ý" hint="Gợi ý khi quản lý cửa hàng khởi tạo két; mỗi quầy vẫn chỉnh riêng được.">
           <InputNumber<number> aria-label="Mức để lại gợi ý" min={0} step={50_000} value={draft.defaultKeep} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, defaultKeep: v ?? 0 })} style={{ width: 220 }} />
         </PolicyField>
-        <PolicyField label="Hạn mức chi của thu ngân" hint="Khoản chi lớn hơn mức này phải chờ Store Manager duyệt.">
+        <PolicyField label="Hạn mức chi của thu ngân" hint="Khoản chi lớn hơn mức này phải chờ quản lý cửa hàng duyệt.">
           <InputNumber<number> aria-label="Hạn mức chi của thu ngân" min={0} step={10_000} value={draft.cashierSpendLimit} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, cashierSpendLimit: v ?? 0 })} style={{ width: 220 }} />
         </PolicyField>
-        <PolicyField label="Tiền lẻ tối thiểu trong két" hint="Két còn ít hơn mức này thì thu ngân và Store Manager được báo sắp hết tiền thối.">
+        <PolicyField label="Tiền lẻ tối thiểu trong két" hint="Két còn ít hơn mức này thì thu ngân và quản lý cửa hàng được báo sắp hết tiền thối.">
           <InputNumber<number> aria-label="Tiền lẻ tối thiểu trong két" min={0} step={50_000} value={draft.minChangeFloat} formatter={vndFormatter} parser={vndParser} addonAfter="₫" onChange={(v) => setDraft({ ...draft, minChangeFloat: v ?? 0 })} style={{ width: 220 }} />
         </PolicyField>
         <PolicyField label="Lệch bao nhiêu thì tự chấp nhận" hint="Lệch trong khoảng ± này thì không cần giải trình.">
@@ -367,7 +367,7 @@ export default function ChainCashDrawers() {
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 24 }}>
         <StatCard label="Tiền mặt trong các két" value={formatVnd(totals.cash)} hint={`${data.branches.length} chi nhánh`} icon={<Wallet size={18} />} emphasis />
-        <StatCard label="Chờ bạn xử lý" value={totals.escalated} hint="lần Store Manager tự chốt" icon={<ShieldAlert size={18} />} />
+        <StatCard label="Chờ bạn xử lý" value={totals.escalated} hint="lần quản lý cửa hàng tự chốt" icon={<ShieldAlert size={18} />} />
         <StatCard label="Chênh lệch chưa xử lý" value={totals.open} hint="lần chốt két" icon={<TriangleAlert size={18} />} />
         <StatCard label="Tiền nộp về chờ nhận" value={formatVnd(totals.handover)} hint={`${totals.handoverCount} lần chốt`} icon={<HandCoins size={18} />} />
       </div>
@@ -472,7 +472,7 @@ export default function ChainCashDrawers() {
             </Descriptions.Item>
             <Descriptions.Item label="Xử lý" span={2}>
               {detail.resolution
-                ? `${RESOLUTION_LABEL[detail.resolution].label}: ${detail.resolutionNote ?? ""}${detail.resolvedBy ? ` (${detail.resolvedBy}${detail.resolvedByBrandManager ? ", Brand Manager" : ""})` : ""}`
+                ? `${RESOLUTION_LABEL[detail.resolution].label}: ${detail.resolutionNote ?? ""}${detail.resolvedBy ? ` (${detail.resolvedBy}${detail.resolvedByBrandManager ? ", quản lý toàn chuỗi" : ""})` : ""}`
                 : "—"}
             </Descriptions.Item>
           </Descriptions>

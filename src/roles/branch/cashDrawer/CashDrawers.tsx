@@ -3,7 +3,7 @@ import { Alert, App, Button, Card, Descriptions, Dropdown, Input, InputNumber, R
 import type { MenuProps } from "antd";
 import { useSearchParams } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
-import { ArrowLeft, Banknote, ClipboardCheck, HandCoins, History, MoreHorizontal, RefreshCw, TriangleAlert, Vault, Wallet } from "lucide-react";
+import { ArrowLeft, Banknote, CircleCheck, ClipboardCheck, Coins, EyeOff, HandCoins, History, Monitor, MoreHorizontal, RefreshCw, RotateCcw, TriangleAlert, Vault, Wallet } from "lucide-react";
 import { EmptyState, SectionTitle, StatCard } from "../../../components/bits";
 import FormModal from "../../../components/FormModal";
 import TableCard, { useListPaging } from "../../../components/ListPaging";
@@ -374,7 +374,10 @@ export default function CashDrawers() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 10px", minWidth: 0 }}>
-                <span style={{ fontSize: 16, fontWeight: 700 }}>{station.name}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 700 }}>
+                  <Monitor size={18} color={palette.textMuted} />
+                  {station.name}
+                </span>
                 {!station.initialized ? <Chip tone="neutral">Chưa khởi tạo két</Chip> : overdue ? <Chip tone="error">Chưa chốt két hơn 1 ngày</Chip> : <Chip tone="success">Đang dùng</Chip>}
               </div>
               {ready ? (
@@ -475,23 +478,33 @@ export default function CashDrawers() {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16, flex: 1, minHeight: 0, paddingBottom: 8 }}>
       <Card
         title="Chính sách của chuỗi"
-        extra={<span style={{ fontSize: 12.5, color: palette.textMuted }}>Brand Manager đặt</span>}
+        extra={<span style={{ fontSize: 12.5, color: palette.textMuted }}>Quản lý toàn chuỗi đặt</span>}
         style={settingsCard}
         styles={{ body: settingsBody }}
       >
-        {/* nhãn cùng bề rộng, không dấu hai chấm: các giá trị thẳng một cột */}
-        <Descriptions
-          column={1}
-          size="small"
-          colon={false}
-          styles={{ label: { width: 280, color: palette.textMuted }, content: { fontWeight: 600 } }}
-        >
-          <Descriptions.Item label="Ẩn số tiền trong két khi thu ngân đếm">{data.policy.blindCount ? "Bật" : "Tắt"}</Descriptions.Item>
-          <Descriptions.Item label="Hạn mức chi của Thu ngân">{formatVnd(data.policy.cashierSpendLimit)} / khoản</Descriptions.Item>
-          <Descriptions.Item label="Tự chấp nhận chênh lệch">±{formatVnd(data.policy.autoAcceptVariance)}</Descriptions.Item>
-          <Descriptions.Item label="Bắt đếm lại khi lệch quá">±{formatVnd(data.policy.recountThreshold)}</Descriptions.Item>
-          <Descriptions.Item label="Báo sắp hết tiền lẻ khi dưới">{formatVnd(data.policy.minChangeFloat)}</Descriptions.Item>
-        </Descriptions>
+        {/* mỗi chính sách là một ô có icon; giá trị canh lề phải */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {[
+            { icon: <EyeOff size={18} />, label: "Ẩn số tiền trong két khi thu ngân đếm", value: data.policy.blindCount ? "Đang ẩn" : "Không đang ẩn" },
+            { icon: <HandCoins size={18} />, label: "Hạn mức chi của Thu ngân", value: `${formatVnd(data.policy.cashierSpendLimit)} / khoản` },
+            { icon: <CircleCheck size={18} />, label: "Tự chấp nhận chênh lệch", value: `±${formatVnd(data.policy.autoAcceptVariance)}` },
+            { icon: <RotateCcw size={18} />, label: "Bắt đếm lại khi lệch quá", value: `±${formatVnd(data.policy.recountThreshold)}` },
+            { icon: <Coins size={18} />, label: "Báo sắp hết tiền lẻ khi dưới", value: formatVnd(data.policy.minChangeFloat) },
+          ].map((item) => (
+            <div
+              key={item.label}
+              style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", border: `1px solid ${palette.lineSubtle}`, borderRadius: 12, background: palette.surface }}
+            >
+              <span
+                style={{ width: 36, height: 36, borderRadius: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: palette.paperSubtle, color: palette.textStrong }}
+              >
+                {item.icon}
+              </span>
+              <span style={{ flex: 1, minWidth: 0, color: palette.textMuted }}>{item.label}</span>
+              <span style={{ fontWeight: 600, color: palette.textStrong, textAlign: "right", whiteSpace: "nowrap" }}>{item.value}</span>
+            </div>
+          ))}
+        </div>
       </Card>
       <Card title="Mức để lại trong két khi chốt" style={settingsCard} styles={{ body: settingsBody }}>
         <div style={{ fontSize: 12.5, color: palette.textMuted, marginBottom: 12 }}>Số tiền lẻ giữ lại cho kỳ sau; phần còn lại Thu ngân nộp về cho bạn. Đặt 0 nếu quán rút hết tiền mỗi tối.</div>
@@ -501,7 +514,16 @@ export default function CashDrawers() {
           pagination={false}
           dataSource={data.stations}
           columns={[
-            { title: "Quầy", dataIndex: "name" },
+            {
+              title: "Quầy",
+              dataIndex: "name",
+              render: (name: string) => (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <Monitor size={16} color={palette.textMuted} />
+                  {name}
+                </span>
+              ),
+            },
             {
               title: "Mức để lại",
               key: "keep",
@@ -684,7 +706,7 @@ export default function CashDrawers() {
               <div style={{ marginTop: 4 }}>{resolving.explanation ?? "Thu ngân chưa gửi giải trình."}</div>
             </Card>
             {resolving.countedBySelf ? (
-              <Alert type="warning" showIcon message="Bạn là người chốt lần này" description="Store Manager không tự duyệt chênh lệch của lần chốt do chính mình đứng quầy. Brand Manager sẽ xử lý lần chốt này." />
+              <Alert type="warning" showIcon message="Bạn là người chốt lần này" description="Quản lý cửa hàng không tự duyệt chênh lệch của lần chốt do chính mình đứng quầy. Quản lý toàn chuỗi sẽ xử lý lần chốt này." />
             ) : (
               <>
                 <Radio.Group value={resolution} onChange={(e) => setResolution(e.target.value as Resolution)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>

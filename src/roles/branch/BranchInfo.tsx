@@ -109,7 +109,7 @@ function BranchPhoto({ url, name, chainName }: { url: string | undefined; name: 
           style={{ height: PHOTO_HEIGHT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, background: palette.neutral.bg, color: palette.textMuted }}
         >
           <Store size={40} strokeWidth={1.5} />
-          <span style={{ fontSize: 13 }}>Chi nhánh chưa có ảnh. Brand Manager đặt ảnh ở trang Chi nhánh.</span>
+          <span style={{ fontSize: 13 }}>Chi nhánh chưa có ảnh. Quản lý toàn chuỗi đặt ảnh ở trang Chi nhánh.</span>
         </div>
       )}
       {/* tên chi nhánh đè lên ảnh: có ảnh thì chữ sáng trên lớp phủ tối dần xuống đáy để luôn đọc được */}

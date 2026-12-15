@@ -258,7 +258,7 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
       {!excel && (
         <PageHeader
           title="Nhập từ ảnh (AI)"
-          sub="OCR đọc chữ, AI tạo bản nháp; chỉ ghi menu sau khi Brand Manager kiểm tra và xác nhận."
+          sub="OCR đọc chữ, AI tạo bản nháp; chỉ ghi menu sau khi quản lý toàn chuỗi kiểm tra và xác nhận."
         />
       )}
       <Card variant={onImported ? "borderless" : "outlined"} style={{ borderRadius: 14, boxShadow: onImported ? "none" : undefined }} styles={{ body: { padding: onImported ? 0 : 20 } }}>

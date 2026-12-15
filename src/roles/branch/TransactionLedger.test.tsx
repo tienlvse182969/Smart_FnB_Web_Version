@@ -65,7 +65,8 @@ describe("TransactionLedger", () => {
     const spy = vi.spyOn(ledgerApi, "getBranchLedger").mockResolvedValue(LEDGER);
     mount();
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    { const el = screen.getByLabelText("Loại"); fireEvent.mouseDown((el.closest(".ant-select-selector") ?? el.closest(".ant-select")?.querySelector(".ant-select-selector") ?? el) as Element); }
+    fireEvent.click(screen.getByTestId("ledger-more-filters"));
+    { const el = await screen.findByLabelText("Loại"); fireEvent.mouseDown((el.closest(".ant-select-selector") ?? el.closest(".ant-select")?.querySelector(".ant-select-selector") ?? el) as Element); }
     fireEvent.click(await screen.findByText("Chi", { selector: ".ant-select-item-option-content" }));
     await waitFor(() => expect(spy).toHaveBeenLastCalledWith("b", expect.objectContaining({ direction: "OUTFLOW", page: 1 })));
     expect(screen.getByTestId("ledger-filtered-note")).toBeTruthy();

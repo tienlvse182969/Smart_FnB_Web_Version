@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Badge, Button, Card, DatePicker, Input, Popover, Select, Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { Info, Search, SlidersHorizontal, X } from "lucide-react";
+import { Info, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { describeApiError, modeOf, orderApi } from "../../api";
 import { useOrderRealtime } from "../../api/realtime/useOrderRealtime";
@@ -201,7 +201,17 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
         nội dung (bù padding 24 của trang) và có nền như trang để dòng cuộn qua không lộ ra phía sau.
       */}
       <StickyTop testId="order-sticky-header" onHeight={setStickyHeight}>
-        <SectionTitle large title={isChain ? "Đơn hàng" : "Tra cứu đơn"} sub={isChain ? "Đơn quầy của mọi chi nhánh trong chuỗi theo chi nhánh, mã đơn, thời gian, trạng thái và hình thức thanh toán." : "Đơn quầy của chi nhánh theo số gọi, mã đơn, thời gian, trạng thái và hình thức thanh toán"} extra={realtimeOn ? <RealtimeBadge {...realtime} /> : undefined} />
+        <SectionTitle large title={isChain ? "Đơn hàng" : "Tra cứu đơn"} sub={isChain ? "Đơn quầy của mọi chi nhánh trong chuỗi theo chi nhánh, mã đơn, thời gian, trạng thái và hình thức thanh toán." : "Đơn quầy của chi nhánh theo số gọi, mã đơn, thời gian, trạng thái và hình thức thanh toán"}
+          extra={
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+              {/* chỉ báo realtime chỉ hiện khi mất kết nối (kèm "Kết nối lại"); lúc bình thường không cần dòng chữ */}
+              {realtimeOn && realtime.status === "disconnected" && <RealtimeBadge {...realtime} />}
+              <Button icon={<RefreshCw size={15} />} loading={loading && !!data} onClick={() => void load(false)} data-testid="order-search-refresh">
+                Làm mới
+              </Button>
+            </span>
+          }
+        />
         <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }} data-testid="order-filters">
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
             {isChain && (
@@ -334,7 +344,7 @@ export default function OrderSearch({ scope = "branch" }: { scope?: "branch" | "
                 </Popover>
               </span>
             </Popover>
-            <Button type="primary" icon={<Search size={15} />} onClick={submitText} data-testid="order-search">
+            <Button type="primary" icon={<Search size={15} />} onClick={submitText} data-testid="order-search" style={{ marginLeft: "auto" }}>
               Tìm
             </Button>
           </div>

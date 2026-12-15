@@ -25,7 +25,7 @@ export const READ_ONLY_REASON = "Gói đã hết hạn — doanh nghiệp đang 
  */
 export function limitReason(resource: QuotaResource, planName: string | null, role?: RoleKey | null): string {
   if (resource === "accounts") {
-    return `Đã dùng hết tài khoản của gói. Liên hệ ${role === "manager" ? "chủ chuỗi" : "quản trị nền tảng"} để nâng gói.`;
+    return `Đã dùng hết tài khoản của gói. Liên hệ ${role === "manager" ? "quản lý toàn chuỗi" : "quản trị nền tảng"} để nâng gói.`;
   }
   return `Đã dùng hết hạn mức chi nhánh${planName ? ` của gói ${planName}` : ""}. Nâng gói để thêm.`;
 }

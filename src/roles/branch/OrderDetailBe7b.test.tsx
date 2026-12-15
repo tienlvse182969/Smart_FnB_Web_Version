@@ -181,7 +181,7 @@ describe("tên người ở khoản hoàn (#73)", () => {
         ],
       }),
     );
-    expect(screen.getByTestId("refund-requested-by").textContent).toBe("Minh Quản lý (Store Manager)");
-    expect(screen.getByTestId("refund-completed-by").textContent).toBe("Chủ chuỗi");
+    expect(screen.getByTestId("refund-requested-by").textContent).toBe("Minh Quản lý (Quản lý cửa hàng)");
+    expect(screen.getByTestId("refund-completed-by").textContent).toBe("Quản lý toàn chuỗi");
   });
 });

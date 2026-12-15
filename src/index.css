@@ -35,22 +35,68 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Hide scrollbars until scrolling */
+/* Thanh cuộn mảnh, luôn thấy được. Chrome/Edge 121+ và Firefox dùng thuộc tính chuẩn (khi có thuộc tính chuẩn thì
+   Chrome bỏ qua ::-webkit-scrollbar); Safari dùng ::-webkit-scrollbar. Không để màu trong suốt: trước đây thanh cuộn
+   bị ẩn hẳn trên mọi trang. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-*:hover::-webkit-scrollbar-thumb,
-*:focus::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--fnb-ink) 18%, transparent);
+  scrollbar-color: color-mix(in srgb, var(--fnb-ink) 22%, transparent) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-*::-webkit-scrollbar-thumb {
+*::-webkit-scrollbar-track {
   background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fnb-ink) 22%, transparent);
   border-radius: 8px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fnb-ink) 38%, transparent);
+}
+/* Spin 4 chấm nằm trong nút/ô chọn đang tải: chấm theo màu chữ của nút (antd tô chấm bằng currentColor), canh giữa dòng chữ. */
+.inline-spin { display: inline-flex; vertical-align: middle; line-height: 0; }
+.ant-spin.inline-spin { color: inherit; }
+.ant-btn .inline-spin { margin-inline-end: 2px; }
+/* Hiệu ứng biểu đồ báo cáo (ReportChart): cột mọc lên, đường tự vẽ, điểm hiện dần, hộp số liệu mờ dần. */
+.rc-bar {
+  transform-box: fill-box;
+  animation: rc-bar-grow 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: opacity 160ms ease;
+}
+.rc-line {
+  stroke-dasharray: 1;
+  animation: rc-line-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.rc-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rc-dot-pop 320ms ease-out both;
+  transition: r 140ms ease;
+}
+.rc-tooltip {
+  animation: rc-fade-in 140ms ease-out;
+}
+@keyframes rc-bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes rc-line-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes rc-dot-pop {
+  from { opacity: 0; transform: scale(0); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes rc-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-bar, .rc-line, .rc-dot, .rc-tooltip { animation: none; transition: none; }
 }
 /* Public customer-facing POS display. */
 .customer-display { --display-primary: #0f172a; --display-accent: #22c55e; width: 100%; min-height: 100vh; background: #f4f6f8; color: #172033; display: flex; flex-direction: column; }

@@ -327,7 +327,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
                 <Field label="Hết hạn">
                   {dateLabel(detail.approved.expiresAt)}
                 </Field>
-                <Field label="Tài khoản Brand Manager">
+                <Field label="Tài khoản quản lý toàn chuỗi">
                   {dash(detail.approved.ownerEmail)}
                 </Field>
               </>
@@ -640,7 +640,7 @@ function ApproveModal({
     >
       <p>
         {paidPlan ? `Người đăng ký chọn gói ${paidPlan.name}.` : "Hồ sơ chưa chọn gói trả phí: hãy chọn gói trước khi duyệt."}{" "}
-        Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản). Doanh nghiệp và Brand Manager được tạo khi kích hoạt.
+        Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản). Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
       </p>
       {paidPlan
         ? <div style={{ fontWeight: 600 }}>{paidPlan.name} · {formatVnd(paidPlan.monthlyPrice)}/tháng</div>

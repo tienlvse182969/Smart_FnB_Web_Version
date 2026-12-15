@@ -125,7 +125,8 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report());
     mount();
     await waitFor(() => expect(screen.getByTestId("report-kpi-revenue")).toBeTruthy());
-    expect(txt("section-title-large")).toBe("Tổng quan chi nhánh thử");
+    expect(txt("section-title-large")).toMatch(/^Chào buổi (sáng|trưa|chiều|tối)/);
+    expect(screen.getByText(/^Tổng quan chi nhánh thử · /)).toBeTruthy();
     expect(txt("report-updated")).toMatch(/^Cập nhật lúc \d{2}:\d{2}$/);
     expect(txt("report-kpi-revenue")).toContain("1.090.000 đ");
     expect(txt("report-kpi-revenue")).toContain("Trước hoàn tiền: 1.090.000 đ");

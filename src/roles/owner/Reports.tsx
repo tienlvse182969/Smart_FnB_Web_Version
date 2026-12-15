@@ -192,7 +192,8 @@ export default function Reports() {
     <div className="report-dashboard">
       <SectionTitle
         large
-        title={branchId === ALL_BRANCHES ? "Tổng quan chuỗi" : `Tổng quan chi nhánh ${branchName}`}
+        title={`${greetingFor(new Date().getHours())}${userName ? `, ${userName}` : ""}`}
+        sub={`${branchId === ALL_BRANCHES ? "Tổng quan chuỗi" : `Tổng quan chi nhánh ${branchName}`} · ${rangeText(range)}`}
         extra={
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
             {updatedAt && (
@@ -206,10 +207,6 @@ export default function Reports() {
           </div>
         }
       />
-      <div data-testid="greeting-title" style={{ fontSize: 13, color: palette.textMuted, margin: "-8px 0 14px" }}>
-        {greetingFor(new Date().getHours())}
-        {userName ? `, ${userName}` : ""} · {rangeText(range)}
-      </div>
 
       {branches.length > 1 && !canCompare && (
         <Alert

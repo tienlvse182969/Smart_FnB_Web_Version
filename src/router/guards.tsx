@@ -1,8 +1,9 @@
 import { Navigate } from "react-router-dom";
-import { Button } from "antd";
+import { Button, Spin } from "antd";
 import { useAppStore } from "../store";
 import type { RoleKey } from "../types";
 import { palette } from "../theme";
+import PlatformLogo from "../components/brand/PlatformLogo";
 
 const ROLE_HOME: Record<RoleKey, string> = {
   admin: "/admin",
@@ -34,19 +35,10 @@ function FullScreen({ children }: { children: React.ReactNode }) {
 function Spinner({ label }: { label: string }) {
   return (
     <FullScreen>
-      <div
-        style={{
-          width: 36,
-          height: 36,
-          border: `3px solid ${palette.line}`,
-          borderTopColor: palette.brandPrimary,
-          borderRadius: "50%",
-          animation: "spin 0.8s linear infinite",
-          margin: "0 auto 16px",
-        }}
-      />
-      <div style={{ color: palette.textMuted, fontSize: 14 }}>{label}</div>
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <PlatformLogo variant="wordmark" tone="dark" height={64} style={{ margin: "0 auto 28px" }} />
+      {/* cùng kiểu 4 chấm như mọi chỗ đang tải khác trên web */}
+      <Spin size="large" />
+      <div style={{ color: palette.textMuted, fontSize: 14, marginTop: 16 }}>{label}</div>
     </FullScreen>
   );
 }

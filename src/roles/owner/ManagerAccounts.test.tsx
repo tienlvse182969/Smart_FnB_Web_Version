@@ -65,7 +65,7 @@ describe("BR-05: Brand Manager chỉ xem Thu ngân và Pha chế", () => {
     fireEvent.click(screen.getByTestId("create-manager"));
     await screen.findByTestId("owner-invite-email");
     expect(screen.queryByLabelText("Vai trò")).toBeNull();
-    expect(screen.getByText("Mời Store Manager qua email")).toBeTruthy();
+    expect(screen.getByText("Mời quản lý cửa hàng qua email")).toBeTruthy();
   });
 
   it("tab Thu ngân & Pha chế hiện nhãn tiếng Việt và không có nút Khoá, Mở khoá, Đặt lại", async () => {

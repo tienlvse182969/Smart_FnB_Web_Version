@@ -69,12 +69,12 @@ const APPS: MobileApp[] = [
 /** Sản phẩm web dành cho người quản lý: dùng ngay trên trình duyệt, không cần cài đặt hay đăng ký thử nghiệm. */
 const WEB_APP = {
   name: "Smart F&B Manager",
-  audience: "Cho brand manager và store manager",
+  audience: "Cho quản lý toàn chuỗi và quản lý cửa hàng",
   summary:
     "Ứng dụng web quản lý chuỗi: chủ chuỗi theo dõi doanh thu và thiết lập thực đơn cho toàn chuỗi, quản lý chi nhánh điều hành quầy và nhân viên của chi nhánh mình.",
   features: [
-    "Brand manager: xem doanh thu, so sánh các chi nhánh, quản lý thực đơn, tuỳ chọn và giá toàn chuỗi",
-    "Store manager: tra cứu đơn, xử lý đơn huỷ và hoàn tiền, tạo tài khoản thu ngân và pha chế",
+    "Quản lý toàn chuỗi: xem doanh thu, so sánh các chi nhánh, quản lý thực đơn, tuỳ chọn và giá toàn chuỗi",
+    "Quản lý cửa hàng: tra cứu đơn, xử lý đơn huỷ và hoàn tiền, tạo tài khoản thu ngân và pha chế",
     "Tạo quầy, máy in và ghép màn hình phía khách cho từng chi nhánh",
   ],
   shot: {

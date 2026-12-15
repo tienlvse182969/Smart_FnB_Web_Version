@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Card, DatePicker, Segmented, Select, Table } from "antd";
+import { Alert, Badge, Button, Card, DatePicker, Popover, Segmented, Select, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { accountApi, describeApiError, ledgerApi, managerReportApi } from "../../api";
 import { paymentMethodInfo } from "../../api/modules/order/codes";
@@ -233,6 +233,8 @@ export function LedgerPanel({
   }, [load, nonce]);
 
   const change = (patch: Partial<LedgerFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreFilterCount = [filters.direction, filters.method, filters.cashierId].filter(Boolean).length;
   const summary = data?.summary;
   const tableColumns = useMemo(() => columns(orderLink, display?.format), [orderLink, display]);
 
@@ -266,47 +268,84 @@ export function LedgerPanel({
             }}
             aria-label="Khoảng ngày"
           />
-          <Select
-            data-testid="ledger-direction"
-            aria-label="Loại"
-            allowClear
-            placeholder="Loại (Thu, Chi)"
-            style={{ minWidth: 150 }}
-            value={filters.direction}
-            onChange={(v) => change({ direction: v })}
-            options={[
-              { value: "INFLOW", label: "Thu" },
-              { value: "OUTFLOW", label: "Chi" },
-            ]}
-          />
-          <Select
-            data-testid="ledger-method"
-            aria-label="Hình thức"
-            allowClear
-            placeholder="Hình thức (Tiền mặt, QR)"
-            style={{ minWidth: 190 }}
-            value={filters.method}
-            onChange={(v) => change({ method: v })}
-            options={[
-              { value: "CASH", label: "Tiền mặt" },
-              { value: "BANK_TRANSFER", label: "QR (chuyển khoản)" },
-            ]}
-          />
-          {cashiers && (
-            <Select
-              data-testid="ledger-cashier"
-              aria-label="Thu ngân"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="Thu ngân"
-              style={{ minWidth: 180 }}
-              value={filters.cashierId}
-              onChange={(v) => change({ cashierId: v })}
-              options={cashiers.map((c) => ({ value: c.id, label: c.name }))}
-            />
-          )}
-          <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => setNonce((n) => n + 1)} data-testid="ledger-refresh">
+          {/* Loại, Hình thức, Thu ngân gom vào một popup "Bộ lọc" (số trên nút = số bộ lọc đang chọn) */}
+          <Popover
+            trigger="click"
+            placement="bottomLeft"
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            content={
+              <div data-testid="ledger-more-panel" style={{ display: "grid", gap: 10, width: 240 }}>
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Loại</div>
+                  <Select
+                    data-testid="ledger-direction"
+                    aria-label="Loại"
+                    allowClear
+                    placeholder="Thu, Chi"
+                    style={{ width: "100%" }}
+                    value={filters.direction}
+                    getPopupContainer={(node) => node.parentElement ?? document.body}
+                    onChange={(v) => change({ direction: v })}
+                    options={[
+                      { value: "INFLOW", label: "Thu" },
+                      { value: "OUTFLOW", label: "Chi" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Hình thức</div>
+                  <Select
+                    data-testid="ledger-method"
+                    aria-label="Hình thức"
+                    allowClear
+                    placeholder="Tiền mặt, QR"
+                    style={{ width: "100%" }}
+                    value={filters.method}
+                    getPopupContainer={(node) => node.parentElement ?? document.body}
+                    onChange={(v) => change({ method: v })}
+                    options={[
+                      { value: "CASH", label: "Tiền mặt" },
+                      { value: "BANK_TRANSFER", label: "QR (chuyển khoản)" },
+                    ]}
+                  />
+                </div>
+                {cashiers && (
+                  <div>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 4 }}>Thu ngân</div>
+                    <Select
+                      data-testid="ledger-cashier"
+                      aria-label="Thu ngân"
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Tất cả thu ngân"
+                      style={{ width: "100%" }}
+                      value={filters.cashierId}
+                      getPopupContainer={(node) => node.parentElement ?? document.body}
+                      onChange={(v) => change({ cashierId: v })}
+                      options={cashiers.map((c) => ({ value: c.id, label: c.name }))}
+                    />
+                  </div>
+                )}
+                <Button
+                  icon={<X size={15} />}
+                  disabled={moreFilterCount === 0}
+                  onClick={() => change({ direction: undefined, method: undefined, cashierId: undefined })}
+                  data-testid="ledger-clear"
+                >
+                  Xoá bộ lọc
+                </Button>
+              </div>
+            }
+          >
+            <Badge count={moreFilterCount} size="small" offset={[-4, 4]}>
+              <Button icon={<SlidersHorizontal size={15} />} data-testid="ledger-more-filters">
+                Bộ lọc
+              </Button>
+            </Badge>
+          </Popover>
+          <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => setNonce((n) => n + 1)} data-testid="ledger-refresh" style={{ marginLeft: "auto" }}>
             Làm mới
           </Button>
         </div>

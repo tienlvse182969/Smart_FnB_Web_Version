@@ -159,7 +159,7 @@ const paymentColumns: ColumnsType<OrderPaymentRecord> = [
 ];
 
 /** Vai trò BE ghi ở khoản hoàn (BE không trả tên người): hiện bằng tiếng Việt. */
-const ROLE_LABEL: Record<string, string> = { MANAGER: "Store Manager", CASHIER: "Thu ngân", OWNER: "Chủ chuỗi", SYSTEM: "Hệ thống" };
+const ROLE_LABEL: Record<string, string> = { MANAGER: "Quản lý cửa hàng", CASHIER: "Thu ngân", OWNER: "Quản lý toàn chuỗi", SYSTEM: "Hệ thống" };
 const roleLabel = (role: string | null) => (role ? (ROLE_LABEL[role] ?? role) : "—");
 /** #73 (BE `fb7cae9`): tên người kèm vai trò, "Họ tên (Quản lý chi nhánh)"; BE không trả tên (hoặc hệ thống) thì chỉ vai trò. */
 const actorLabel = (name: string | null | undefined, role: string | null) => (name ? (role ? `${name} (${roleLabel(role)})` : name) : roleLabel(role));

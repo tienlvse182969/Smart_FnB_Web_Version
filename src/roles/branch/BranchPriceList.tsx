@@ -52,7 +52,7 @@ export default function BranchPriceList() {
   return (
     <FillHeight testId="branch-price-list">
       <StickyTop onHeight={setStickyHeight}>
-        <SectionTitle large title="Bảng giá chi nhánh" sub="Giá đang áp dụng tại chi nhánh của bạn. Chỉ chủ chuỗi (Brand Manager) đổi được giá." />
+        <SectionTitle large title="Bảng giá chi nhánh" sub="Giá đang áp dụng tại chi nhánh của bạn. Chỉ quản lý toàn chuỗi đổi được giá." />
         <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
           <Input.Search allowClear placeholder="Tìm món hoặc combo" style={{ maxWidth: 280 }} onChange={(e) => setSearch(e.target.value)} />
         </Card>
@@ -72,7 +72,7 @@ export default function BranchPriceList() {
             ) : search.trim() ? (
               "Chưa có sản phẩm nào khớp"
             ) : (
-              <EmptyState icon={<Tags size={24} />} title="Chi nhánh chưa bán món hoặc combo nào" description="Brand Manager gán món và combo cho chi nhánh ở mục Món & danh mục." />
+              <EmptyState icon={<Tags size={24} />} title="Chi nhánh chưa bán món hoặc combo nào" description="Quản lý toàn chuỗi gán món và combo cho chi nhánh ở mục Món & danh mục." />
             ),
           }}
           columns={[
