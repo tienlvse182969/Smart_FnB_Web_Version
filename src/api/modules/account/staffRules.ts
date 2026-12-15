@@ -51,7 +51,7 @@ export function validateStaffInput(input: StaffInput): string[] {
   if (!email) errors.push("Nhập email đăng nhập");
   else if (!EMAIL_PATTERN.test(email) || email.length > 255) errors.push("Email không hợp lệ");
   if (input.phone?.trim() && !PHONE_PATTERN.test(input.phone.trim())) errors.push("Điện thoại gồm 8–15 chữ số (có thể có dấu + ở đầu)");
-  if (input.role !== "CASHIER" && input.role !== "BARISTA") errors.push("Chọn vai trò Cashier hoặc Barista");
+  if (input.role !== "CASHIER" && input.role !== "BARISTA") errors.push("Chọn vai trò thu ngân hoặc pha chế");
   return errors;
 }
 

@@ -163,7 +163,7 @@ export default function Branding() {
     <div>
       <PageHeader
         title="Nhận diện thương hiệu"
-        sub="Áp dụng cho web Brand Manager và Store Manager, màn hình phía khách, màn hình gọi số, bill và phiếu số của chuỗi"
+        sub="Áp dụng cho web quản lý toàn chuỗi và quản lý cửa hàng, màn hình phía khách, màn hình gọi số, bill và phiếu số của chuỗi"
       />
       {locked && (
         <Alert
@@ -286,7 +286,7 @@ export default function Branding() {
               <LogoDot logoUrl={shownLogo} />
               <span style={{ color: textOnPrimary, fontSize: 13, fontWeight: 700 }}>{displayName || "Tên chuỗi"}</span>
             </div>
-            <div style={{ padding: "10px 16px", fontSize: 11.5, color: palette.textMuted }}>Header web Store Manager</div>
+            <div style={{ padding: "10px 16px", fontSize: 11.5, color: palette.textMuted }}>Header web quản lý cửa hàng</div>
           </Card>
 
           {/* Thanh bên + nút chính: cùng quy tắc surface/ink với web thật */}

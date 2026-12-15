@@ -28,8 +28,8 @@ export type ResetRequest = {
 
 /** Tên vai trò theo đặc tả (mục 2), không hiện mã BE. */
 export const RESET_ROLE_LABEL: Record<string, string> = {
-  MANAGER: "Store Manager",
-  OWNER: "Brand Manager",
+  MANAGER: "Quản lý cửa hàng",
+  OWNER: "Quản lý toàn chuỗi",
   PLATFORM_STAFF: "Platform Staff",
 };
 

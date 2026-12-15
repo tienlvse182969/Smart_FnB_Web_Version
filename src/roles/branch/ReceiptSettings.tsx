@@ -171,17 +171,12 @@ export default function ReceiptSettings() {
             </Form.Item>
 
             <div style={{ fontWeight: 700, margin: "8px 0 12px" }}>Mã QR đánh giá quán</div>
-            <Form.Item
-              label="Link đánh giá trên Google Maps"
-              {...field(
-                "reviewUrl",
-                "Mở Google Maps → hồ sơ quán → Chia sẻ (hoặc “Xin đánh giá” trong Google Business Profile) rồi dán link vào đây.",
-              )}
-            >
+            <Form.Item {...field("reviewUrl")}>
               <Input
                 value={input.reviewUrl}
                 onChange={set("reviewUrl")}
                 placeholder="https://g.page/r/…/review"
+                aria-label="Link đánh giá trên Google Maps"
                 inputMode="url"
                 data-testid="receipt-review-url"
                 // luôn giữ `suffix` (chỉ đổi trạng thái nút) để antd không dựng lại ô nhập và làm mất con trỏ khi đang gõ

@@ -160,7 +160,8 @@ export default function AttentionOrders() {
           sub="Lệch số tiền, hết món khi đơn đã trả, tiền về sau khi QR hết hạn hoặc sau khi đơn đã huỷ. Bấm Xử lý để xác nhận, hoàn tiền mặt hoặc làm tiếp món. Cũ nhất ở trên."
           extra={
             <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-              {realtimeOn && <RealtimeBadge {...realtime} />}
+              {/* chỉ báo realtime chỉ hiện khi mất kết nối (kèm "Kết nối lại") */}
+              {realtimeOn && realtime.status === "disconnected" && <RealtimeBadge {...realtime} />}
               <Button icon={<RefreshCw size={15} />} onClick={() => void load(false)} data-testid="attention-refresh">
                 Làm mới
               </Button>

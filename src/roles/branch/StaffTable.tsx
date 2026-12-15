@@ -1,6 +1,6 @@
-import { App, Button, Card, Input, Select, Table, Tag } from "antd";
+import { App, Button, Card, Dropdown, Input, Select, Table, Tag, Tooltip, type MenuProps } from "antd";
 import FormModal from "../../components/FormModal";
-import { KeyRound, Lock, Pencil, Plus, Unlock, Trash2, UsersRound } from "lucide-react";
+import { KeyRound, Lock, MoreHorizontal, Pencil, Plus, Unlock, Trash2, UserX, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STAFF_ROLE_LABEL, type AccountQuota, type AccountStatus, type StaffEmployee, type StaffInput, type StaffRole } from "../../types";
 import { accountApi, modeOf, showApiError } from "../../api";
@@ -13,6 +13,7 @@ import StickyTop from "../../components/StickyTop";
 import TableCard, { useListPaging } from "../../components/ListPaging";
 import { useAppStore } from "../../store";
 import ActionButton from "../../plan/ActionButton";
+import { useWriteGuard } from "../../plan/useReadOnly";
 import RemoveAccountModal from "../../components/RemoveAccountModal";
 import { palette } from "../../theme";
 import { branchTitle } from "../../lib/branchTitle";
@@ -179,7 +180,7 @@ export default function StaffTable() {
   return (
     <FillHeight>
       <StickyTop onHeight={setStickyHeight}>
-      <SectionTitle large title="Nhân viên" sub="Tài khoản Cashier và Barista của chi nhánh này" />
+      <SectionTitle large title="Nhân viên" sub="Tài khoản thu ngân và pha chế của chi nhánh này" />
       <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
       <div data-testid="staff-quota" style={{ fontSize: 13, marginBottom: 14, color: limitReached ? palette.error.text : palette.textMuted }}>
         {planUnavailable ? (
@@ -201,7 +202,7 @@ export default function StaffTable() {
           "Đang tải hạn mức…"
         )}
         <div style={{ fontSize: 12, color: palette.textSubtle }}>
-          Đếm mọi tài khoản đang hoạt động của cả doanh nghiệp (Brand Manager, Store Manager, Cashier, Barista); tài khoản đã khoá không tính.
+          Đếm mọi tài khoản đang hoạt động của cả doanh nghiệp (quản lý toàn chuỗi, quản lý cửa hàng, thu ngân, pha chế); tài khoản đã khoá không tính.
         </div>
       </div>
 
@@ -211,7 +212,7 @@ export default function StaffTable() {
           value={role ?? "all"}
           data-testid="staff-role-filter"
           onChange={(v) => setRole(v === "all" ? undefined : v)}
-          options={[{ value: "all", label: "Mọi vai trò" }, { value: "CASHIER", label: "Cashier" }, { value: "BARISTA", label: "Barista" }]}
+          options={[{ value: "all", label: "Mọi vai trò" }, { value: "CASHIER", label: "Thu ngân" }, { value: "BARISTA", label: "Pha chế" }]}
         />
         <Input.Search allowClear placeholder="Tìm theo tên, email, mã" style={{ maxWidth: 300 }} onSearch={setSearch} />
         <div style={{ marginLeft: "auto" }}>
@@ -240,7 +241,7 @@ export default function StaffTable() {
               <EmptyState
                 icon={<UsersRound size={24} />}
                 title="Chưa có nhân viên nào"
-                description="Thêm tài khoản Cashier hoặc Barista để họ đăng nhập app của chi nhánh."
+                description="Thêm tài khoản thu ngân hoặc pha chế để họ đăng nhập app của chi nhánh."
                 actionNode={
                   <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" onClick={() => setCreating(true)}>
                     Thêm nhân viên
@@ -286,38 +287,20 @@ export default function StaffTable() {
           {
             title: "",
             align: "right",
+            width: 56,
             render: (_, s) => (
-              <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                <ActionButton size="small" icon={<Pencil size={13} />} onClick={() => setEditing(s)}>
-                  Sửa
-                </ActionButton>
-                {s.email.includes("@") ? (
-                  <ActionButton size="small" disabled={s.invitationStatus === "CANCELLED" || s.status === "SUSPENDED"} icon={<KeyRound size={13} />} data-testid={`staff-resend-${s.id}`} onClick={() => confirmReset(s)}>
-                    Gửi lại email
-                  </ActionButton>
-                ) : (
-                  <Tag>Brand Manager quản mật khẩu</Tag>
-                )}
-                {canCancelInvite(s) && (
-                  <ActionButton size="small" danger data-testid={`staff-cancel-invite-${s.id}`} onClick={() => setReasonFor({ kind: "cancel-invite", staff: s })}>
-                    Huỷ lời mời
-                  </ActionButton>
-                )}
-                {s.status === "SUSPENDED" ? (
-                  <ActionButton size="small" icon={<Unlock size={13} />} consumes="accounts" data-testid={`staff-unlock-${s.id}`} onClick={() => confirmLock(s)}>
-                    Mở khoá
-                  </ActionButton>
-                ) : (
-                  <ActionButton size="small" disabled={s.invitationStatus === "CANCELLED"} icon={<Lock size={13} />} data-testid={`staff-lock-${s.id}`} onClick={() => confirmLock(s)}>
-                    Khoá
-                  </ActionButton>
-                )}
-                {(s.status === "SUSPENDED" || s.invitationStatus === "CANCELLED" || s.invitationStatus === "DEACTIVATED") && (
-                  <ActionButton size="small" danger icon={<Trash2 size={13} />} data-testid={`staff-remove-${s.id}`} onClick={() => setRemoveTarget({ id: s.id, label: `${staffName(s)} · ${s.email}` })}>
-                    Xoá
-                  </ActionButton>
-                )}
-              </div>
+              <StaffRowMenu
+                staff={s}
+                onEdit={() => setEditing(s)}
+                onResend={() => confirmReset(s)}
+                onCancelInvite={canCancelInvite(s) ? () => setReasonFor({ kind: "cancel-invite", staff: s }) : undefined}
+                onLock={() => confirmLock(s)}
+                onRemove={
+                  s.status === "SUSPENDED" || s.invitationStatus === "CANCELLED" || s.invitationStatus === "DEACTIVATED"
+                    ? () => setRemoveTarget({ id: s.id, label: `${staffName(s)} · ${s.email}` })
+                    : undefined
+                }
+              />
             ),
           },
         ]}
@@ -468,7 +451,7 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
       }
     >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 18 }}>
-        Store Manager tạo tài khoản Cashier và Barista cho chi nhánh mình. Vai trò quyết lúc tạo. Không đặt mật khẩu: nhân viên nhận email đặt mật khẩu.
+        Quản lý cửa hàng tạo tài khoản thu ngân và pha chế cho chi nhánh mình. Vai trò quyết lúc tạo. Không đặt mật khẩu: nhân viên nhận email đặt mật khẩu.
       </div>
       <Field label="Họ và tên">
         <Input data-testid="staff-name" value={fullName} maxLength={200} onChange={(e) => setFullName(e.target.value)} placeholder="VD: Nguyễn Văn An" />
@@ -485,7 +468,7 @@ function CreateDrawer({ open, branchName, onClose, onSubmit }: { open: boolean; 
           value={role}
           onChange={setRole}
           data-testid="staff-role"
-          options={[{ value: "CASHIER", label: "Cashier (thu ngân)" }, { value: "BARISTA", label: "Barista (pha chế)" }]}
+          options={[{ value: "CASHIER", label: "Thu ngân" }, { value: "BARISTA", label: "Pha chế" }]}
         />
       </Field>
       <Field label="Chi nhánh">
@@ -571,5 +554,68 @@ function EditDrawer({ staff, onClose, onSubmit }: { staff: StaffEmployee | null;
         </>
       )}
     </FormModal>
+  );
+}
+
+/**
+ * Mọi thao tác của một nhân viên gom vào một menu ⋯ (không còn hàng nút đè lên cột "Đổi mật khẩu"). Mục ghi vẫn tự khoá
+ * khi gói ở chế độ chỉ đọc hoặc hết hạn mức tài khoản (Mở khoá tiêu thụ hạn mức), kèm lý do khi rê chuột.
+ */
+function StaffRowMenu({
+  staff: s,
+  onEdit,
+  onResend,
+  onCancelInvite,
+  onLock,
+  onRemove,
+}: {
+  staff: StaffEmployee;
+  onEdit: () => void;
+  onResend: () => void;
+  onCancelInvite?: () => void;
+  onLock: () => void;
+  onRemove?: () => void;
+}) {
+  const guard = useWriteGuard();
+  const quotaGuard = useWriteGuard("accounts");
+  const label = (text: string, testId: string, reason?: string | null) => (
+    <span data-testid={testId} title={reason ?? undefined}>
+      {text}
+    </span>
+  );
+  const hasEmail = s.email.includes("@");
+  const items: MenuProps["items"] = [
+    { key: "edit", icon: <Pencil size={14} />, disabled: guard.disabled, label: label("Sửa", `staff-edit-${s.id}`, guard.reason), onClick: onEdit },
+    hasEmail
+      ? {
+          key: "resend",
+          icon: <KeyRound size={14} />,
+          disabled: guard.disabled || s.invitationStatus === "CANCELLED" || s.status === "SUSPENDED",
+          label: label("Gửi lại email", `staff-resend-${s.id}`, guard.reason),
+          onClick: onResend,
+        }
+      : { key: "resend", icon: <KeyRound size={14} />, disabled: true, label: label("Quản lý toàn chuỗi quản lý mật khẩu", `staff-resend-${s.id}`) },
+    ...(onCancelInvite
+      ? [{ key: "cancel-invite", icon: <UserX size={14} />, danger: true, disabled: guard.disabled, label: label("Huỷ lời mời", `staff-cancel-invite-${s.id}`, guard.reason), onClick: onCancelInvite }]
+      : []),
+    s.status === "SUSPENDED"
+      ? { key: "unlock", icon: <Unlock size={14} />, disabled: quotaGuard.disabled, label: label("Mở khoá", `staff-unlock-${s.id}`, quotaGuard.reason), onClick: onLock }
+      : {
+          key: "lock",
+          icon: <Lock size={14} />,
+          disabled: guard.disabled || s.invitationStatus === "CANCELLED",
+          label: label("Khoá", `staff-lock-${s.id}`, guard.reason),
+          onClick: onLock,
+        },
+    ...(onRemove
+      ? [{ type: "divider" as const }, { key: "remove", icon: <Trash2 size={14} />, danger: true, disabled: guard.disabled, label: label("Xoá", `staff-remove-${s.id}`, guard.reason), onClick: onRemove }]
+      : []),
+  ];
+  return (
+    <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items }}>
+      <Tooltip title="Thao tác">
+        <Button size="small" type="text" icon={<MoreHorizontal size={16} />} aria-label={`Thao tác với ${staffName(s)}`} data-testid={`staff-actions-${s.id}`} />
+      </Tooltip>
+    </Dropdown>
   );
 }

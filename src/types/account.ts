@@ -54,7 +54,7 @@ export type StaffAccount = Omit<ManagerAccount, "lastLoginAt"> & { role: "Cashie
  */
 export type StaffRole = "CASHIER" | "BARISTA";
 
-export const STAFF_ROLE_LABEL: Record<StaffRole, string> = { CASHIER: "Cashier", BARISTA: "Barista" };
+export const STAFF_ROLE_LABEL: Record<StaffRole, string> = { CASHIER: "Thu ngân", BARISTA: "Pha chế" };
 
 export type StaffEmployee = {
   /** `employeeId`. */

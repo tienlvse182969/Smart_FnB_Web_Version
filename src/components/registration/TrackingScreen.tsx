@@ -14,7 +14,7 @@ const BUSINESS_TYPE_TEXT = { ENTERPRISE: "Doanh nghiệp", HOUSEHOLD: "Hộ kinh
 
 /** Nội dung riêng cho từng kết cục: link sai/đã thay, và từng trạng thái cuối. */
 const CLOSED_TEXT: Record<string, { type: "success" | "info" | "warning" | "error"; title: string; body: string }> = {
-  ACTIVATED: { type: "success", title: "Hồ sơ đã được kích hoạt", body: "Doanh nghiệp của bạn đã sẵn sàng. Hãy đăng nhập bằng tài khoản Brand Manager đã được gửi qua email." },
+  ACTIVATED: { type: "success", title: "Hồ sơ đã được kích hoạt", body: "Doanh nghiệp của bạn đã sẵn sàng. Hãy đăng nhập bằng tài khoản quản lý toàn chuỗi đã được gửi qua email." },
   REJECTED: { type: "error", title: "Hồ sơ không được duyệt", body: "Lý do đã được gửi tới email của bạn. Bạn có thể nộp hồ sơ mới sau khi chuẩn bị lại giấy tờ." },
   CANCELLED: { type: "info", title: "Hồ sơ đã được hủy", body: "Hồ sơ này không còn hiệu lực. Nếu cần, bạn có thể nộp hồ sơ mới." },
   EXPIRED: { type: "warning", title: "Hồ sơ đã hết hạn", body: "Hồ sơ không được bổ sung trong 7 ngày nên đã đóng. Bạn có thể nộp hồ sơ mới." },

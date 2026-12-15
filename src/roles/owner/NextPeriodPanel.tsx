@@ -436,7 +436,7 @@ export default function NextPeriodPanel({ adapter, catalog, requireNote = false,
       >
         {candidates && keep && (
           <div style={{ display: "grid", gap: 12 }} data-testid="keep-modal">
-            <div style={{ fontSize: 13.5 }}>Hạn mức kỳ tới: <b>{limits.branchLimit} chi nhánh, {limits.accountLimit} tài khoản</b> (gồm {candidates.owners} Brand Manager, luôn được giữ).</div>
+            <div style={{ fontSize: 13.5 }}>Hạn mức kỳ tới: <b>{limits.branchLimit} chi nhánh, {limits.accountLimit} tài khoản</b> (gồm {candidates.owners} quản lý toàn chuỗi, luôn được giữ).</div>
             {keep.branchNeeded && (
               <div>
                 <b>Chi nhánh được giữ: {keepBranchIds.length}/{limits.branchLimit}</b>

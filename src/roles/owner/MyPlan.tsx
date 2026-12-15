@@ -284,7 +284,7 @@ export default function MyPlan() {
   const payWindowClosed = !!nextPreview && new Date(nextPreview.currentPeriodEndsAt).getTime() - Date.now() > 7 * 86_400_000;
 
   const accountUsageText = plan.accountUsage
-    ? `Gồm ${plan.accountUsage.owners} Brand Manager, ${plan.accountUsage.employees} nhân viên, ${plan.accountUsage.pendingInvitations} lời mời đang chờ`
+    ? `Gồm ${plan.accountUsage.owners} quản lý toàn chuỗi, ${plan.accountUsage.employees} nhân viên, ${plan.accountUsage.pendingInvitations} lời mời đang chờ`
     : null;
 
   const invoicesCard = canManageNext ? (

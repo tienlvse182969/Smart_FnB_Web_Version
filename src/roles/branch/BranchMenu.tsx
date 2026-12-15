@@ -27,7 +27,7 @@ const fold = (s: string) =>
     .replace(/đ/gi, "d")
     .toLowerCase();
 
-const OWNER_OFF_HINT = "Brand Manager đã tắt, chi nhánh không bật lại được";
+const OWNER_OFF_HINT = "Quản lý toàn chuỗi đã tắt, chi nhánh không bật lại được";
 /** Dòng bị Brand Manager tắt: nền xám, mờ (giữ như trước). */
 const ownerRowStyle = { background: palette.paperSubtle, opacity: 0.7 };
 
@@ -170,7 +170,7 @@ export default function BranchMenu() {
 
   const ownerTag = (
     <Tag style={{ marginLeft: 8 }} data-testid="owner-disabled-tag">
-      Brand Manager đã tắt
+      Quản lý toàn chuỗi đã tắt
     </Tag>
   );
 
@@ -346,7 +346,7 @@ export default function BranchMenu() {
         paging={paging}
         unit={info.unit}
         testId="branch-menu"
-        hint={{ id: "branch-menu", content: "Bật/tắt chỉ áp dụng cho chi nhánh này trong ngày. Tên, giá, ảnh do Brand Manager quản lý." }}
+        hint={{ id: "branch-menu", content: "Bật/tắt chỉ áp dụng cho chi nhánh này trong ngày. Tên, giá, ảnh do quản lý toàn chuỗi đặt." }}
       >
         <Table<Row>
           rowKey="key"

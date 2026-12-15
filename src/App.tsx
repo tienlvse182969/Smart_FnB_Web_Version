@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { App as AntApp, ConfigProvider } from "antd";
+import { App as AntApp, ConfigProvider, Spin } from "antd";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./router";
 import { BrandContext, applyThemeVars, buildTheme, resolveBrand } from "./theme";
@@ -17,6 +17,9 @@ const ANTD_LOCALE: Locale = { locale: "vi", Pagination: { items_per_page: "/ tra
 
 /** Trang công khai luôn dùng nhận diện nền tảng, kể cả khi trình duyệt đang có phiên tenant (không đụng tới phiên đó). */
 const PLATFORM_BRAND_PATHS = ["/setup-password", "/activate"];
+
+/** Biểu tượng đang tải nhỏ trong nút/ô chọn: Spin 4 chấm, chấm theo màu chữ của nút (xem .inline-spin trong index.css). */
+const INLINE_SPIN = <Spin size="small" className="inline-spin" />;
 
 export default function App() {
   const { currentUser, tenantBranding, plan, bootstrap } = useAppStore();
@@ -59,7 +62,14 @@ export default function App() {
   useLayoutEffect(() => applyThemeVars(brand), [brand]);
 
   return (
-    <ConfigProvider theme={theme} locale={ANTD_LOCALE}>
+    <ConfigProvider
+      theme={theme}
+      locale={ANTD_LOCALE}
+      // Nút và ô chọn đang tải dùng cùng kiểu 4 chấm với Spin (thay vòng tròn xoay mặc định của antd)
+      button={{ loadingIcon: INLINE_SPIN }}
+      select={{ loadingIcon: INLINE_SPIN }}
+      cascader={{ loadingIcon: INLINE_SPIN }}
+    >
       <BrandContext.Provider value={brand}>
         <AntApp>
           <RouterProvider router={router} />

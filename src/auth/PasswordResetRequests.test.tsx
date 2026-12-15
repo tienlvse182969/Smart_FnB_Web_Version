@@ -41,7 +41,7 @@ describe("PasswordResetRequests", () => {
   it("hiện tên vai trò theo đặc tả, không hiện mã BE", async () => {
     requestSpy = vi.spyOn(client, "request").mockResolvedValue([row()]);
     mount();
-    await waitFor(() => expect(screen.getByText("Store Manager")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Quản lý cửa hàng")).toBeTruthy());
     expect(screen.queryByText("MANAGER")).toBeNull();
   });
 

@@ -21,7 +21,8 @@ import StaffReasonModal from "../branch/StaffReasonModal";
 const PAGE_SIZE = 20;
 
 /** Nhãn tiếng Việt của vai trò nhân viên (Brand Manager chỉ xem, BR-05). */
-const STAFF_ROLE_VI: Record<string, string> = { CASHIER: "Thu ngân", BARISTA: "Pha chế" };
+// BE/mapper có thể trả mã (CASHIER) hoặc tên tiếng Anh (Cashier): cả hai đều hiện bằng tiếng Việt.
+const STAFF_ROLE_VI: Record<string, string> = { CASHIER: "Thu ngân", BARISTA: "Pha chế", Cashier: "Thu ngân", Barista: "Pha chế" };
 const STATUS_LABEL: Record<AccountStatus, string> = { ACTIVE: "Hoạt động", SUSPENDED: "Bị khoá", INACTIVE: "Chờ kích hoạt" };
 
 /**
@@ -64,7 +65,7 @@ export default function ManagerAccounts() {
     try {
       setData(await accountApi.listManagers(tenantId, { page, limit: PAGE_SIZE, search, status }));
     } catch (err) {
-      showApiError(message.error, err, "Không tải được danh sách Store Manager");
+      showApiError(message.error, err, "Không tải được danh sách quản lý cửa hàng");
     } finally {
       setLoading(false);
     }
@@ -165,7 +166,7 @@ export default function ManagerAccounts() {
       <StickyTop onHeight={setStickyHeight}>
       <PageHeader
         title="Tài khoản quản lý"
-        sub="Mời Store Manager qua email; xem danh sách Thu ngân và Pha chế của các chi nhánh"
+        sub="Mời quản lý cửa hàng qua email; xem danh sách Thu ngân và Pha chế của các chi nhánh"
       />
       <Card style={{ borderRadius: 14 }} styles={{ body: { padding: "8px 20px 16px" } }}>
         <Tabs
@@ -200,7 +201,7 @@ export default function ManagerAccounts() {
                     {/* nút mời nằm cùng dòng tìm kiếm/bộ lọc, đẩy sang phải */}
                     <div style={{ marginLeft: "auto" }}>
                       <ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" data-testid="create-manager" onClick={() => setAdding(true)}>
-                        Mời Store Manager
+                        Mời quản lý cửa hàng
                       </ActionButton>
                     </div>
           </div>
@@ -208,7 +209,7 @@ export default function ManagerAccounts() {
       </Card>
       </StickyTop>
       {tab === "managers" ? (
-        <TableCard paging={managerPaging} fixedSize unit="Store Manager" testId="managers" loading={loading}>
+        <TableCard paging={managerPaging} fixedSize unit="quản lý cửa hàng" testId="managers" loading={loading}>
                   <Table<ManagerAccount>
                     dataSource={data.items}
                     sticky={{ offsetHeader: stickyHeight }}
@@ -219,13 +220,13 @@ export default function ManagerAccounts() {
                     locale={{
                       emptyText:
                         search || status ? (
-                          "Chưa có Store Manager nào khớp"
+                          "Chưa có quản lý cửa hàng nào khớp"
                         ) : (
                           <EmptyState
                             icon={<UserCog size={24} />}
-                            title="Chưa có Store Manager nào"
-                            description="Mời Store Manager qua email để họ quản lý từng chi nhánh."
-                            actionNode={<ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" onClick={() => setAdding(true)}>Mời Store Manager</ActionButton>}
+                            title="Chưa có quản lý cửa hàng nào"
+                            description="Mời quản lý cửa hàng qua email để họ quản lý từng chi nhánh."
+                            actionNode={<ActionButton type="primary" icon={<Plus size={15} />} consumes="accounts" onClick={() => setAdding(true)}>Mời quản lý cửa hàng</ActionButton>}
                           />
                         ),
                     }}
@@ -335,7 +336,7 @@ export default function ManagerAccounts() {
               const { account: acc, expiresAt, emailStatus } = await accountApi.inviteAccount(tenantId, input);
               setAdding(false);
               modal.success({
-                title: "Đã tạo tài khoản Store Manager",
+                title: "Đã tạo tài khoản quản lý cửa hàng",
                 content: (
                   <div data-testid="password-setup-notice" style={{ fontSize: 13.5, lineHeight: 1.8 }}>
                     Tài khoản <b>{acc.email}</b> đang chờ đặt mật khẩu. {emailNotice(emailStatus)} Link hết hạn lúc {formatDateTime(expiresAt)}.
@@ -399,7 +400,7 @@ function AddAccountDrawer({ open, branches, onClose, onSave }: {
     finally { inFlight.current = false; setSaving(false); }
   };
   return (
-    <FormModal title="Mời Store Manager qua email" open={open} onClose={() => { if (!saving) onClose(); }} maskClosable={!saving} closable={!saving} width={420}
+    <FormModal title="Mời quản lý cửa hàng qua email" open={open} onClose={() => { if (!saving) onClose(); }} maskClosable={!saving} closable={!saving} width={420}
       footer={<ActionButton htmlType="submit" form="owner-invite-form" type="primary" loading={saving} disabled={!valid || saving} data-testid="owner-invite-submit">Gửi lời mời</ActionButton>}
     >
       <form id="owner-invite-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -436,8 +437,8 @@ function LegacyEmailDrawer({ target, onClose, onSave }: { target: { id: string; 
       }}>Gửi link đặt mật khẩu</ActionButton>
       }
     >
-      <p style={{ color: palette.textMuted, marginTop: 0 }}>Tài khoản <b>{target?.login}</b> được tạo trước khi có đăng nhập bằng email nên không nhận được link đặt mật khẩu. Nhập email thật của Store Manager: mật khẩu cũ và mọi phiên bị thu hồi, hệ thống gửi link đặt mật khẩu dùng một lần (24 giờ) tới email này.</p>
-      <Field label="Email của Store Manager">
+      <p style={{ color: palette.textMuted, marginTop: 0 }}>Tài khoản <b>{target?.login}</b> được tạo trước khi có đăng nhập bằng email nên không nhận được link đặt mật khẩu. Nhập email thật của quản lý cửa hàng: mật khẩu cũ và mọi phiên bị thu hồi, hệ thống gửi link đặt mật khẩu dùng một lần (24 giờ) tới email này.</p>
+      <Field label="Email của quản lý cửa hàng">
         <Input data-testid="legacy-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
       </Field>
       <Field label="Lý do (bắt buộc)">

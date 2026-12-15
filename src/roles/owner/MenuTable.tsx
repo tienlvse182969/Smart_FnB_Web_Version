@@ -364,7 +364,7 @@ function AssignDrawer({
       }
     >
       <div style={{ fontSize: 13, color: palette.textMuted, marginBottom: 14 }}>
-        Chọn các chi nhánh bán món này. Chi nhánh bỏ chọn sẽ ngừng bán; chi nhánh mới chọn do Store Manager bật "còn bán" mỗi ngày.
+        Chọn các chi nhánh bán món này. Chi nhánh bỏ chọn sẽ ngừng bán; chi nhánh mới chọn do quản lý cửa hàng bật "còn bán" mỗi ngày.
       </div>
       <BranchChecklist branches={branches} value={selected} onChange={setSelected} testId="item-branches" />
 

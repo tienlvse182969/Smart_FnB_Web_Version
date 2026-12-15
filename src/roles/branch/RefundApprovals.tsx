@@ -131,7 +131,7 @@ export default function RefundApprovals() {
   return (
     <FillHeight testId="refund-approvals">
       <StickyTop onHeight={setStickyHeight}>
-        <SectionTitle large title="Yêu cầu hoàn tiền" sub="Store Manager duyệt yêu cầu của Thu ngân. Thu ngân là người trả tiền mặt và xác nhận hoàn tất." />
+        <SectionTitle large title="Yêu cầu hoàn tiền" sub="Quản lý cửa hàng duyệt yêu cầu của Thu ngân. Thu ngân là người trả tiền mặt và xác nhận hoàn tất." />
         <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
             <Segmented

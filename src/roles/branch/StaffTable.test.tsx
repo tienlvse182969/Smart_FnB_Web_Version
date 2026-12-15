@@ -27,6 +27,12 @@ vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect()
 
 import StaffTable from "./StaffTable";
 
+/** Mở menu ⋯ của dòng rồi trả về mục thao tác cần bấm. */
+async function openAction(id: string, action: string) {
+  fireEvent.click(await screen.findByTestId(`staff-actions-${id}`));
+  return screen.findByTestId(`staff-${action}-${id}`);
+}
+
 const plan = (over: Partial<PlanInfo> = {}): PlanInfo => ({
   chainId: "c1",
   tier: "STANDARD",
@@ -142,7 +148,7 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     mount();
     await rowsLoaded();
     const id = await firstRowId();
-    fireEvent.click(screen.getByTestId(`staff-lock-${id}`));
+    fireEvent.click(await openAction(id, "lock"));
     await waitFor(() => expect(screen.getByTestId("staff-reason")).toBeTruthy());
     expect(document.querySelector(".ant-modal-container")?.contains(screen.getByTestId("staff-reason"))).toBe(true);
     const ok = () => screen.getByTestId("staff-reason-ok") as HTMLButtonElement;
@@ -163,7 +169,7 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     mount();
     await rowsLoaded();
     const id = await firstRowId();
-    fireEvent.click(screen.getByTestId(`staff-resend-${id}`));
+    fireEvent.click(await openAction(id, "resend"));
     await waitFor(() => expect(screen.getByTestId("staff-reason")).toBeTruthy());
     expect(document.body.textContent).toMatch(/GỬI EMAIL THẬT/);
     set("staff-reason", "Nhân viên chưa nhận được thư");
@@ -179,7 +185,7 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     mount();
     await rowsLoaded();
     const id = await firstRowId();
-    fireEvent.click(screen.getByTestId(`staff-lock-${id}`));
+    fireEvent.click(await openAction(id, "lock"));
     await waitFor(() => expect(screen.getByTestId("staff-reason")).toBeTruthy());
     set("staff-reason", "Lý do hợp lệ");
     fireEvent.click(screen.getByTestId("staff-reason-ok"));
@@ -192,9 +198,13 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     mount();
     await rowsLoaded();
     expect((screen.getByTestId("staff-add") as HTMLButtonElement).disabled).toBe(true);
-    const rowButtons = [...document.querySelectorAll(".ant-table-tbody button")] as HTMLButtonElement[];
-    expect(rowButtons.length).toBeGreaterThan(0);
-    expect(rowButtons.every((b) => b.disabled)).toBe(true);
+    // mọi thao tác nằm trong menu ⋯: mở menu của dòng đầu, mọi mục đều bị khoá
+    const trigger = document.querySelector('[data-testid^="staff-actions-"]') as HTMLElement;
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+    await waitFor(() => expect(document.querySelectorAll(".ant-dropdown-menu-item").length).toBeGreaterThan(0));
+    const items = [...document.querySelectorAll(".ant-dropdown-menu-item")];
+    expect(items.every((li) => li.classList.contains("ant-dropdown-menu-item-disabled"))).toBe(true);
   });
 
   it("đã khoá: nút Mở khoá cũng hỏi lý do và gửi active=true kèm lý do", async () => {
@@ -203,7 +213,7 @@ describe("màn Nhân viên của Manager — tài khoản thật qua email (#24)
     const spy = vi.spyOn(accountApi, "setStaffActive");
     mount();
     await rowsLoaded();
-    fireEvent.click(await screen.findByTestId(`staff-unlock-${id}`));
+    fireEvent.click(await openAction(id, "unlock"));
     await waitFor(() => expect(screen.getByTestId("staff-reason")).toBeTruthy());
     expect(within(document.body).getAllByText(/Mở khoá tài khoản/).length).toBeGreaterThan(0);
     set("staff-reason", "Quay lại làm việc");

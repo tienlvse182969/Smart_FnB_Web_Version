@@ -102,7 +102,7 @@ describe("plan real: trạng thái và hạn dùng THẬT (BE de4f55c, #38)", ()
     const plan = await planReal.getPlan("c1");
     const guard = computeWriteGuard(plan, "accounts", "manager");
     expect(guard.disabled).toBe(true);
-    expect(guard.reason).toBe("Đã dùng hết tài khoản của gói. Liên hệ chủ chuỗi để nâng gói.");
+    expect(guard.reason).toBe("Đã dùng hết tài khoản của gói. Liên hệ quản lý toàn chuỗi để nâng gói.");
     expect(computeWriteGuard(plan, "accounts", "owner").reason).toBe("Đã dùng hết tài khoản của gói. Liên hệ quản trị nền tảng để nâng gói.");
     stub(json({ subscription: SUB() }));
     expect(computeWriteGuard(await planReal.getPlan("c1"), "accounts", "manager").disabled).toBe(false);
