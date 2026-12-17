@@ -65,15 +65,18 @@ function HandoverChip({ count }: { count: DrawerCount }) {
 }
 
 function movementTitle(m: DrawerMovement) {
-  if (m.kind === "SALE") return `Thu đơn #${String(m.callNumber ?? 0).padStart(3, "0")}`;
-  if (m.kind === "REFUND") return `Hoàn đơn #${String(m.callNumber ?? 0).padStart(3, "0")}`;
+  // số đơn nằm ở cột "STT đơn" riêng, không ghép vào tên giao dịch
+  if (m.kind === "SALE") return "Thu đơn";
+  if (m.kind === "REFUND") return "Hoàn đơn";
   const base = m.kind === "CASH_IN" ? "Nạp tiền" : "Chi ra";
   return m.reason ? `${base} · ${REASON_LABEL[m.reason]}` : base;
 }
 
 const movementColumns: ColumnsType<DrawerMovement> = [
   { title: "Thời điểm", dataIndex: "at", width: 150, render: (v: string) => formatDateTime(v) },
-  { title: "Giao dịch", key: "title", render: (_, m) => movementTitle(m) },
+  // vừa đủ cho tên dài nhất ("Chi ra · Rút cất két sắt"); phần còn lại nhường cho cột ghi chú
+  { title: "Giao dịch", key: "title", width: 190, render: (_, m) => movementTitle(m) },
+  { title: "STT đơn", dataIndex: "callNumber", width: 90, render: (v: number | null) => v ?? "—" },
   { title: "Người thao tác", dataIndex: "actorName", width: 150, render: (v: string | null) => v ?? "—" },
   { title: "Ghi chú / mã đơn", key: "note", render: (_, m) => m.note ?? m.orderCode ?? "—" },
   {

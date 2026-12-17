@@ -92,7 +92,10 @@ describe("CashDrawers", () => {
     expect(within(detail).getByText("Két · Quầy 1")).toBeTruthy();
     expect(within(detail).getByText("Chi ngoài đơn")).toBeTruthy();
     expect(within(detail).getByText(/^Kỳ bắt đầu/)).toBeTruthy();
-    expect((await within(detail).findAllByText(/^Thu đơn #/)).length).toBeGreaterThan(0);
+    // số đơn ở cột "STT đơn" riêng, tên giao dịch chỉ còn "Thu đơn"
+    expect((await within(detail).findAllByText("Thu đơn")).length).toBeGreaterThan(0);
+    expect(within(detail).queryAllByText(/^Thu đơn #/)).toHaveLength(0);
+    expect(within(detail).getAllByText("STT đơn").length).toBeGreaterThan(0);
     fireEvent.click(within(detail).getByTestId("drawer-detail-back"));
     expect(await screen.findByTestId("drawer-station-st-1")).toBeTruthy();
     expect(screen.queryByTestId("drawer-detail")).toBeNull();
