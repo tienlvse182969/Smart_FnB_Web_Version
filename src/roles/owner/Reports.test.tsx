@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react"
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, expect, it, vi } from "vitest"
 import { useAppStore } from "../../store"
@@ -140,18 +140,28 @@ it("compares branches on one chart, labels months, shows chain AOV, price overri
   expect(await screen.findByTestId("branch-custom-prices")).toBeTruthy()
   expect(screen.getByTestId("branch-rank-b").textContent).toContain("1 món")
   expect(screen.getByTestId("branch-rank-a").textContent).toContain("60%")
-  // Đối soát tóm tắt của cả chuỗi; bảng chi tiết chỉ mở khi bấm "Xem chi tiết".
+  // Đối soát tóm tắt của cả chuỗi; bảng chi tiết chỉ mở khi bấm một nút mở danh sách.
   expect((await screen.findByTestId("reconcile-cash")).textContent).toContain("500.000 đ")
   expect(screen.getByTestId("reconcile-cancelled").textContent).toContain("1")
   expect(screen.queryByTestId("report-cancellations")).toBeNull()
   expect(screen.queryByTestId("ledger-by-branch")).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết" }))
+  fireEvent.click(screen.getByRole("button", { name: "Sổ giao dịch" }))
+  const details = await screen.findByRole("dialog")
+  expect(within(details).getByText("Chi tiết đối soát và đơn huỷ")).toBeTruthy()
+  expect(screen.queryByTestId("report-cancellations")).toBeNull()
   // Chi nhánh không có giao dịch vẫn là một dòng 0 đ; dòng "Tổng cộng" là tổng BE trả.
   expect(screen.getByTestId("ledger-by-branch").textContent).toContain("CN b")
   expect(screen.getByTestId("ledger-by-branch-total").textContent).toContain("500.000 đ")
+  fireEvent.click(within(details).getByRole("radio", { name: "Đơn huỷ & hoàn tiền" }))
   const cancelled = await screen.findByTestId("report-cancellations")
   expect(cancelled.textContent).toContain("Minh Lê")
   expect(cancelled.textContent).toContain("Lan")
+  expect(screen.queryByTestId("ledger-by-branch")).toBeNull()
+  fireEvent.click(within(details).getByRole("button", { name: "Close" }))
+  expect(screen.getByRole("button", { name: "Đơn huỷ & hoàn tiền" }).getAttribute("aria-expanded")).toBe("false")
+  fireEvent.click(screen.getByRole("button", { name: "Đơn huỷ & hoàn tiền" }))
+  expect(await screen.findByTestId("report-cancellations")).toBeTruthy()
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }))
   // Previous period gets the same branches and the 7 days before (default preset).
   const calls = vi.mocked(reportApi.getRevenueComparison).mock.calls.map((c) => c[0]!)
   expect(calls.length).toBe(2)

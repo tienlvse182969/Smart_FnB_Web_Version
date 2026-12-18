@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Alert, App, Button, Card, DatePicker, Segmented, Select, Skeleton, Table } from "antd"
-import { RefreshCw } from "lucide-react"
+import { ArrowRight, RefreshCw } from "lucide-react"
 import dayjs from "dayjs"
 import utc from "dayjs/plugin/utc"
 import timezone from "dayjs/plugin/timezone"
 import { Link, useSearchParams } from "react-router-dom"
+import FormModal from "../../components/FormModal"
 import { SectionTitle } from "../../components/bits"
 import { greetingFor } from "../../components/GreetingTitle"
 import NoBranchState from "./NoBranchState"
@@ -43,6 +44,12 @@ dayjs.extend(timezone)
 const ALL_BRANCHES = "__all__"
 /** Tối đa BE nhận cho một lần xem (reports.service resolveRange). */
 const MAX_RANGE_DAYS = 366
+
+const RECONCILE_TABS = [
+  { label: "Sổ giao dịch", value: "ledger" },
+  { label: "Đơn huỷ & hoàn tiền", value: "cancel" },
+] as const
+type ReconcileTab = typeof RECONCILE_TABS[number]["value"]
 
 const PRODUCT_TABS = {
   items: { label: "Món", noun: "món", columns: itemColumns<ProductRow>("revenue") },
@@ -87,8 +94,7 @@ export default function Reports() {
       ? ALL_BRANCHES
       : branches[0]?.id
   const [product, setProduct] = useState<keyof typeof PRODUCT_TABS>("items")
-  const [showDetail, setShowDetail] = useState(false)
-  const [detailTab, setDetailTab] = useState("ledger")
+  const [detailTab, setDetailTab] = useState<ReconcileTab | null>(null)
   /** "Làm mới": đổi số này thì mọi khối tải lại. */
   const [refresh, setRefresh] = useState(0)
   const userName = useAppStore((s) => s.currentUser?.name)
@@ -394,29 +400,37 @@ export default function Reports() {
             />
           )}
         </SectionState>
-        <Button style={{ marginTop: 12 }} onClick={() => setShowDetail((v) => !v)} aria-expanded={showDetail}>
-          {showDetail ? "Ẩn chi tiết" : "Xem chi tiết"}
-        </Button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+          {RECONCILE_TABS.map(({ label, value }) => (
+            <Button key={value} type={value === "ledger" ? "primary" : "default"}
+              icon={<ArrowRight size={16} aria-hidden />} iconPlacement="end"
+              aria-haspopup="dialog" aria-expanded={detailTab === value} onClick={() => setDetailTab(value)}>
+              {label}
+            </Button>
+          ))}
+        </div>
       </Card>
       </div>
 
-      {showDetail && (
-        <Card title="Chi tiết đối soát và đơn huỷ" className="dashboard-section" style={{ borderRadius: 14 }}>
-          <Segmented className="dashboard-detail-tabs" value={detailTab} onChange={setDetailTab}
-            options={[{ label: "Sổ giao dịch", value: "ledger" }, { label: "Đơn huỷ & hoàn tiền", value: "cancel" }]} />
-          <div hidden={detailTab !== "ledger"}>
-            <LedgerByBranch section={ledger} range={range} branches={scoped} single={branchId !== ALL_BRANCHES} />
-          </div>
-          <div hidden={detailTab !== "cancel"}>
-            <SectionState section={cancellations}>
-              <CancellationsSection
-                data={cancellations.data}
-                allLink={`/brand-manager/orders?${new URLSearchParams({ status: "CANCELLED", from: range.from, to: range.to, ...(branchId === ALL_BRANCHES ? {} : { branch: branchId }) })}`}
-              />
-            </SectionState>
-          </div>
-        </Card>
-      )}
+      <FormModal open={detailTab !== null} onClose={() => setDetailTab(null)} width={1160}
+        destroyOnHidden title="Chi tiết đối soát và đơn huỷ">
+        <p style={{ color: palette.textMuted, margin: "0 0 12px" }}>
+          {branchId === ALL_BRANCHES ? "Toàn chuỗi" : branchTitle(scoped[0]?.name ?? "")} · {rangeText(range)}
+        </p>
+        <Segmented<ReconcileTab> aria-label="Danh sách đối soát" className="dashboard-detail-tabs"
+          value={detailTab ?? "ledger"} onChange={setDetailTab} options={[...RECONCILE_TABS]} />
+        {detailTab === "ledger" && (
+          <LedgerByBranch section={ledger} range={range} branches={scoped} single={branchId !== ALL_BRANCHES} />
+        )}
+        {detailTab === "cancel" && (
+          <SectionState section={cancellations}>
+            <CancellationsSection
+              data={cancellations.data}
+              allLink={`/brand-manager/orders?${new URLSearchParams({ status: "CANCELLED", from: range.from, to: range.to, ...(branchId === ALL_BRANCHES ? {} : { branch: branchId }) })}`}
+            />
+          </SectionState>
+        )}
+      </FormModal>
     </div>
   )
 }
