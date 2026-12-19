@@ -2,9 +2,9 @@
  * Lượt 7.8 (QĐ 132): dải cảnh báo gói sắp hết hạn — ngày theo giờ Việt Nam, 7 ngày cuối, không hiện khi đã hết hạn/tạm ngưng.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { daysUntilExpiry, expiringSoonDays } from "./expiry";
-import ExpiringBanner from "./ExpiringBanner";
+import ExpiringBanner, { dismissKey } from "./ExpiringBanner";
 import { useAppStore } from "../store";
 
 vi.stubGlobal(
@@ -50,9 +50,12 @@ describe("expiringSoonDays", () => {
 });
 
 describe("ExpiringBanner", () => {
-  const setPlan = (status: string, expiresAt: string | null) =>
-    act(() => useAppStore.setState({ plan: { chainId: "c", tier: "STANDARD", planName: "Demo", status, expiresAt, limits: [], features: {}, source: { limits: "real", features: "real" } } as never }));
-  afterEach(() => act(() => useAppStore.setState({ plan: null })));
+  const setPlan = (status: string, expiresAt: string | null, extra: Record<string, unknown> = {}) =>
+    act(() => useAppStore.setState({ chainId: "c", plan: { chainId: "c", tier: "STANDARD", planName: "Demo", status, expiresAt, limits: [], features: {}, source: { limits: "real", features: "real" }, ...extra } as never }));
+  afterEach(() => {
+    act(() => useAppStore.setState({ plan: null }));
+    window.localStorage.clear();
+  });
 
   it("còn 3 ngày: hiện số ngày, ngày hết hạn dd/MM/yyyy và hướng dẫn gia hạn", () => {
     setPlan("active", "2026-10-16T02:00:00.000Z");
@@ -77,4 +80,29 @@ describe("ExpiringBanner", () => {
       unmount();
     }
   });
+
+  it("đã thanh toán kỳ tới (paidUpcomingStartsAt): không hiện dù hạn kỳ hiện tại còn 3 ngày", () => {
+    setPlan("active", "2026-10-16T02:00:00.000Z", { paidUpcomingStartsAt: "2026-10-16T02:00:00.000Z" });
+    render(<ExpiringBanner now={NOW} />);
+    expect(screen.queryByTestId("expiring-banner")).toBeNull();
+  });
+
+  it("đóng được: ẩn tới hết ngày (giờ VN), hôm sau hiện lại", () => {
+    setPlan("active", "2026-10-16T02:00:00.000Z");
+    const { unmount } = render(<ExpiringBanner now={NOW} />);
+    fireEvent.click(screen.getByRole("button", { name: /close/i }));
+    expect(screen.queryByTestId("expiring-banner")).toBeNull();
+    expect(window.localStorage.getItem(dismissKey("c", "2026-10-16T02:00:00.000Z"))).toBe("2026-10-13");
+    unmount();
+
+    render(<ExpiringBanner now={NOW} />);
+    expect(screen.queryByTestId("expiring-banner")).toBeNull();
+    cleanupAndRenderNextDay();
+  });
 });
+
+function cleanupAndRenderNextDay() {
+  document.body.innerHTML = "";
+  render(<ExpiringBanner now={NOW + 24 * 3600 * 1000} />);
+  expect(screen.getByTestId("expiring-banner").textContent).toMatch(/còn 2 ngày/);
+}
