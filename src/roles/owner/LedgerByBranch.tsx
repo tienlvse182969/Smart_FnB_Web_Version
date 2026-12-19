@@ -101,7 +101,7 @@ export default function LedgerByBranch({ section, range, branches, single }: {
         }
         locale={{ emptyText: <span style={{ color: palette.textMuted }}>{error ? "Không tải được sổ giao dịch" : "Không có giao dịch trong khoảng ngày này"}</span> }}
       />
-      <FormModal open={open !== null} onClose={() => setOpen(null)} width={960} destroyOnHidden title={open ? `Sổ giao dịch — ${branchTitle(open.name)}` : ""}
+      <FormModal open={open !== null} onClose={() => setOpen(null)} width={1160} destroyOnHidden title={open ? `Sổ giao dịch — ${branchTitle(open.name)}` : ""}
       >
         {open && (
           <LedgerPanel
@@ -109,6 +109,7 @@ export default function LedgerByBranch({ section, range, branches, single }: {
             initialRange={[range.from, range.to]}
             orderLink={(e) => (e.orderId ? `/brand-manager/orders/${e.orderId}` : null)}
             display={DISPLAY}
+            fitTable
           />
         )}
       </FormModal>

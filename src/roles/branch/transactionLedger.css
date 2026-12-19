@@ -1,0 +1,58 @@
+.ledger-fit-panel {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.ledger-fit-table .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+
+.ledger-fit-table .ant-table-tbody .ant-table-cell {
+  vertical-align: top;
+}
+
+@container (width < 780px) {
+  .ledger-fit-table .ant-table table,
+  .ledger-fit-table .ant-table-tbody {
+    display: block;
+  }
+
+  .ledger-fit-table colgroup {
+    display: none;
+  }
+
+  .ledger-fit-table .ant-table-thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ledger-fit-table .ant-table-tbody > tr.ant-table-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 4px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+  }
+
+  .ledger-fit-table .ant-table-tbody > tr.ant-table-row > .ant-table-cell {
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    text-align: start !important;
+  }
+
+  .ledger-fit-table .ant-table-row > [data-column-label]::before {
+    display: block;
+    color: var(--ant-color-text-secondary);
+    font-size: 12px;
+    content: attr(data-column-label);
+  }
+
+  .ledger-fit-table .ant-table-placeholder,
+  .ledger-fit-table .ant-table-placeholder > td {
+    display: block;
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type HTMLAttributes } from "react";
 import { Alert, Badge, Button, Card, DatePicker, Popover, Segmented, Select, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -15,6 +15,7 @@ import { useAppStore } from "../../store";
 import { palette } from "../../theme";
 import type { Ledger, LedgerDirection, LedgerEntry, LedgerSummary } from "../../types";
 import { Chip } from "../admin/adminUi";
+import "./transactionLedger.css";
 
 const DAY = "YYYY-MM-DD";
 
@@ -83,6 +84,18 @@ const columns = (orderLink?: OrderLink, format?: (v: number) => string): Columns
   { title: "Người thao tác", dataIndex: "actorName", width: 150, render: (v: string | null) => v ?? "—" },
   { title: "Ghi chú", dataIndex: "note", render: (v: string | null) => v ?? "—" },
 ];
+
+const dialogColumnWidths: Record<string, string> = {
+  occurredAt: "14%",
+  direction: "6%",
+  method: "12%",
+  sourceType: "19%",
+  amount: "11%",
+  orderCode: "13%",
+  callNumber: "6%",
+  actorName: "10%",
+  note: "9%",
+};
 
 export function SummaryRow({ summary, display }: { summary: LedgerSummary; display?: LedgerDisplay }) {
   const tiles: { key: keyof LedgerSummary; label: string; emphasis?: boolean }[] = [
@@ -183,6 +196,7 @@ export function LedgerPanel({
   crossCheck = false,
   stickyHeader,
   display,
+  fitTable = false,
 }: {
   branchId: string;
   orderLink?: OrderLink;
@@ -192,6 +206,7 @@ export function LedgerPanel({
   /** Tuỳ chọn: nội dung (tiêu đề trang) đặt cùng bộ lọc trong khối dính đầu trang. Bỏ trống = hành vi cũ, bộ lọc không dính. */
   stickyHeader?: ReactNode;
   display?: LedgerDisplay;
+  fitTable?: boolean;
 }) {
   const [filters, setFilters] = useState<LedgerFilters>(() => ({ range: initialRange ?? [todayInVn(), todayInVn()], page: 1, pageSize: 50 }));
   const [data, setData] = useState<Ledger | null>(null);
@@ -236,10 +251,18 @@ export function LedgerPanel({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreFilterCount = [filters.direction, filters.method, filters.cashierId].filter(Boolean).length;
   const summary = data?.summary;
-  const tableColumns = useMemo(() => columns(orderLink, display?.format), [orderLink, display]);
+  const tableColumns = useMemo(() => {
+    const ledgerColumns = columns(orderLink, display?.format);
+    if (!fitTable) return ledgerColumns;
+    return ledgerColumns.map((column) => ({
+      ...column,
+      width: "dataIndex" in column ? dialogColumnWidths[String(column.dataIndex)] : undefined,
+      onCell: () => ({ "data-column-label": column.title } as HTMLAttributes<HTMLElement>),
+    }));
+  }, [orderLink, display, fitTable]);
 
   return (
-    <div data-testid="ledger-panel" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+    <div data-testid="ledger-panel" className={fitTable ? "ledger-fit-panel" : undefined} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <FilterWrap header={stickyHeader}>
       <Card style={{ borderRadius: 14, marginBottom: stickyHeader ? 0 : 16 }} styles={{ body: { padding: 16 } }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
@@ -387,12 +410,14 @@ export function LedgerPanel({
         }}
       >
         <Table<LedgerEntry>
-          size="middle"
+          className={fitTable ? "ledger-fit-table" : undefined}
+          size={fitTable ? "small" : "middle"}
+          tableLayout={fitTable ? "fixed" : undefined}
           rowKey="id"
           loading={loading}
           dataSource={data?.items ?? []}
           columns={tableColumns}
-          scroll={{ x: 960 }}
+          scroll={fitTable ? undefined : { x: 960 }}
           pagination={false}
           locale={{ emptyText: <span style={{ color: palette.textMuted }}>{error ? "Không tải được sổ giao dịch" : "Không có giao dịch trong khoảng ngày này"}</span> }}
         />
