@@ -16,6 +16,9 @@ import { formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { Chip } from "./adminUi";
 
+/** Gói dùng thử do BE tự chép hạn mức từ gói BASIC và tự bật (`getTrialPlan`); BE từ chối mọi lần sửa tay. */
+const isAutoPlan = (plan: Pick<ServicePlan, "code">) => plan.code === "TRIAL";
+
 /**
  * PA-04: quản lý gói (real qua /admin/service-plans). Số liệu (giá, hạn mức) do Admin nhập, không có số mặc định viết cứng (CC-01).
  * `maxTables` là v7 nhưng BE còn bắt buộc → ẩn, gửi giá trị nhỏ nhất BE chấp nhận (xem admin/real.ts). Hai cờ gói
@@ -28,6 +31,7 @@ export default function PlansTable() {
   const [editing, setEditing] = useState<ServicePlan | "new" | null>(null);
   const [stickyHeight, setStickyHeight] = useState(0);
   const { pageItems, paging } = useListPaging(plans);
+  const autoPlan = editing && editing !== "new" && isAutoPlan(editing) ? editing : null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,7 +88,7 @@ export default function PlansTable() {
         columns={[
           { title: "Gói", dataIndex: "name", render: (v: string) => <span style={{ fontWeight: 600 }}>{v}</span> },
           { title: "Mã", dataIndex: "code" },
-          { title: "Cấp", render: (_, r) => <TierLabel code={r.code} /> },
+          { title: "Cấp", render: (_, r) => (isAutoPlan(r) ? "Theo gói Cơ bản" : <TierLabel code={r.code} />) },
           { title: "Giá / tháng", dataIndex: "monthlyPrice", align: "right", render: (v: number) => formatVnd(v) },
           { title: "Chi nhánh tối đa", dataIndex: "maxBranches", align: "right" },
           { title: "Tài khoản tối đa", dataIndex: "maxAccounts", align: "right" },
@@ -92,13 +96,14 @@ export default function PlansTable() {
           { title: "Gói tài khoản", render: (_, r) => (r.extraAccountPackEnabled && r.extraAccountPackPrice > 0 ? `${r.accountPackSize} TK · ${formatVnd(r.extraAccountPackPrice)} · tối đa ${r.maxAccountPacks}` : "Không bán") },
           { title: "Nhận diện", dataIndex: "brandingEnabled", align: "center", render: (v: boolean) => (v ? <Check size={14} color={palette.success.text} /> : <Minus size={14} color={palette.textSubtle} />) },
           { title: "So sánh chi nhánh", dataIndex: "multiBranchComparisonEnabled", align: "center", render: (v: boolean) => (v ? <Check size={14} color={palette.success.text} /> : <Minus size={14} color={palette.textSubtle} />) },
-          { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean) => <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip> },
+          { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean, r) => (isAutoPlan(r) ? <Chip tone="info">Tự động</Chip> : <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip>) },
         ]}
       />
       </TableCard>
 
+      <AutoPlanInfo plan={autoPlan} basic={plans.find((p) => p.code === "BASIC") ?? null} onClose={() => setEditing(null)} />
       <PlanDrawer
-        plan={editing}
+        plan={autoPlan ? null : editing}
         onClose={() => setEditing(null)}
         onSave={(input) =>
           // Mọi thao tác ghi đều qua hộp xác nhận; đóng drawer + nạp lại chỉ khi lưu xong.
@@ -146,6 +151,29 @@ export default function PlansTable() {
 function TierLabel({ code }: { code: string }) {
   const tier = tierFromCode(code);
   return tier ? <>{PLAN_TIER_LABEL[tier]}</> : <span style={{ color: palette.textSubtle }}>Chưa xếp cấp</span>;
+}
+
+/** Gói dùng thử: chỉ xem, giải thích vì sao không sửa được và phải sửa ở đâu. */
+function AutoPlanInfo({ plan, basic, onClose }: { plan: ServicePlan | null; basic: ServicePlan | null; onClose: () => void }) {
+  const basicName = basic?.name ?? "BASIC";
+  return (
+    <FormModal title={plan?.name ?? "Gói dùng thử"} open={!!plan} onClose={onClose} width={420}>
+      <div data-testid="auto-plan-info" style={{ display: "grid", gap: 12, fontSize: 13.5, lineHeight: 1.7 }}>
+        <p style={{ margin: 0 }}>
+          Gói này do hệ thống quản lý nên không sửa hay bật, tắt bán được. Mỗi lần có khách kích hoạt dùng thử, hệ thống lấy hạn mức và tính năng từ gói <b>{basicName}</b>.
+        </p>
+        <p style={{ margin: 0 }}>Trang bảng giá và form đăng ký chỉ hiện gói trả phí. Khách chọn dùng thử sau khi hồ sơ được duyệt.</p>
+        <p style={{ margin: 0 }}>
+          Muốn đổi hạn mức dùng thử, hãy sửa gói <b>{basicName}</b>.
+        </p>
+        {!basic?.isActive && (
+          <p data-testid="auto-plan-basic-off" style={{ color: palette.error.text, margin: 0 }}>
+            Gói {basicName} đang ngừng bán nên khách chưa kích hoạt dùng thử được.
+          </p>
+        )}
+      </div>
+    </FormModal>
+  );
 }
 
 const CODE_PATTERN = /^[A-Z0-9_]{2,50}$/;
