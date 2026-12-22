@@ -25,17 +25,17 @@ export interface StatusInfo {
 const other = (code: string): StatusInfo => ({ label: `Khác (${code})`, tone: "neutral", known: false });
 const known = (label: string, tone: StatusColorKey): StatusInfo => ({ label, tone, known: true });
 
-/** Đơn (5.3). Đơn quầy v9: CONFIRMED = đã chốt, chờ trả; SUBMITTED = đã trả, chờ pha; DELIVERED = pha chế bấm Đã giao (Hoàn tất). */
+/** Đơn (5.3), mỗi trạng thái một màu riêng. Đơn quầy v9: CONFIRMED = đã chốt, chờ trả; SUBMITTED = đã trả, chờ pha; DELIVERED = pha chế bấm Đã giao (Hoàn tất). */
 const ORDER_STATUS: Record<(typeof ORDER_STATUS_CODES)[number], StatusInfo> = {
   PENDING: other("PENDING"),
   SUBMITTED: known("Đã thanh toán", "info"),
   CONFIRMED: known("Chờ thanh toán", "warning"),
   PREPARING: known("Đang pha", "purple"),
-  READY: known("Sẵn sàng", "success"),
+  READY: known("Sẵn sàng", "teal"),
   SERVED: other("SERVED"),
-  COMPLETED: known("Hoàn tất", "neutral"),
-  DELIVERED: known("Hoàn tất", "neutral"),
-  CANCELLED: known("Đã huỷ", "neutral"),
+  COMPLETED: known("Hoàn tất", "success"),
+  DELIVERED: known("Hoàn tất", "success"),
+  CANCELLED: known("Đã huỷ", "rose"),
   // Webhook/Kiểm tra lại báo số tiền khác tổng đơn (BR-28): đơn chờ Manager xử lý. Tông đỏ theo BR-42.
   REQUIRES_ATTENTION: known("Cần xử lý", "error"),
 };
@@ -224,13 +224,14 @@ export function orderListStatusInfo(
   const refunds = order.refunds ?? [];
   if (order.status === "CANCELLED") {
     if (refunds.some((r) => r.status === "PENDING")) return known("Đã huỷ · chờ hoàn tiền", "warning");
-    if (refunds.length > 0) return known("Đã huỷ · đã hoàn tiền", "neutral");
-    if (order.paymentStatus === "PAID") return known("Đã huỷ sau khi thanh toán", "neutral");
-    return known("Đã huỷ", "neutral");
+    if (refunds.length > 0) return known("Đã huỷ · đã hoàn tiền", "rose");
+    if (order.paymentStatus === "PAID") return known("Đã huỷ sau khi thanh toán", "rose");
+    return known("Đã huỷ", "rose");
   }
   if (order.status === "CONFIRMED" && order.paymentStatus === "UNPAID") {
     const pay = orderPaymentInfo(order, now);
-    return pay.label === "Khởi tạo" ? known("Chờ thanh toán", "warning") : known(`Chờ thanh toán · ${pay.label}`, pay.tone);
+    // QR hết hạn thì đơn vẫn đang chờ khách trả: giữ màu vàng của "Chờ thanh toán", không dùng xám.
+    return pay.label === "Khởi tạo" ? known("Chờ thanh toán", "warning") : known(`Chờ thanh toán · ${pay.label}`, pay.tone === "neutral" ? "warning" : pay.tone);
   }
   return orderStatusInfo(order.status);
 }

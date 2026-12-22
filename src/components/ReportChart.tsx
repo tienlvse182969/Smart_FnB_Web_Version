@@ -60,6 +60,7 @@ export default function ReportChart({
   minWidth?: number
   pointWidth?: number
 }) {
+  const [focusedSeries, setFocusedSeries] = useState<string | null>(null)
   const [active, setActive] = useState<number | null>(null)
   const [pointerY, setPointerY] = useState<number | null>(null)
   const container = useRef<HTMLElement>(null)
@@ -80,6 +81,7 @@ export default function ReportChart({
   }, [active, points.length])
   if (!points.length) return <p>Chưa có dữ liệu trong kỳ.</p>
   const multi = !!series?.length
+  const highlighted = series?.some((s) => s.key === focusedSeries) ? focusedSeries : null
   // Một mốc thì đường không có hướng: vẽ cột để không gây hiểu nhầm là "xu hướng".
   const mode = !multi && points.length === 1 ? "bar" : requestedMode
   const values = multi ? series!.flatMap((s) => s.values) : points.map((p) => p.value)
@@ -145,12 +147,14 @@ export default function ReportChart({
   return (
     <figure ref={container} style={{ margin: "12px 0 0" }} aria-label={title}>
       {multi && (
-        <div data-testid="chart-legend" style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 12.5, marginBottom: 4 }}>
+        <div data-testid="chart-legend" style={{ display: "flex", flexWrap: "wrap", gap: "4px 6px", fontSize: 12.5, marginBottom: 4 }}>
           {series!.map((s, i) => (
-            <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <button type="button" key={s.key} aria-pressed={highlighted === s.key}
+              onClick={() => setFocusedSeries(highlighted === s.key ? null : s.key)}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 8px", borderRadius: 6, cursor: "pointer", background: highlighted === s.key ? "#eef2ff" : "transparent" }}>
               <span aria-hidden style={{ width: 14, height: 3, borderRadius: 2, background: seriesColor(i) }} />
               {s.name}
-            </span>
+            </button>
           ))}
         </div>
       )}
@@ -193,7 +197,7 @@ export default function ReportChart({
             <g key={animKey}>
             {multi
               ? series!.map((s, si) => (
-                  <g key={s.key} data-series={s.key} pointerEvents="none">
+                  <g key={s.key} data-series={s.key} opacity={highlighted && highlighted !== s.key ? 0.2 : 1} pointerEvents="none">
                     <polyline className="rc-line" pathLength={1} style={{ animationDelay: `${si * 90}ms` }} fill="none" stroke={seriesColor(si)} strokeWidth={2} strokeLinejoin="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
                     {s.values.map((v, i) => (
                       <circle

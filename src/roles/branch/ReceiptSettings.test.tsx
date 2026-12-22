@@ -52,15 +52,27 @@ describe("ReceiptSettings (BM-08)", () => {
     );
   });
 
-  it("link không phải Google Maps: báo lỗi, không có QR và không cho lưu", async () => {
+  it("link không phải https: báo lỗi, không có QR và không cho lưu", async () => {
     vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
     mount();
-    fireEvent.change(await screen.findByTestId("receipt-review-url"), { target: { value: "https://example.com/review" } });
+    fireEvent.change(await screen.findByTestId("receipt-review-url"), { target: { value: "http://example.com/review" } });
 
-    expect(screen.getByText(/Hãy dán link https của Google Maps/)).toBeTruthy();
+    expect(screen.getByText(/Hãy dán link đầy đủ, bắt đầu bằng https/)).toBeTruthy();
     expect(screen.queryByTestId("preview-review-qr")).toBeNull();
     expect((screen.getByTestId("receipt-save") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId("receipt-review-open").getAttribute("href")).toBeNull();
+  });
+
+  it("link Facebook: hiện QR, mở thử được và cho lưu", async () => {
+    const url = "https://www.facebook.com/profile.php?id=61597789108426";
+    vi.spyOn(receiptSettingsApi, "getReceiptSettings").mockResolvedValue({ ...EMPTY_RECEIPT_SETTINGS });
+    mount();
+    fireEvent.change(await screen.findByTestId("receipt-review-url"), { target: { value: url } });
+
+    expect(screen.queryByText(/Hãy dán link/)).toBeNull();
+    expect(screen.getByTestId("preview-review-qr")).toBeTruthy();
+    expect((screen.getByTestId("receipt-save") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId("receipt-review-open").getAttribute("href")).toBe(url);
   });
 
   it("cuối bill luôn có dòng Powered by Smart F&B Platform, sau lời nhắn của quán", async () => {

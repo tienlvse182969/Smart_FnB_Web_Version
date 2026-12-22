@@ -42,9 +42,9 @@ describe("nhãn trạng thái: map ĐỦ mọi giá trị enum của BE (schema.
     ]);
     expect(orderStatusInfo("REQUIRES_ATTENTION")).toMatchObject({ label: "Cần xử lý", tone: "error", known: true });
     expect(orderStatusInfo("PENDING").known).toBe(false);
-    expect(orderStatusInfo("DELIVERED")).toMatchObject({ known: true, tone: "neutral" });
+    expect(orderStatusInfo("DELIVERED")).toMatchObject({ known: true, tone: "success" });
     expect(orderStatusInfo("CONFIRMED").tone).toBe("warning");
-    expect(orderStatusInfo("READY").tone).toBe("success");
+    expect(orderStatusInfo("READY").tone).toBe("teal");
   });
 
   it("dòng món (5.4)", () => {

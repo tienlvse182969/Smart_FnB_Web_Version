@@ -8,14 +8,14 @@ import { SEMANTIC, type SemanticKey } from "./tokens";
 export { SEMANTIC as STATUS_COLORS };
 export type StatusColorKey = SemanticKey;
 
-/** Đơn — mục 5.3. */
+/** Đơn — mục 5.3. Mỗi trạng thái một màu riêng; đỏ chỉ dành cho việc cần xử lý (BR-42). */
 export const ORDER_STATUS_COLOR = {
   pendingPayment: "warning", // Chờ thanh toán
   paid: "info", // Đã thanh toán
   preparing: "purple", // Đang pha
-  ready: "success", // Sẵn sàng (đã gọi số)
-  completed: "neutral", // Hoàn tất
-  cancelled: "neutral", // Đã huỷ
+  ready: "teal", // Sẵn sàng (đã gọi số)
+  completed: "success", // Hoàn tất
+  cancelled: "rose", // Đã huỷ
   needsAttention: "error", // Cần xử lý
 } as const satisfies Record<string, StatusColorKey>;
 

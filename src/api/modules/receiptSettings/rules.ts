@@ -29,10 +29,14 @@ export interface ReceiptSettingsInput {
 
 export type ReceiptSettingsErrors = Partial<Record<keyof ReceiptSettingsInput, string>>;
 
-const GOOGLE_SHORT_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "g.page", "g.co"]);
+/** Tên miền công khai (facebook.com, g.page, quan.vn…); không nhận localhost, địa chỉ IP. */
+const PUBLIC_HOST = /^([a-z0-9_-]+\.)+[a-z][a-z0-9-]+$/;
 
-/** Link đánh giá phải là https của Google (Maps, Business Profile, link rút gọn của Google). */
-export function isGoogleReviewUrl(value: string): boolean {
+/**
+ * Link đánh giá: mọi trang https công khai (Google Maps, Facebook, TikTok, web riêng của quán…), cùng quy tắc với BE
+ * `normalizeReviewUrl`. Không nhận link kèm tài khoản (`https://google.com@trang-la.com`) vì nhìn như dẫn tới trang khác.
+ */
+export function isReviewUrl(value: string): boolean {
   let url: URL;
   try {
     url = new URL(value.trim());
@@ -40,8 +44,7 @@ export function isGoogleReviewUrl(value: string): boolean {
     return false;
   }
   if (url.protocol !== "https:") return false;
-  const host = url.hostname.toLowerCase();
-  return GOOGLE_SHORT_HOSTS.has(host) || /^([a-z0-9-]+\.)*google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
+  return !url.username && !url.password && PUBLIC_HOST.test(url.hostname.toLowerCase());
 }
 
 /**
@@ -75,8 +78,8 @@ export function validateReceiptSettings(input: ReceiptSettingsInput): ReceiptSet
     errors.wifiPassword = "Mật khẩu wifi chỉ gồm chữ không dấu, số và ký hiệu bàn phím để máy in in đúng.";
   }
   if (reviewUrl) {
-    if (!isGoogleReviewUrl(reviewUrl)) {
-      errors.reviewUrl = "Hãy dán link https của Google Maps (ví dụ https://g.page/r/…/review hoặc https://maps.app.goo.gl/…).";
+    if (!isReviewUrl(reviewUrl)) {
+      errors.reviewUrl = "Hãy dán link đầy đủ, bắt đầu bằng https:// (Google Maps, Facebook, TikTok hoặc trang đánh giá khác).";
     } else if (new URL(reviewUrl).href.length > RECEIPT_LIMITS.reviewUrl) {
       errors.reviewUrl = `Link đánh giá tối đa ${RECEIPT_LIMITS.reviewUrl} ký tự.`;
     }

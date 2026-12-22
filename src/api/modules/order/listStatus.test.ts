@@ -21,6 +21,14 @@ describe("orderListStatusInfo — một nhãn cho mỗi đơn", () => {
     expect(orderListStatusInfo({ status: "CONFIRMED", paymentStatus: "UNPAID", payments: [qr("EXPIRED")] }, now).label).toBe("Chờ thanh toán · QR hết hạn");
   });
 
+  it("mỗi trạng thái đơn một màu riêng, không trạng thái nào màu xám", () => {
+    const unpaid = { status: "CONFIRMED", paymentStatus: "UNPAID", payments: [] };
+    const tones = [unpaid, ...["SUBMITTED", "PREPARING", "READY", "DELIVERED", "CANCELLED", "REQUIRES_ATTENTION"].map((status) => ({ status, paymentStatus: "PAID", payments: [] }))].map((o) => orderListStatusInfo(o).tone);
+    expect(new Set(tones).size).toBe(tones.length);
+    expect(tones).not.toContain("neutral");
+    expect(orderListStatusInfo({ ...unpaid, payments: [qr("EXPIRED")] }).tone).toBe("warning");
+  });
+
   it("các trạng thái khác giữ nhãn trạng thái đơn", () => {
     expect(orderListStatusInfo({ status: "SUBMITTED", paymentStatus: "PAID", payments: [] }).label).toBe("Đã thanh toán");
     expect(orderListStatusInfo({ status: "DELIVERED", paymentStatus: "PAID", payments: [] }).label).toBe("Hoàn tất");

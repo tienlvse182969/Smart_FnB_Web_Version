@@ -53,6 +53,12 @@ describe("ReportChart hover", () => {
     expect(tip.startsWith("10/11")).toBe(true);
     expect(tip.indexOf("Smart q10")).toBeLessThan(tip.indexOf("Smart q8"));
     expect(tip).toContain("140.000 ₫");
+    const toggle = screen.getByRole("button", { name: "Smart q10" });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(svg.querySelector('[data-series="q8"]')?.getAttribute("opacity")).toBe("0.2");
+    fireEvent.click(toggle);
+    expect(svg.querySelector('[data-series="q8"]')?.getAttribute("opacity")).toBe("1");
   });
 
   it("is keyboard friendly: one tab stop, arrows move between points, Escape closes", () => {

@@ -41,7 +41,7 @@ export {
 } from "./modules/receiptSettings";
 export {
   hasNonAscii,
-  isGoogleReviewUrl,
+  isReviewUrl,
   RECEIPT_LIMITS,
   validateReceiptSettings,
   wifiQrPayload,

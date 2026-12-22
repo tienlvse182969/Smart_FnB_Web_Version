@@ -175,11 +175,11 @@ export function paymentColumns(payments: ManagerReportPayment[]): ColumnsType<Ma
     { title: "Số khoản", dataIndex: "paymentCount", align: "right", render: (v: number) => formatCount(v) },
     { title: "Đã hoàn", dataIndex: "refundAmount", align: "right", render: (v: number | undefined) => (v === undefined ? "Chưa có dữ liệu" : formatDong(v)) },
     {
-      title: amountTitle("Ghi nhận (sau hoàn)", `Số tiền tính vào đơn hàng, đã trừ hoàn: ${formatDong(recorded)}. Đây là số dùng cho doanh thu.`),
+      title: amountTitle("Ghi nhận", `Số tiền tính vào đơn hàng, đã trừ hoàn: ${formatDong(recorded)}. Đây là số dùng cho doanh thu.`),
       dataIndex: "settledAmount", align: "right", render: (v: number) => formatDong(v),
     },
     {
-      title: amountTitle("Thực nhận (sau hoàn)", `Số tiền thực về (tiền mặt hoặc theo ngân hàng), đã trừ hoàn: ${formatDong(received)}. Chênh so với ghi nhận ${formatDong(received - recorded)} là tiền khách chuyển dư so với đơn.`),
+      title: amountTitle("Thực nhận", `Số tiền thực về (tiền mặt hoặc theo ngân hàng), đã trừ hoàn: ${formatDong(received)}. Chênh so với ghi nhận ${formatDong(received - recorded)} là tiền khách chuyển dư so với đơn.`),
       dataIndex: "receivedAmount", align: "right", render: (v: number) => formatDong(v),
     },
   ];
@@ -214,24 +214,30 @@ export function TopTable<T extends object>({ rows, columns, rowKey, noun }: {
 /** Khối thanh toán: biểu đồ tròn và chú thích; bảng chi tiết mở trong hộp thoại để hai khối cùng hàng không bị xô lệch. */
 export function PaymentBlock({ payments }: { payments: ManagerReportPayment[] }) {
   const [open, setOpen] = useState(false);
-  // Giữa vòng tròn: tổng sau hoàn, khớp cột "Ghi nhận (sau hoàn)" của bảng chi tiết.
+  // Giữa vòng tròn: tổng sau hoàn, khớp cột "Ghi nhận" của bảng chi tiết.
   const total = payments.reduce((t, p) => t + p.settledAmount, 0);
-  const canDraw = total > 0 && payments.every((p) => p.settledAmount >= 0);
+  const hasNegative = payments.some((p) => p.settledAmount < 0);
+  const canDraw = total > 0 && !hasNegative;
+  const ordered = [...payments].sort((a, b) => Number(b.method === "CASH") - Number(a.method === "CASH"));
   return (
     <>
       {canDraw ? (
         <DashboardPaymentMix
           label={`Tổng tiền ${formatDong(total)}`}
-          center={<span data-testid="report-payments-total">Tổng<br /><b>{formatDong(total)}</b></span>}
+          center={<span data-testid="report-payments-total">Sau hoàn<br /><b>{formatDong(total)}</b></span>}
           format={formatDong}
-          rows={payments.map((p) => ({ name: paymentMethodInfo(p.method).label, value: p.settledAmount }))}
+          rows={ordered.map((p) => ({
+            name: paymentMethodInfo(p.method).label, value: p.settledAmount,
+            color: p.method === "CASH" ? "#2563eb" : p.method === "BANK_TRANSFER" ? "#d97706" : "#667085",
+          }))}
         />
       ) : (
-        <p>Không còn doanh thu sau hoàn nên không vẽ biểu đồ tỷ trọng.</p>
+        <p>{hasNegative ? "Có phương thức âm sau hoàn. Xem chi tiết để đối chiếu số tiền." : "Không có số tiền sau hoàn để tính tỷ trọng."}</p>
       )}
       <Button onClick={() => setOpen(true)}>Xem chi tiết thanh toán</Button>
       <FormModal open={open} onClose={() => setOpen(false)} width={760} title="Chi tiết theo hình thức thanh toán">
-        <Table<ManagerReportPayment> data-testid="report-payments-table" rowKey="method" size="small" columns={paymentColumns(payments)} dataSource={payments} pagination={false} scroll={{ x: 560 }} />
+        <p style={{ margin: "0 0 12px", color: palette.textMuted }}>Số tiền ghi nhận và thực nhận đã trừ hoàn tiền.</p>
+        <Table<ManagerReportPayment> data-testid="report-payments-table" rowKey="method" size="small" columns={paymentColumns(payments)} dataSource={ordered} pagination={false} scroll={{ x: 560 }} />
       </FormModal>
     </>
   );

@@ -65,6 +65,8 @@ export const SEMANTIC = {
   info: { bg: "#E6F4FF", text: "#0958D9", border: "#91CAFF" },
   neutral: { bg: "#FAFAFA", text: "#595959", border: "#D9D9D9" },
   purple: { bg: "#F9F0FF", text: "#531DAB", border: "#D3ADF7" },
+  teal: { bg: "#E6FFFB", text: "#006D75", border: "#87E8DE" },
+  rose: { bg: "#FFF0F6", text: "#C41D7F", border: "#FFADD2" },
 } as const;
 
 export type SemanticKey = keyof typeof SEMANTIC;
@@ -218,6 +220,8 @@ export const palette = {
   info: semanticVars("info"),
   neutral: semanticVars("neutral"),
   purple: semanticVars("purple"),
+  teal: semanticVars("teal"),
+  rose: semanticVars("rose"),
 } as const;
 
 /** Màu mực (ink) pha trong suốt `pct`% — vd. lớp phủ tối trên ảnh nền hero của landing. */
