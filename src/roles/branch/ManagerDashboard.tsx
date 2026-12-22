@@ -308,7 +308,7 @@ export default function ManagerDashboard() {
               <div className="dashboard-grid">
                 <ReportCard className="dash-col-7" title="Sản phẩm bán chạy" testId="report-products">
                   <Segmented className="dashboard-detail-tabs" value={productTab} onChange={setProductTab}
-                    options={[{ label: "Món", value: "items" }, { label: "Topping", value: "toppings" }, { label: "Combo", value: "combos" }]} />
+                    options={[{ label: "Món", value: "items" }, { label: "Combo", value: "combos" }, { label: "Topping", value: "toppings" }]} />
                   <div className="dashboard-tab-panel" hidden={productTab !== "items"}>
                     <TopPanel<ManagerReportItem> testId="report-top-items" noun="món" empty="Chưa có món nào bán trong kỳ." rowKey={(r) => r.menuItemId} columns={itemColumns<ManagerReportItem>("lineRevenue")} rows={bySales(report.topItems, (r) => r.quantity, (r) => r.lineRevenue)} />
                   </div>
