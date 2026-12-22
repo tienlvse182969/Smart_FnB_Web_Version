@@ -510,7 +510,6 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
         </>
       ) : null}
       {dash}
-      <div style={{ textAlign: "center", fontSize: 10.5 }}>Phiếu thanh toán nội bộ – không phải hóa đơn điện tử.</div>
       <div style={{ textAlign: "center", whiteSpace: "pre-wrap" }}>{note}</div>
       {/* dòng cuối của mọi bill (BE `POWERED_BY` trong receipt-pdf.service.ts) */}
       <div data-testid="preview-powered-by" style={{ textAlign: "center", fontSize: 9.5, marginTop: 6 }}>
