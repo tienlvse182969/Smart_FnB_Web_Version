@@ -142,6 +142,6 @@ describe("ReceiptSettings (BM-08)", () => {
     );
     expect(preview.textContent).toContain("Tiền khách đưa200.000 ₫");
     expect(preview.textContent).toContain("Tiền thừa22.000 ₫");
-    expect(preview.textContent).toContain("không phải hóa đơn điện tử");
+    expect(preview.textContent).not.toContain("không phải hóa đơn điện tử");
   });
 });
