@@ -26,9 +26,9 @@ describe("bảng dịch câu lỗi BE", () => {
     expect(describeApiError(new ApiError(500, "Branch not found"))).toBe(SERVER_ERROR_TEXT);
   });
 
-  it("thiếu BASIC khi duyệt trial là lỗi cấu hình gói, không phải hồ sơ nhập sai", () => {
-    expect(describeApiError(new ApiError(409, "Active BASIC plan is required before approving a trial")))
-      .toBe("Chưa có gói BASIC đang hoạt động. Vào Gói dịch vụ để tạo hoặc kích hoạt BASIC trước khi duyệt TRIAL 14 ngày.");
+  it("câu tiếng Việt của BE khi sửa sai gói dùng thử được giữ nguyên", () => {
+    const text = "Gói dùng thử luôn miễn phí, giá phải là 0.";
+    expect(describeApiError(new ApiError(400, text))).toBe(text);
   });
 });
 

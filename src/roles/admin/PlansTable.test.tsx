@@ -1,5 +1,5 @@
 import { App as AntApp } from "antd";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api";
@@ -45,27 +45,40 @@ afterEach(() => {
 });
 
 describe("PlansTable (PA-04)", () => {
-  it("gói dùng thử hiện Tự động, bấm vào chỉ xem giải thích chứ không mở form sửa", async () => {
+  it("gói dùng thử mở form sửa; mã và giá khoá, không có phần mua thêm", async () => {
     mount([plan({}), trial]);
-    fireEvent.click(await screen.findByText("Dùng thử 14 ngày"));
+    expect(await screen.findAllByText("Đang bán")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Dùng thử 14 ngày"));
 
-    expect(screen.getByText("Tự động")).toBeTruthy();
-    expect(screen.getAllByText("Đang bán")).toHaveLength(1);
-    expect((await screen.findByTestId("auto-plan-info")).textContent).toMatch(/hãy sửa gói Cơ bản/);
-    expect(screen.queryByTestId("auto-plan-basic-off")).toBeNull();
-    expect(screen.queryByText("Lưu gói")).toBeNull();
+    expect(await screen.findByText("Lưu gói")).toBeTruthy();
+    expect((screen.getByTestId("plan-code") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByTestId("plan-price") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByTestId("plan-pack-enabled")).toBeNull();
+    expect(screen.queryByText("Cho phép mua thêm chi nhánh")).toBeNull();
   });
 
-  it("gói Cơ bản ngừng bán: cảnh báo khách chưa dùng thử được", async () => {
-    mount([plan({ isActive: false }), trial]);
-    fireEvent.click(await screen.findByText("Dùng thử 14 ngày"));
-    expect(await screen.findByTestId("auto-plan-basic-off")).toBeTruthy();
+  it("lưu gói dùng thử gửi hạn mức, tính năng riêng và trạng thái bán", async () => {
+    const update = vi.spyOn(adminApi, "updatePlan").mockResolvedValue(trial);
+    // Cờ mua thêm lỡ bật trong dữ liệu cũ vẫn phải gửi là tắt, vì BE từ chối.
+    mount([plan({}), { ...trial, extraAccountPackEnabled: true }]);
+    fireEvent.click(await screen.findByText("TRIAL"));
+    fireEvent.click(await screen.findByTestId("plan-branding"));
+    fireEvent.click(screen.getByTestId("plan-active"));
+    fireEvent.click(screen.getByText("Lưu gói"));
+    expect((await screen.findByTestId("confirm-plan")).textContent).toMatch(/Khách đang dùng thử giữ hạn mức cũ/);
+    fireEvent.click(screen.getAllByText("Lưu gói").at(-1)!);
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]).toEqual(["trial", expect.objectContaining({
+      code: "TRIAL", monthlyPrice: 0, maxBranches: 3, brandingEnabled: false, isActive: false, extraBranchEnabled: false, extraAccountPackEnabled: false,
+    })]);
   });
 
   it("gói trả phí vẫn mở form sửa như cũ", async () => {
     mount([plan({}), trial]);
     fireEvent.click(await screen.findByText("BASIC"));
     expect(await screen.findByText("Lưu gói")).toBeTruthy();
-    expect(screen.queryByTestId("auto-plan-info")).toBeNull();
+    expect((screen.getByTestId("plan-code") as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByTestId("plan-pack-enabled")).toBeTruthy();
   });
 });

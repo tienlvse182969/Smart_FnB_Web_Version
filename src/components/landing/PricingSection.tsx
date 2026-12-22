@@ -44,14 +44,12 @@ export default function PricingSection({ onDark = false }: PricingSectionProps) 
   }, [load]);
 
   const cards = plans.map((plan) => ({ ...plan, highlighted: plan.tier === HIGHLIGHTED_TIER }));
-  // Hiện tên gói thay cho mã BASIC; lấy theo dữ liệu gói để đổi tên ở admin là trang tự cập nhật.
-  const basicName = plans.find((plan) => plan.tier === "BASIC")?.name ?? "Cơ bản";
   return (
     <section className="py-20 md:py-28">
       <div className="mx-auto max-w-6xl px-6">
         <SectionHeading eyebrow="Gói dịch vụ" title="Dùng thử 14 ngày, nâng cấp khi sẵn sàng" align="center" inverted={onDark} />
         <p className={`mx-auto mt-4 max-w-2xl text-center text-sm ${onDark ? "text-white/75" : "text-zinc-600"}`}>
-          Sau khi hồ sơ được duyệt, bạn bắt đầu với gói Dùng thử 14 ngày miễn phí, hạn mức giống gói {basicName}.
+          Sau khi hồ sơ được duyệt, bạn có thể bắt đầu với gói Dùng thử 14 ngày miễn phí hoặc trả ngay tháng đầu.
           Các gói dưới đây để tham khảo; bạn chọn và thanh toán sau khi đăng nhập.
         </p>
         {error && (

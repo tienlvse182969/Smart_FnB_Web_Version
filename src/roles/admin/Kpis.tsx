@@ -35,7 +35,7 @@ export default function Kpis() {
         </Link>
       </Col>
       <Col xs={24} sm={12} xl={6}>
-        <StatCard large label="Đang dùng thử" value={count(data?.businesses.trial)} hint="gói Cơ bản 14 ngày" icon={<FlaskConical size={18} />} />
+        <StatCard large label="Đang dùng thử" value={count(data?.businesses.trial)} hint="14 ngày miễn phí" icon={<FlaskConical size={18} />} />
       </Col>
       {/* Hàng 2 — việc cần xử lý. */}
       <Col xs={24} sm={12} xl={6}>

@@ -71,6 +71,28 @@ let plans: ServicePlan[] = [
     isActive: true,
   })),
 
+  // Gói dùng thử là gói riêng: admin sửa hạn mức, tính năng; không chép từ gói nào.
+  {
+    id: "plan-trial",
+    code: "TRIAL",
+    name: "Dùng thử 14 ngày",
+    description: null,
+    monthlyPrice: 0,
+    maxBranches: 3,
+    maxAccounts: 30,
+    extraBranchPrice: 0,
+    extraBranchAccounts: 8,
+    extraAccountPackPrice: 0,
+    extraBranchEnabled: false,
+    maxExtraBranches: 0,
+    extraAccountPackEnabled: false,
+    accountPackSize: 5,
+    maxAccountPacks: 0,
+    brandingEnabled: false,
+    multiBranchComparisonEnabled: false,
+    isActive: true,
+  },
+
   {
     id: "plan-legacy",
     code: "LEGACY",
@@ -484,21 +506,10 @@ export const adminMock: AdminApi = {
     if (app.status !== "PENDING")
       throw new ApiError(409, "Only a pending application can be approved");
 
-    const basic = plans.find((item) => item.code === "BASIC" && item.isActive);
+    const plan = plans.find((item) => item.code === "TRIAL" && item.isActive);
 
-    if (!basic)
-      throw new ApiError(
-        409,
-        "Active BASIC plan is required before approving a trial",
-      );
-
-    const plan: ServicePlan = {
-      ...basic,
-      id: "plan-trial",
-      code: "TRIAL",
-      name: "Dùng thử 14 ngày",
-      monthlyPrice: 0,
-    };
+    if (!plan)
+      throw new ApiError(409, "Nền tảng đang tạm ngừng dùng thử. Vui lòng chọn thanh toán tháng đầu.");
 
     if (
       businesses.some((b) =>
@@ -738,7 +749,7 @@ export const adminMock: AdminApi = {
 
   async listPublicPlans() {
     await mockDelay();
-    return plans.filter((p) => p.isActive).map((p) => ({ ...p }));
+    return plans.filter((p) => p.isActive && p.code !== "TRIAL" && p.monthlyPrice > 0).map((p) => ({ ...p }));
   },
 
   async listPlans() {

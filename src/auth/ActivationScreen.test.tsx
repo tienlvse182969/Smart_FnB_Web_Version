@@ -27,11 +27,11 @@ const FAILURES: [string, string, number][] = [
 describe("ActivationScreen", () => {
   beforeEach(() => { api.request.mockReset(); });
 
-  it("luôn có hai lựa chọn: trả tháng đầu và dùng thử 14 ngày gói Cơ bản", async () => {
+  it("luôn có hai lựa chọn: trả tháng đầu và dùng thử 14 ngày miễn phí", async () => {
     api.request.mockResolvedValue(activation());
     renderActivation();
     expect(await screen.findByRole("button", { name: /Trả tháng đầu · 300.000/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Dùng thử 14 ngày gói Cơ bản" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dùng thử 14 ngày miễn phí" })).toBeTruthy();
   });
 
   it("ẩn dùng thử khi mã số thuế đã từng dùng thử và giải thích bằng một dòng", async () => {
@@ -48,9 +48,17 @@ describe("ActivationScreen", () => {
       return activation();
     });
     renderActivation();
-    fireEvent.click(await screen.findByRole("button", { name: "Dùng thử 14 ngày gói Cơ bản" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Dùng thử 14 ngày miễn phí" }));
     expect(await screen.findByText(/đã từng dùng thử nên không thể dùng thử lần nữa/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Dùng thử/ })).toBeNull();
+  });
+
+  it("nền tảng tắt gói dùng thử: không có nút dùng thử, nêu đúng lý do", async () => {
+    api.request.mockResolvedValue(activation({ options: { paid: true, trial: false }, trialAvailable: false, trialUnavailableReason: "TRIAL_NOT_OFFERED" }));
+    renderActivation();
+    expect(await screen.findByText(/tạm ngừng dùng thử/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Dùng thử/ })).toBeNull();
+    expect(screen.queryByText(/mã số thuế/)).toBeNull();
   });
 
   for (const button of [/Trả tháng đầu/, /Dùng thử 14 ngày/]) {

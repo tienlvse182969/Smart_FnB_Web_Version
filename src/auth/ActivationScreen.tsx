@@ -11,7 +11,7 @@ type Activation = {
   representativeEmail: string;
   approvedPlan: { name: string; code: string; monthlyPrice: string | number };
   expiresAt: string;
-  /** Luôn có hai đường; `trial` = false khi mã số thuế đã từng dùng thử (BR-68). */
+  /** Luôn có hai đường; `trial` = false khi mã số thuế đã từng dùng thử (BR-68) hoặc nền tảng tắt gói dùng thử (`TRIAL_NOT_OFFERED`). */
   options: { paid: boolean; trial: boolean };
   trialAvailable: boolean;
   trialUnavailableReason: string | null;
@@ -109,6 +109,8 @@ export default function ActivationScreen() {
       else if (code === "TRIAL_ALREADY_USED") {
         setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TAX_CODE_ALREADY_TRIED" });
         setError("Mã số thuế này đã từng dùng thử nên không thể dùng thử lần nữa. Bạn có thể trả tháng đầu để kích hoạt.");
+      } else if (code === "TRIAL_NOT_OFFERED") {
+        setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TRIAL_NOT_OFFERED" });
       } else if (activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
       else setError("Không kích hoạt được gói dùng thử. Vui lòng tải lại trang hoặc liên hệ hỗ trợ.");
     } finally { setBusy(false); }
@@ -153,11 +155,13 @@ export default function ActivationScreen() {
           </Button>
           {activation.options.trial && activation.trialAvailable ? (
             <Button block size="large" loading={busy} disabled={pendingOrReview} onClick={() => void chooseTrial()} style={{ marginTop: 10 }}>
-              Dùng thử {activation.trialDays} ngày gói Cơ bản
+              Dùng thử {activation.trialDays} ngày miễn phí
             </Button>
           ) : (
             <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-              Dùng thử {activation.trialDays} ngày không áp dụng vì mã số thuế của doanh nghiệp đã từng dùng thử.
+              {activation.trialUnavailableReason === "TRIAL_NOT_OFFERED"
+                ? "Nền tảng hiện tạm ngừng dùng thử. Bạn trả tháng đầu để kích hoạt."
+                : `Dùng thử ${activation.trialDays} ngày không áp dụng vì mã số thuế của doanh nghiệp đã từng dùng thử.`}
             </Typography.Paragraph>
           )}
           {checkout?.status === "PENDING" && <Alert type="info" showIcon style={{ marginTop: 16 }} message="Đang kiểm tra thanh toán với PayOS…" description={checkout.checkoutUrl ? <a href={checkout.checkoutUrl}>Mở lại trang thanh toán</a> : undefined} />}

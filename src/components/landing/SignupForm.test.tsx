@@ -70,7 +70,7 @@ describe("SignupForm wizard", () => {
     render(<SignupForm />);
     await screen.findByLabelText(/Cơ bản · 300.000/);
     expect(screen.queryByLabelText(/Dùng thử 14 ngày/)).toBeNull();
-    expect(screen.getByText(/Sau khi hồ sơ được duyệt, bạn có thể dùng thử 14 ngày gói Cơ bản/)).toBeTruthy();
+    expect(screen.getByText(/Sau khi hồ sơ được duyệt, bạn có thể dùng thử 14 ngày miễn phí/)).toBeTruthy();
   });
 
   it("kiểm mã số thuế theo loại hình và tự bỏ khoảng trắng, gạch", async () => {

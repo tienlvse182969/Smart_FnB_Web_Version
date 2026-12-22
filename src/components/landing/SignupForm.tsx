@@ -245,7 +245,7 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
           <span className={`text-xs font-semibold uppercase tracking-widest ${glass ? "text-white/70" : tone.eyebrow}`}>Bắt đầu</span>
           <h2 className={`mt-2 text-2xl font-bold md:text-3xl ${glass ? "text-white" : ""}`} style={glass ? undefined : inkStyle}>Nộp hồ sơ đăng ký</h2>
           <p className={`mt-3 text-sm ${glass ? "text-white/85" : tone.body}`}>
-            Hồ sơ được nhân viên nền tảng xem xét. Sau khi được duyệt, bạn kích hoạt bằng cách trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản.
+            Hồ sơ được nhân viên nền tảng xem xét. Sau khi được duyệt, bạn kích hoạt bằng cách trả tháng đầu hoặc dùng thử 14 ngày miễn phí.
           </p>
         </div>
 
@@ -277,7 +277,7 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   </div>
                   {plansError && <p role="status" className="mt-2 text-sm text-amber-700">{plansError}</p>}
                   {errors.planId && <p role="alert" className="mt-2 text-sm text-red-700">{errors.planId}</p>}
-                  <p className={`mt-3 text-xs ${tone.note}`}>Sau khi hồ sơ được duyệt, bạn có thể dùng thử 14 ngày gói Cơ bản.</p>
+                  <p className={`mt-3 text-xs ${tone.note}`}>Sau khi hồ sơ được duyệt, bạn có thể dùng thử 14 ngày miễn phí.</p>
                 </fieldset>
               </div>
             )}

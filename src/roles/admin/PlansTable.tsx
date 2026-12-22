@@ -16,8 +16,8 @@ import { formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { Chip } from "./adminUi";
 
-/** Gói dùng thử do BE tự chép hạn mức từ gói BASIC và tự bật (`getTrialPlan`); BE từ chối mọi lần sửa tay. */
-const isAutoPlan = (plan: Pick<ServicePlan, "code">) => plan.code === "TRIAL";
+/** Gói dùng thử sửa như gói thường, trừ ba thứ BE giữ cố định: mã TRIAL, giá 0 ₫ và không bán mua thêm. */
+const isTrialPlan = (plan: Pick<ServicePlan, "code">) => plan.code === "TRIAL";
 
 /**
  * PA-04: quản lý gói (real qua /admin/service-plans). Số liệu (giá, hạn mức) do Admin nhập, không có số mặc định viết cứng (CC-01).
@@ -31,7 +31,6 @@ export default function PlansTable() {
   const [editing, setEditing] = useState<ServicePlan | "new" | null>(null);
   const [stickyHeight, setStickyHeight] = useState(0);
   const { pageItems, paging } = useListPaging(plans);
-  const autoPlan = editing && editing !== "new" && isAutoPlan(editing) ? editing : null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,7 +87,7 @@ export default function PlansTable() {
         columns={[
           { title: "Gói", dataIndex: "name", render: (v: string) => <span style={{ fontWeight: 600 }}>{v}</span> },
           { title: "Mã", dataIndex: "code" },
-          { title: "Cấp", render: (_, r) => (isAutoPlan(r) ? "Theo gói Cơ bản" : <TierLabel code={r.code} />) },
+          { title: "Cấp", render: (_, r) => (isTrialPlan(r) ? "Dùng thử" : <TierLabel code={r.code} />) },
           { title: "Giá / tháng", dataIndex: "monthlyPrice", align: "right", render: (v: number) => formatVnd(v) },
           { title: "Chi nhánh tối đa", dataIndex: "maxBranches", align: "right" },
           { title: "Tài khoản tối đa", dataIndex: "maxAccounts", align: "right" },
@@ -96,14 +95,13 @@ export default function PlansTable() {
           { title: "Gói tài khoản", render: (_, r) => (r.extraAccountPackEnabled && r.extraAccountPackPrice > 0 ? `${r.accountPackSize} TK · ${formatVnd(r.extraAccountPackPrice)} · tối đa ${r.maxAccountPacks}` : "Không bán") },
           { title: "Nhận diện", dataIndex: "brandingEnabled", align: "center", render: (v: boolean) => (v ? <Check size={14} color={palette.success.text} /> : <Minus size={14} color={palette.textSubtle} />) },
           { title: "So sánh chi nhánh", dataIndex: "multiBranchComparisonEnabled", align: "center", render: (v: boolean) => (v ? <Check size={14} color={palette.success.text} /> : <Minus size={14} color={palette.textSubtle} />) },
-          { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean, r) => (isAutoPlan(r) ? <Chip tone="info">Tự động</Chip> : <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip>) },
+          { title: "Trạng thái", dataIndex: "isActive", render: (v: boolean) => <Chip tone={v ? "success" : "neutral"}>{v ? "Đang bán" : "Ngừng bán"}</Chip> },
         ]}
       />
       </TableCard>
 
-      <AutoPlanInfo plan={autoPlan} basic={plans.find((p) => p.code === "BASIC") ?? null} onClose={() => setEditing(null)} />
       <PlanDrawer
-        plan={autoPlan ? null : editing}
+        plan={editing}
         onClose={() => setEditing(null)}
         onSave={(input) =>
           // Mọi thao tác ghi đều qua hộp xác nhận; đóng drawer + nạp lại chỉ khi lưu xong.
@@ -117,7 +115,7 @@ export default function PlansTable() {
                   <br />
                   Nhận diện thương hiệu: <b>{input.brandingEnabled ? "bật" : "tắt"}</b> · So sánh đa chi nhánh: <b>{input.multiBranchComparisonEnabled ? "bật" : "tắt"}</b>
                   <br />
-                  Áp cho mọi doanh nghiệp đang dùng gói này.
+                  {isTrialPlan(input) ? "Áp cho khách bắt đầu dùng thử từ bây giờ. Khách đang dùng thử giữ hạn mức cũ." : "Áp cho mọi doanh nghiệp đang dùng gói này."}
                 </div>
               ),
               okText: creating ? "Tạo gói" : "Lưu gói",
@@ -153,29 +151,6 @@ function TierLabel({ code }: { code: string }) {
   return tier ? <>{PLAN_TIER_LABEL[tier]}</> : <span style={{ color: palette.textSubtle }}>Chưa xếp cấp</span>;
 }
 
-/** Gói dùng thử: chỉ xem, giải thích vì sao không sửa được và phải sửa ở đâu. */
-function AutoPlanInfo({ plan, basic, onClose }: { plan: ServicePlan | null; basic: ServicePlan | null; onClose: () => void }) {
-  const basicName = basic?.name ?? "BASIC";
-  return (
-    <FormModal title={plan?.name ?? "Gói dùng thử"} open={!!plan} onClose={onClose} width={420}>
-      <div data-testid="auto-plan-info" style={{ display: "grid", gap: 12, fontSize: 13.5, lineHeight: 1.7 }}>
-        <p style={{ margin: 0 }}>
-          Gói này do hệ thống quản lý nên không sửa hay bật, tắt bán được. Mỗi lần có khách kích hoạt dùng thử, hệ thống lấy hạn mức và tính năng từ gói <b>{basicName}</b>.
-        </p>
-        <p style={{ margin: 0 }}>Trang bảng giá và form đăng ký chỉ hiện gói trả phí. Khách chọn dùng thử sau khi hồ sơ được duyệt.</p>
-        <p style={{ margin: 0 }}>
-          Muốn đổi hạn mức dùng thử, hãy sửa gói <b>{basicName}</b>.
-        </p>
-        {!basic?.isActive && (
-          <p data-testid="auto-plan-basic-off" style={{ color: palette.error.text, margin: 0 }}>
-            Gói {basicName} đang ngừng bán nên khách chưa kích hoạt dùng thử được.
-          </p>
-        )}
-      </div>
-    </FormModal>
-  );
-}
-
 const CODE_PATTERN = /^[A-Z0-9_]{2,50}$/;
 
 function PlanDrawer({
@@ -189,6 +164,7 @@ function PlanDrawer({
 }) {
   const isNew = plan === "new";
   const existing = plan && plan !== "new" ? plan : null;
+  const isTrial = !!existing && isTrialPlan(existing);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [codeTouched, setCodeTouched] = useState(false);
@@ -219,9 +195,9 @@ function PlanDrawer({
     setExtraBranchPrice(existing?.extraBranchPrice ?? 0);
     setExtraBranchAccounts(existing?.extraBranchAccounts ?? 8);
     setExtraAccountPackPrice(existing?.extraAccountPackPrice ?? 50000);
-    setExtraBranchEnabled(existing?.extraBranchEnabled ?? false);
+    setExtraBranchEnabled(!isTrial && (existing?.extraBranchEnabled ?? false));
     setMaxExtraBranches(existing?.maxExtraBranches ?? 5);
-    setExtraAccountPackEnabled(existing?.extraAccountPackEnabled ?? true);
+    setExtraAccountPackEnabled(!isTrial && (existing?.extraAccountPackEnabled ?? true));
     setAccountPackSize(existing?.accountPackSize ?? 5);
     setMaxAccountPacks(existing?.maxAccountPacks ?? 4);
     setBrandingEnabled(existing?.brandingEnabled ?? false);
@@ -291,9 +267,11 @@ function PlanDrawer({
       <Field label="Tên gói">
         <Input value={name} onChange={(e) => onName(e.target.value)} />
       </Field>
-      <Field label="Mã gói (BASIC, STANDARD, ADVANCED để xếp cấp)">
+      <Field label={isTrial ? "Mã gói (cố định)" : "Mã gói (BASIC, STANDARD, ADVANCED để xếp cấp)"}>
         <Input
           value={code}
+          disabled={isTrial}
+          data-testid="plan-code"
           onChange={(e) => {
             setCodeTouched(true);
             setCode(e.target.value.toUpperCase());
@@ -302,8 +280,8 @@ function PlanDrawer({
           placeholder="Tự gợi ý từ tên, có thể sửa"
         />
       </Field>
-      <Field label="Giá / tháng (₫)">
-        <MoneyInput value={monthlyPrice} onChange={setMonthlyPrice} data-testid="plan-price" />
+      <Field label={isTrial ? "Giá (gói dùng thử luôn miễn phí)" : "Giá / tháng (₫)"}>
+        <MoneyInput value={monthlyPrice} onChange={setMonthlyPrice} disabled={isTrial} data-testid="plan-price" />
       </Field>
       <Field label="Số chi nhánh tối đa">
         <InputNumber value={maxBranches} onChange={setMaxBranches} style={{ width: "100%" }} min={1} precision={0} />
@@ -311,17 +289,17 @@ function PlanDrawer({
       <Field label="Số tài khoản tối đa">
         <InputNumber value={maxAccounts} onChange={setMaxAccounts} style={{ width: "100%" }} min={1} precision={0} />
       </Field>
-      <Field label="Cho phép mua thêm chi nhánh">
+      {!isTrial && <Field label="Cho phép mua thêm chi nhánh">
         <Switch checked={extraBranchEnabled} onChange={setExtraBranchEnabled} />
-      </Field>
+      </Field>}
       {extraBranchEnabled && <>
         <Field label="Giá thêm 1 chi nhánh / kỳ (₫)"><InputNumber value={extraBranchPrice} onChange={setExtraBranchPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
         <Field label="Tài khoản kèm 1 chi nhánh"><InputNumber value={extraBranchAccounts} onChange={setExtraBranchAccounts} style={{ width: "100%" }} min={0} precision={0} /></Field>
         <Field label="Số chi nhánh mua thêm tối đa mỗi kỳ"><InputNumber data-testid="plan-max-extra-branches" value={maxExtraBranches} onChange={setMaxExtraBranches} style={{ width: "100%" }} min={0} max={100} precision={0} /></Field>
       </>}
-      <Field label="Cho phép mua gói tài khoản">
+      {!isTrial && <Field label="Cho phép mua gói tài khoản">
         <Switch data-testid="plan-pack-enabled" checked={extraAccountPackEnabled} onChange={setExtraAccountPackEnabled} />
-      </Field>
+      </Field>}
       {extraAccountPackEnabled && <>
         <Field label="Số tài khoản trong 1 gói"><InputNumber data-testid="plan-pack-size" value={accountPackSize} onChange={setAccountPackSize} style={{ width: "100%" }} min={1} max={100} precision={0} /></Field>
         <Field label={`Giá 1 gói ${accountPackSize ?? "?"} tài khoản / kỳ (₫)`}><InputNumber data-testid="plan-pack-price" value={extraAccountPackPrice} onChange={setExtraAccountPackPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
@@ -332,8 +310,8 @@ function PlanDrawer({
           {addonErrors.map((e) => <div key={e}>{e}</div>)}
         </div>
       )}
-      <Field label="Đang bán">
-        <Switch checked={isActive} onChange={setIsActive} />
+      <Field label={isTrial ? "Đang bán (tắt thì khách mới không chọn dùng thử được)" : "Đang bán"}>
+        <Switch checked={isActive} onChange={setIsActive} data-testid="plan-active" />
       </Field>
       <Field label="Tính năng của gói (BE lưu)">
         <div style={{ display: "grid", gap: 10 }}>
@@ -348,12 +326,12 @@ function PlanDrawer({
         </div>
       </Field>
 
-      <div style={{ background: palette.paperSubtle, borderRadius: 10, padding: "12px 14px", marginBottom: 18 }}>
+      {!isTrial && <div style={{ background: palette.paperSubtle, borderRadius: 10, padding: "12px 14px", marginBottom: 18 }}>
         <div style={{ fontSize: 12.5, fontWeight: 600, color: palette.textMuted, marginBottom: 2 }}>
           Cấp: {tier ? PLAN_TIER_LABEL[tier] : "Chưa xếp cấp (coi như Cơ bản)"}
         </div>
         <div style={{ fontSize: 11.5, color: palette.textSubtle }}>Cấp suy từ mã gói (BE chưa lưu cấp). Hai cờ tính năng ở trên là cờ BE lưu trên gói.</div>
-      </div>
+      </div>}
 
     </FormModal>
   );

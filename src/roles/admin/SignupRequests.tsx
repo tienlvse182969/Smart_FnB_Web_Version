@@ -337,7 +337,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
               {approvalOver && <Alert type="warning" showIcon message="Hồ sơ đã quá hạn duyệt" description={"Đã quá 30 ngày kể từ khi duyệt mà chưa kích hoạt nên không gửi lại link hay đổi gói được. Hệ thống sẽ tự chuyển hồ sơ sang \"Hết hạn duyệt\"."} />}
               {approvalOver ? null : detail.hasFirstPeriodInvoice
                 ? <span>Hồ sơ đã tạo hoá đơn kỳ đầu. Sau khi kích hoạt, có thể đăng ký đổi gói cho kỳ kế tiếp.</span>
-                : <Select placeholder="Đổi gói đã duyệt" value={supportPlanId} onChange={setSupportPlanId} options={plans.filter((p) => p.isActive && p.id !== detail.approvedPlan?.id).map((p) => ({ value: p.id, label: p.code === "TRIAL" ? p.name : `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
+                : <Select placeholder="Đổi gói đã duyệt" value={supportPlanId} onChange={setSupportPlanId} options={plans.filter((p) => p.isActive && p.code !== "TRIAL" && p.id !== detail.approvedPlan?.id).map((p) => ({ value: p.id, label: `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
               {!approvalOver && <Input.TextArea placeholder="Ghi chú hỗ trợ bắt buộc" value={supportNote} onChange={(e) => setSupportNote(e.target.value)} maxLength={1000} rows={2} />}
               {!approvalOver && !detail.hasFirstPeriodInvoice && <ActionButton disabled={!supportPlanId || supportNote.trim().length < 3} loading={supportSaving} onClick={() => void support("plan")}>Đổi gói được duyệt</ActionButton>}
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -640,7 +640,7 @@ function ApproveModal({
     >
       <p>
         {paidPlan ? `Người đăng ký chọn gói ${paidPlan.name}.` : "Hồ sơ chưa chọn gói trả phí: hãy chọn gói trước khi duyệt."}{" "}
-        Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày gói Cơ bản). Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
+        Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày miễn phí). Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
       </p>
       {paidPlan
         ? <div style={{ fontWeight: 600 }}>{paidPlan.name} · {formatVnd(paidPlan.monthlyPrice)}/tháng</div>

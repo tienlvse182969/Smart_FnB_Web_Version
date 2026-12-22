@@ -34,7 +34,7 @@ const faqs = [
   {
     question: "Đăng ký sử dụng như thế nào?",
     answer:
-      "Chủ quán nộp hồ sơ qua form trên trang này. Khi Admin duyệt, tài khoản quản lý toàn chuỗi được cấp 14 ngày dùng thử miễn phí với hạn mức giống gói BASIC và nhận email đặt mật khẩu. Quản lý toàn chuỗi có thể nâng cấp gói trả phí bất cứ lúc nào, không cần đợi hết thời gian dùng thử.",
+      "Chủ quán nộp hồ sơ qua form trên trang này. Khi hồ sơ được duyệt, bạn mở link trong email để chọn dùng thử 14 ngày miễn phí hoặc trả tháng đầu, sau đó nhận email đặt mật khẩu. Quản lý toàn chuỗi có thể nâng cấp gói trả phí bất cứ lúc nào, không cần đợi hết thời gian dùng thử.",
   },
 ];
 
