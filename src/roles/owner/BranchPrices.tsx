@@ -1,6 +1,6 @@
 import { useBlocker } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, App, Card, Input, Select, Table, Tag, Tooltip } from "antd";
+import { Alert, App, Card, Input, Table, Tag, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import type { PriceCell, PriceMatrix, PriceProductType, PriceUpdate } from "../../types";
@@ -15,6 +15,7 @@ import TableCard, { useListPaging } from "../../components/ListPaging";
 import NoBranchState from "./NoBranchState";
 import { money } from "../../data";
 import { UNSAVED_PROMPT, useUnsavedGuard } from "../../lib/useUnsavedGuard";
+import BranchMultiSelect from "../../components/BranchMultiSelect";
 import { branchTitle } from "../../lib/branchTitle";
 import ActionButton from "../../plan/ActionButton";
 import { useWriteGuard } from "../../plan/useReadOnly";
@@ -355,14 +356,12 @@ export default function BranchPrices() {
           <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 16 } }}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <Input.Search allowClear placeholder="Tìm món hoặc combo" style={{ maxWidth: 260 }} onChange={(e) => setSearch(e.target.value)} />
-          <Select
-            mode="multiple"
-            maxTagCount="responsive"
+          <BranchMultiSelect
+            branches={branches}
             placeholder="Chi nhánh áp giá"
-            style={{ minWidth: 220 }}
+            style={{ width: 220 }}
             value={bulkBranches}
             onChange={setBulkBranches}
-            options={branches.map((b) => ({ value: b.id, label: branchTitle(b.name) }))}
             disabled={readOnly}
           />
           <span style={{ width: 150 }}>

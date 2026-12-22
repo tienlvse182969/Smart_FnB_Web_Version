@@ -35,7 +35,7 @@ import { useSearchParams } from "react-router-dom"
 import { API_BASE_URL } from "../../config"
 import MoneyInput from "../../components/MoneyInput"
 import { money } from "../../data"
-import { branchTitle } from "../../lib/branchTitle";
+import BranchMultiSelect from "../../components/BranchMultiSelect";
 import { useAppStore } from "../../store"
 import { palette } from "../../theme"
 import { PageHeader } from "../../components/bits"
@@ -630,9 +630,8 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                           width: 220,
                           onCell: topAligned,
                           render: (_, item, itemIndex) => (
-                            <Select
-                              mode="multiple"
-                              maxTagCount="responsive"
+                            <BranchMultiSelect
+                              branches={branches}
                               value={item.branchIds}
                               placeholder={item.action === "CREATE" ? "Mọi chi nhánh" : "Giữ chi nhánh hiện tại"}
                               style={{ width: "100%" }}
@@ -643,10 +642,6 @@ export function MenuImportForm({ excel, onImported }: { excel: boolean; onImport
                                   }),
                                 )
                               }
-                              options={branches.map((branch) => ({
-                                value: branch.id,
-                                label: branchTitle(branch.name),
-                              }))}
                               popupRender={(menu) => (
                                 <>
                                   {branches.length > 1 && (
