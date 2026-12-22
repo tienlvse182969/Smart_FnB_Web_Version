@@ -16,7 +16,7 @@ import { formatVnd } from "../../lib/reportFormat";
 import { palette } from "../../theme";
 import { Chip } from "./adminUi";
 
-/** Gói dùng thử sửa như gói thường, trừ ba thứ BE giữ cố định: mã TRIAL, giá 0 ₫ và không bán mua thêm. */
+/** Gói dùng thử sửa như gói thường, trừ hai thứ BE giữ cố định: mã TRIAL và giá 0 ₫. */
 const isTrialPlan = (plan: Pick<ServicePlan, "code">) => plan.code === "TRIAL";
 
 /**
@@ -195,9 +195,9 @@ function PlanDrawer({
     setExtraBranchPrice(existing?.extraBranchPrice ?? 0);
     setExtraBranchAccounts(existing?.extraBranchAccounts ?? 8);
     setExtraAccountPackPrice(existing?.extraAccountPackPrice ?? 50000);
-    setExtraBranchEnabled(!isTrial && (existing?.extraBranchEnabled ?? false));
+    setExtraBranchEnabled(existing?.extraBranchEnabled ?? false);
     setMaxExtraBranches(existing?.maxExtraBranches ?? 5);
-    setExtraAccountPackEnabled(!isTrial && (existing?.extraAccountPackEnabled ?? true));
+    setExtraAccountPackEnabled(existing?.extraAccountPackEnabled ?? true);
     setAccountPackSize(existing?.accountPackSize ?? 5);
     setMaxAccountPacks(existing?.maxAccountPacks ?? 4);
     setBrandingEnabled(existing?.brandingEnabled ?? false);
@@ -289,22 +289,27 @@ function PlanDrawer({
       <Field label="Số tài khoản tối đa">
         <InputNumber value={maxAccounts} onChange={setMaxAccounts} style={{ width: "100%" }} min={1} precision={0} />
       </Field>
-      {!isTrial && <Field label="Cho phép mua thêm chi nhánh">
-        <Switch checked={extraBranchEnabled} onChange={setExtraBranchEnabled} />
-      </Field>}
+      <Field label="Cho phép mua thêm chi nhánh">
+        <Switch data-testid="plan-branch-enabled" checked={extraBranchEnabled} onChange={setExtraBranchEnabled} />
+      </Field>
       {extraBranchEnabled && <>
-        <Field label="Giá thêm 1 chi nhánh / kỳ (₫)"><InputNumber value={extraBranchPrice} onChange={setExtraBranchPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
+        <Field label="Giá thêm 1 chi nhánh / kỳ (₫)"><InputNumber data-testid="plan-branch-price" value={extraBranchPrice} onChange={setExtraBranchPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
         <Field label="Tài khoản kèm 1 chi nhánh"><InputNumber value={extraBranchAccounts} onChange={setExtraBranchAccounts} style={{ width: "100%" }} min={0} precision={0} /></Field>
         <Field label="Số chi nhánh mua thêm tối đa mỗi kỳ"><InputNumber data-testid="plan-max-extra-branches" value={maxExtraBranches} onChange={setMaxExtraBranches} style={{ width: "100%" }} min={0} max={100} precision={0} /></Field>
       </>}
-      {!isTrial && <Field label="Cho phép mua gói tài khoản">
+      <Field label="Cho phép mua gói tài khoản">
         <Switch data-testid="plan-pack-enabled" checked={extraAccountPackEnabled} onChange={setExtraAccountPackEnabled} />
-      </Field>}
+      </Field>
       {extraAccountPackEnabled && <>
         <Field label="Số tài khoản trong 1 gói"><InputNumber data-testid="plan-pack-size" value={accountPackSize} onChange={setAccountPackSize} style={{ width: "100%" }} min={1} max={100} precision={0} /></Field>
         <Field label={`Giá 1 gói ${accountPackSize ?? "?"} tài khoản / kỳ (₫)`}><InputNumber data-testid="plan-pack-price" value={extraAccountPackPrice} onChange={setExtraAccountPackPrice} style={{ width: "100%" }} min={0} precision={0} /></Field>
         <Field label="Số gói tài khoản mua tối đa mỗi kỳ"><InputNumber data-testid="plan-max-packs" value={maxAccountPacks} onChange={setMaxAccountPacks} style={{ width: "100%" }} min={0} max={100} precision={0} /></Field>
       </>}
+      {isTrial && (extraBranchEnabled || extraAccountPackEnabled) && (
+        <div data-testid="plan-trial-addon-note" style={{ fontSize: 12.5, color: palette.textMuted, marginBottom: 14 }}>
+          Cấu hình được lưu, nhưng khách đang dùng thử chưa mua thêm được. Mua thêm chỉ áp dụng khi khách đã lên gói trả phí, theo giá của gói đó.
+        </div>
+      )}
       {addonErrors.length > 0 && (
         <div data-testid="plan-addon-errors" style={{ color: palette.error.text, fontSize: 12.5, marginBottom: 14 }}>
           {addonErrors.map((e) => <div key={e}>{e}</div>)}
