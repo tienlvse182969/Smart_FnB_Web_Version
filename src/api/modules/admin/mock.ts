@@ -747,9 +747,9 @@ export const adminMock: AdminApi = {
     return { ownerId, expiresAt: new Date(Date.now() + DAY).toISOString() };
   },
 
-  async listPublicPlans() {
+  async listPublicPlans(options) {
     await mockDelay();
-    return plans.filter((p) => p.isActive && p.code !== "TRIAL" && p.monthlyPrice > 0).map((p) => ({ ...p }));
+    return plans.filter((p) => p.isActive && (p.code === "TRIAL" ? options?.includeTrial : p.monthlyPrice > 0)).map((p) => ({ ...p }));
   },
 
   async listPlans() {

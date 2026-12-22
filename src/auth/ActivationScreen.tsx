@@ -1,3 +1,4 @@
+import { planPriceLabel } from "../lib/planPrice";
 import { Alert, Button, Card, Spin, Typography } from "antd";
 import { palette } from "../theme";
 import { useEffect, useState } from "react";
@@ -11,7 +12,7 @@ type Activation = {
   representativeEmail: string;
   approvedPlan: { name: string; code: string; monthlyPrice: string | number };
   expiresAt: string;
-  /** Luôn có hai đường; `trial` = false khi mã số thuế đã từng dùng thử (BR-68) hoặc nền tảng tắt gói dùng thử (`TRIAL_NOT_OFFERED`). */
+  /** `paid` = false khi hồ sơ được duyệt gói dùng thử (không có gì để trả); `trial` = false khi mã số thuế đã từng dùng thử (BR-68) hoặc nền tảng tắt gói dùng thử (`TRIAL_NOT_OFFERED`). */
   options: { paid: boolean; trial: boolean };
   trialAvailable: boolean;
   trialUnavailableReason: string | null;
@@ -108,7 +109,7 @@ export default function ActivationScreen() {
       if (code === "ACCOUNT_INFO_IN_USE") setError(ACCOUNT_INFO_IN_USE_MESSAGE);
       else if (code === "TRIAL_ALREADY_USED") {
         setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TAX_CODE_ALREADY_TRIED" });
-        setError("Mã số thuế này đã từng dùng thử nên không thể dùng thử lần nữa. Bạn có thể trả tháng đầu để kích hoạt.");
+        setError(`Mã số thuế này đã từng dùng thử nên không thể dùng thử lần nữa.${activation?.options.paid === false ? "" : " Bạn có thể trả tháng đầu để kích hoạt."}`);
       } else if (code === "TRIAL_NOT_OFFERED") {
         setActivation((prev) => prev && { ...prev, trialAvailable: false, options: { ...prev.options, trial: false }, trialUnavailableReason: "TRIAL_NOT_OFFERED" });
       } else if (activationFailure(err) !== "UNKNOWN") { setExpired(expiredInfo(err)); setFailure(activationFailure(err)); }
@@ -131,6 +132,8 @@ export default function ActivationScreen() {
   };
 
   const failureView = failure ? FAILURE_VIEW[failure] : undefined;
+  // BE cũ luôn trả paid = true; chỉ ẩn thanh toán khi BE nói rõ là không có.
+  const paid = activation?.options.paid !== false;
   const pendingOrReview = checkout?.status === "PENDING" || checkout?.status === "NEEDS_REVIEW";
 
   return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: palette.paper }}>
@@ -148,20 +151,21 @@ export default function ActivationScreen() {
         {checkout?.status === "NEEDS_REVIEW" && <Alert type="warning" showIcon message="Hệ thống đã ghi nhận khoản thu và đang đối soát" description="Vui lòng liên hệ hỗ trợ. Không thanh toán lại." />}
         {activation && <>
           <Typography.Paragraph><strong>{activation.businessName}</strong><br />Email quản lý toàn chuỗi: {activation.representativeEmail}</Typography.Paragraph>
-          <Typography.Paragraph>Gói đã duyệt: <strong>{activation.approvedPlan.name}</strong> · {formatVnd(Number(activation.approvedPlan.monthlyPrice))}/tháng</Typography.Paragraph>
-          <Typography.Paragraph type="secondary">Chọn một cách kích hoạt. Sau khi kích hoạt, bạn sẽ nhận email đặt mật khẩu quản lý toàn chuỗi.</Typography.Paragraph>
-          <Button type="primary" block size="large" loading={busy} disabled={checkout?.status === "NEEDS_REVIEW"} onClick={() => void choosePaid()}>
+          <Typography.Paragraph>Gói đã duyệt: <strong>{activation.approvedPlan.name}</strong> · {planPriceLabel(activation.approvedPlan)}</Typography.Paragraph>
+          <Typography.Paragraph type="secondary">{paid ? "Chọn một cách kích hoạt." : "Bạn không cần thanh toán. 14 ngày tính từ lúc kích hoạt."} Sau khi kích hoạt, bạn sẽ nhận email đặt mật khẩu quản lý toàn chuỗi.</Typography.Paragraph>
+          {paid && <Button type="primary" block size="large" loading={busy} disabled={checkout?.status === "NEEDS_REVIEW"} onClick={() => void choosePaid()}>
             Trả tháng đầu · {formatVnd(Number(activation.approvedPlan.monthlyPrice))} qua PayOS
-          </Button>
+          </Button>}
           {activation.options.trial && activation.trialAvailable ? (
-            <Button block size="large" loading={busy} disabled={pendingOrReview} onClick={() => void chooseTrial()} style={{ marginTop: 10 }}>
-              Dùng thử {activation.trialDays} ngày miễn phí
+            <Button type={paid ? "default" : "primary"} block size="large" loading={busy} disabled={pendingOrReview} onClick={() => void chooseTrial()} style={{ marginTop: 10 }}>
+              {paid ? "Dùng thử" : "Bắt đầu dùng thử"} {activation.trialDays} ngày miễn phí
             </Button>
           ) : (
             <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
               {activation.trialUnavailableReason === "TRIAL_NOT_OFFERED"
-                ? "Nền tảng hiện tạm ngừng dùng thử. Bạn trả tháng đầu để kích hoạt."
+                ? `Nền tảng hiện tạm ngừng dùng thử.${paid ? " Bạn trả tháng đầu để kích hoạt." : ""}`
                 : `Dùng thử ${activation.trialDays} ngày không áp dụng vì mã số thuế của doanh nghiệp đã từng dùng thử.`}
+              {!paid && " Vui lòng liên hệ nền tảng để đổi sang gói trả phí."}
             </Typography.Paragraph>
           )}
           {checkout?.status === "PENDING" && <Alert type="info" showIcon style={{ marginTop: 16 }} message="Đang kiểm tra thanh toán với PayOS…" description={checkout.checkoutUrl ? <a href={checkout.checkoutUrl}>Mở lại trang thanh toán</a> : undefined} />}

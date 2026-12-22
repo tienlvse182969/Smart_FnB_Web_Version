@@ -46,7 +46,8 @@ export interface AdminApi {
 
   // PA-04 — gói (giai đoạn 3.3 làm đầy đủ; tối thiểu ở đây để duyệt hồ sơ và đổi gói chọn được gói)
   /** Danh sách gói đang bán cho landing/form đăng ký; endpoint công khai, không gắn Bearer. */
-  listPublicPlans(): Promise<ServicePlan[]>;
+  /** `includeTrial`: form đăng ký cần cả gói dùng thử đang bán; bảng giá và nâng gói thì không. */
+  listPublicPlans(options?: { includeTrial?: boolean }): Promise<ServicePlan[]>;
   listPlans(): Promise<ServicePlan[]>;
   createPlan(input: ServicePlanInput): Promise<ServicePlan>;
   updatePlan(id: string, input: Partial<ServicePlanInput>): Promise<ServicePlan>;

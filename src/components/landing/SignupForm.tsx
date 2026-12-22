@@ -1,3 +1,4 @@
+import { planPriceLabel } from "../../lib/planPrice";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CheckCircle2, Check } from "lucide-react";
 import { adminApi } from "../../api";
@@ -105,8 +106,8 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
 
   useEffect(() => {
     let active = true;
-    void adminApi.listPublicPlans().then((items) => { if (active) { setPlans(items.filter((plan) => plan.monthlyPrice > 0 && plan.code !== "TRIAL")); setPlansError(""); } })
-      .catch(() => { if (active) setPlansError("Không tải được các gói trả phí. Vui lòng thử lại sau."); });
+    void adminApi.listPublicPlans({ includeTrial: true }).then((items) => { if (active) { setPlans([...items].sort((a, b) => Number(b.code === "TRIAL") - Number(a.code === "TRIAL"))); setPlansError(""); } })
+      .catch(() => { if (active) setPlansError("Không tải được các gói dịch vụ. Vui lòng thử lại sau."); });
     void registrationApi.requirements().then((data) => { if (active) { setRequirements(data); setRequirementsError(""); } })
       .catch(() => { if (active) setRequirementsError("Không tải được quy định nộp hồ sơ. Vui lòng tải lại trang."); });
     return () => { active = false; };
@@ -271,13 +272,15 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                     {plans.map((plan) => (
                       <label key={plan.id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${tone.option}`}>
                         <input type="radio" name="planChoice" value={plan.id} checked={values.planId === plan.id} onChange={() => { setValues((prev) => ({ ...prev, planId: plan.id })); setErrors((prev) => ({ ...prev, planId: undefined })); }} className="mt-1" />
-                        <span><strong>{plan.name} · {formatVnd(plan.monthlyPrice)}/tháng</strong><span className={`mt-1 block text-sm ${tone.optionBody}`}>{plan.description || `${plan.maxBranches} chi nhánh · ${plan.maxAccounts} tài khoản`}</span></span>
+                        <span><strong>{plan.name} · {plan.code === "TRIAL" ? "Miễn phí" : planPriceLabel(plan)}</strong><span className={`mt-1 block text-sm ${tone.optionBody}`}>{plan.code === "TRIAL" ? `Không cần thanh toán · tối đa ${plan.maxBranches} chi nhánh, ${plan.maxAccounts} tài khoản` : plan.description || `${plan.maxBranches} chi nhánh · ${plan.maxAccounts} tài khoản`}</span></span>
                       </label>
                     ))}
                   </div>
                   {plansError && <p role="status" className="mt-2 text-sm text-amber-700">{plansError}</p>}
                   {errors.planId && <p role="alert" className="mt-2 text-sm text-red-700">{errors.planId}</p>}
-                  <p className={`mt-3 text-xs ${tone.note}`}>Sau khi hồ sơ được duyệt, bạn có thể dùng thử 14 ngày miễn phí.</p>
+                  {plans.some((plan) => plan.code === "TRIAL") && (
+                    <p className={`mt-3 text-xs ${tone.note}`}>Mỗi mã số thuế dùng thử một lần. Chọn gói trả phí thì sau khi được duyệt bạn vẫn có thể dùng thử trước.</p>
+                  )}
                 </fieldset>
               </div>
             )}
@@ -326,7 +329,7 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   ["Mã số thuế", normalizeTaxCode(values.taxCode)],
                   ["Địa chỉ trụ sở", values.headquartersAddress.trim()],
                   ["Số chi nhánh dự kiến", values.expectedBranchCount],
-                  ["Gói mong muốn", chosenPlan ? `${chosenPlan.name} · ${formatVnd(chosenPlan.monthlyPrice)}/tháng` : "—"],
+                  ["Gói mong muốn", chosenPlan ? `${chosenPlan.name} · ${planPriceLabel(chosenPlan)}` : "—"],
                 ]} />
                 <Summary title="Người đại diện" onEdit={() => setStep(1)} disabled={submitting} rows={[
                   ["Họ tên", values.representativeName.trim()],

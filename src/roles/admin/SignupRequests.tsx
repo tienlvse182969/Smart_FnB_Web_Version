@@ -1,3 +1,4 @@
+import { planPriceLabel } from "../../lib/planPrice";
 import WorkQueue from "../platform-staff/WorkQueue";
 import { Alert, App, Card, Checkbox, Input, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -283,9 +284,9 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
               <Field label="Loại hình">{detail.businessType === "HOUSEHOLD" ? "Hộ kinh doanh" : detail.businessType === "ENTERPRISE" ? "Doanh nghiệp" : "—"}</Field>
               <Field label="Số chi nhánh dự kiến">{dash(detail.expectedBranchCount)}</Field>
               <Field label={detail.status === "PENDING" ? "Gói mong muốn" : "Gói đã yêu cầu"}>
-                {detail.requestedPlan ? `${detail.requestedPlan.name} · ${formatVnd(detail.requestedPlan.monthlyPrice)}/tháng` : "Chưa chọn"}
+                {detail.requestedPlan ? `${detail.requestedPlan.name} · ${planPriceLabel(detail.requestedPlan)}` : "Chưa chọn"}
               </Field>
-              {detail.approvedPlan && <Field label="Gói đã duyệt">{`${detail.approvedPlan.name} · ${formatVnd(detail.approvedPlan.monthlyPrice)}/tháng`}</Field>}
+              {detail.approvedPlan && <Field label="Gói đã duyệt">{`${detail.approvedPlan.name} · ${planPriceLabel(detail.approvedPlan)}`}</Field>}
               <Field label="Địa chỉ trụ sở" wide>{dash(detail.headquartersAddress)}</Field>
             </DetailSection>
             <TaxCodeWarning matches={detail.taxCodeMatches} />
@@ -622,7 +623,14 @@ function ApproveModal({
     }
   };
 
-  const paidPlan = application.requestedPlan && application.requestedPlan.code !== "TRIAL" ? application.requestedPlan : null;
+  const requested = application.requestedPlan;
+  const asksTrial = requested?.code === "TRIAL";
+  const paidPlan = requested && !asksTrial ? requested : null;
+  // Hồ sơ chọn dùng thử: mặc định duyệt dùng thử; chỉ đổi sang gói trả phí khi BE báo không dùng thử được.
+  const choices = [
+    ...(asksTrial ? [{ value: requested.id, label: `${requested.name} · ${planPriceLabel(requested)}` }] : []),
+    ...plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${planPriceLabel(p)}` })),
+  ];
 
   return (
     <FormModal
@@ -639,12 +647,13 @@ function ApproveModal({
       }
     >
       <p>
-        {paidPlan ? `Người đăng ký chọn gói ${paidPlan.name}.` : "Hồ sơ chưa chọn gói trả phí: hãy chọn gói trước khi duyệt."}{" "}
-        Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày miễn phí). Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
+        {requested ? `Người đăng ký chọn gói ${requested.name}.` : "Hồ sơ chưa chọn gói: hãy chọn gói trước khi duyệt."}{" "}
+        {asksTrial && planId === requested.id ? "Email duyệt sẽ có link bắt đầu dùng thử, không cần thanh toán." : "Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày miễn phí)."} Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
       </p>
       {paidPlan
-        ? <div style={{ fontWeight: 600 }}>{paidPlan.name} · {formatVnd(paidPlan.monthlyPrice)}/tháng</div>
-        : <Select style={{ width: "100%" }} placeholder="Gói dịch vụ" value={planId} onChange={setPlanId} options={plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${formatVnd(p.monthlyPrice)}/tháng` }))} />}
+        ? <div style={{ fontWeight: 600 }}>{paidPlan.name} · {planPriceLabel(paidPlan)}</div>
+        : <Select style={{ width: "100%" }} placeholder="Gói dịch vụ" value={planId} onChange={setPlanId} options={choices} data-testid="approve-plan" />}
+      {asksTrial && <div style={{ marginTop: 6, fontSize: 12.5, color: palette.textMuted }}>Mỗi mã số thuế chỉ dùng thử một lần. Nếu không duyệt dùng thử được, liên hệ người nộp rồi chọn gói trả phí.</div>}
       <div style={{ margin: "16px 0 6px", fontSize: 12.5, fontWeight: 600, color: palette.textMuted }}>Xác nhận đã kiểm tra (bắt buộc đủ 5 mục)</div>
       <div style={{ display: "grid", gap: 10 }}>
         {CHECKLIST_ITEMS.map((item) => (

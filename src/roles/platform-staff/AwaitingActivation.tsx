@@ -1,3 +1,4 @@
+import { planPriceLabel } from "../../lib/planPrice";
 import { App, Table, Tag } from "antd";
 import { Hourglass } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -77,7 +78,7 @@ export default function AwaitingActivationTable({ search, reloadKey, onOpen, sti
       locale={{ emptyText: !standalone ? "Không có hồ sơ nào đang chờ kích hoạt" : search ? "Chưa có hồ sơ nào khớp" : <EmptyState icon={<Hourglass size={24} />} title="Không có hồ sơ nào đang chờ kích hoạt" /> }}
       columns={[
         { title: "Hồ sơ", render: (_, r) => <div><div style={{ fontWeight: 600 }}>{r.businessName}</div><div style={{ fontSize: 12, color: palette.textSubtle }}>{r.applicationCode} · {r.representativeName}</div><div style={{ fontSize: 12, color: palette.textSubtle }}>{r.representativeEmail} · {r.representativePhone}</div></div> },
-        { title: "Gói", render: (_, r) => r.approvedPlan ? <div>{r.approvedPlan.name}<div style={{ fontSize: 12, color: palette.textSubtle }}>{formatVnd(r.approvedPlan.monthlyPrice)}/tháng</div></div> : "—" },
+        { title: "Gói", render: (_, r) => r.approvedPlan ? <div>{r.approvedPlan.name}<div style={{ fontSize: 12, color: palette.textSubtle }}>{planPriceLabel(r.approvedPlan)}</div></div> : "—" },
         { title: "Gửi link", render: (_, r) => (r.activationSentAt ? formatDateTime(r.activationSentAt) : "—") },
         { title: "Hạn link", render: (_, r) => <div>{r.activationExpiresAt ? formatDateTime(r.activationExpiresAt) : "—"}<div>{linkLabel(r)}</div></div> },
         { title: "Hạn duyệt", render: (_, r) => { const a = approvalLabel(r); return a ? <div><span data-testid="approval-left" style={{ color: a.danger ? palette.error.text : undefined, fontWeight: a.danger ? 600 : undefined }}>{a.text}</span><div style={{ fontSize: 12, color: palette.textSubtle }}>{formatDateTime(r.approvalExpiresAt)}</div></div> : "—"; } },

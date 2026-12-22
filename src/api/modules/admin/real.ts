@@ -97,8 +97,8 @@ export const adminReal: AdminApi = {
     return raw;
   },
 
-  async listPublicPlans() {
-    const rows = await request<Array<Omit<RawPlan, "isActive">>>("/public/service-plans", { anonymous: true });
+  async listPublicPlans(options) {
+    const rows = await request<Array<Omit<RawPlan, "isActive">>>(`/public/service-plans${options?.includeTrial ? "?includeTrial=true" : ""}`, { anonymous: true });
     return rows.map((raw) => mapPlan({ ...raw, isActive: true }));
   },
 

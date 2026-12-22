@@ -66,11 +66,23 @@ describe("SignupForm wizard", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("không còn lựa chọn dùng thử khi nộp, chỉ ghi chú dùng thử sau khi duyệt", async () => {
+  it("gói dùng thử đang bán đứng đầu danh sách và ghi miễn phí; đang tắt thì không hiện", async () => {
+    const [basic] = await api.listPublicPlans();
+    api.listPublicPlans.mockResolvedValue([basic, { ...basic, id: "trial-1", code: "TRIAL", name: "Dùng thử 14 ngày", description: "mô tả cũ", monthlyPrice: 0, maxBranches: 3, maxAccounts: 30 }]);
+    const view = render(<SignupForm />);
+    const option = (await screen.findByLabelText(/Dùng thử 14 ngày · Miễn phí/)) as HTMLInputElement;
+    expect(api.listPublicPlans).toHaveBeenLastCalledWith({ includeTrial: true });
+    expect((screen.getAllByRole("radio")[0] as HTMLInputElement).value).toBe("trial-1");
+    expect(screen.getByText(/tối đa 3 chi nhánh, 30 tài khoản/)).toBeTruthy();
+    expect(screen.queryByText("mô tả cũ")).toBeNull();
+    fireEvent.click(option);
+    expect(option.checked).toBe(true);
+    view.unmount();
+
+    api.listPublicPlans.mockResolvedValue([basic]);
     render(<SignupForm />);
     await screen.findByLabelText(/Cơ bản · 300.000/);
-    expect(screen.queryByLabelText(/Dùng thử 14 ngày/)).toBeNull();
-    expect(screen.getByText(/Sau khi hồ sơ được duyệt, bạn có thể dùng thử 14 ngày miễn phí/)).toBeTruthy();
+    expect(screen.queryByText(/dùng thử một lần/)).toBeNull();
   });
 
   it("kiểm mã số thuế theo loại hình và tự bỏ khoảng trắng, gạch", async () => {
