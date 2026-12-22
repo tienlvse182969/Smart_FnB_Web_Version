@@ -48,12 +48,12 @@ export function getPublicPlans(): PublicPlan[] {
 
 let publicPlansRequest: Promise<PublicPlan[]> | null = null;
 
-/** Đọc các gói đang bán từ `GET /public/service-plans`; dùng chung một request cho các khối trên landing. */
+/** Đọc các gói đang bán (kể cả gói dùng thử, đứng đầu) từ `GET /public/service-plans`; dùng chung một request cho các khối trên landing. */
 export function loadPublicPlans(force = false): Promise<PublicPlan[]> {
   if (force || !publicPlansRequest) {
     publicPlansRequest = adminApi
-      .listPublicPlans()
-      .then((plans) => plans.map(fromServicePlan))
+      .listPublicPlans({ includeTrial: true })
+      .then((plans) => plans.map(fromServicePlan).sort((a, b) => Number(b.code === "TRIAL") - Number(a.code === "TRIAL")))
       .catch((error) => {
         publicPlansRequest = null;
         throw error;

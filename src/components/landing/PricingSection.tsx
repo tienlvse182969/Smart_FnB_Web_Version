@@ -9,6 +9,7 @@ const HIGHLIGHTED_TIER = "STANDARD";
 
 function limitLines(plan: PublicPlan): string[] {
   return [
+    ...(plan.code === "TRIAL" ? ["Không cần thanh toán, mỗi mã số thuế một lần"] : []),
     `Tối đa ${plan.maxBranches} chi nhánh`,
     `Tối đa ${plan.maxAccounts} tài khoản`,
     "POS thu ngân, màn hình pha chế, báo cáo chi nhánh",
@@ -47,11 +48,7 @@ export default function PricingSection({ onDark = false }: PricingSectionProps) 
   return (
     <section className="py-20 md:py-28">
       <div className="mx-auto max-w-6xl px-6">
-        <SectionHeading eyebrow="Gói dịch vụ" title="Dùng thử 14 ngày, nâng cấp khi sẵn sàng" align="center" inverted={onDark} />
-        <p className={`mx-auto mt-4 max-w-2xl text-center text-sm ${onDark ? "text-white/75" : "text-zinc-600"}`}>
-          Sau khi hồ sơ được duyệt, bạn có thể bắt đầu với gói Dùng thử 14 ngày miễn phí hoặc trả ngay tháng đầu.
-          Các gói dưới đây để tham khảo; bạn chọn và thanh toán sau khi đăng nhập.
-        </p>
+        <SectionHeading title="Gói dịch vụ" align="center" inverted={onDark} />
         {error && (
           <div role="alert" className="mx-auto mt-8 max-w-xl rounded-xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-700">
             <p>Không tải được danh sách gói. {error}</p>
@@ -60,7 +57,7 @@ export default function PricingSection({ onDark = false }: PricingSectionProps) 
             </button>
           </div>
         )}
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3" aria-busy={loading}>
+        <div className={`mt-10 grid grid-cols-1 gap-6 ${cards.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"}`} aria-busy={loading}>
           {loading && [0, 1, 2].map((index) => <PlanSkeleton key={index} onDark={onDark} />)}
           {!loading && !error && cards.length === 0 && (
             <p className={`col-span-full text-center text-sm ${onDark ? "text-white/70" : "text-zinc-500"}`}>Hiện chưa có gói dịch vụ đang mở đăng ký.</p>
@@ -93,8 +90,8 @@ export default function PricingSection({ onDark = false }: PricingSectionProps) 
               <h3 className={`text-lg font-semibold ${onDark ? "text-white" : ""}`} style={onDark ? undefined : { color: "var(--fnb-ink)" }}>
                 {plan.name}
               </h3>
-              <p className={`mt-2 text-2xl font-bold ${onDark ? "text-white" : ""}`} style={onDark ? undefined : { color: "var(--fnb-ink)" }}>
-                {formatVnd(plan.monthlyPrice)} / tháng
+              <p className={`mt-2 whitespace-nowrap text-2xl font-bold ${onDark ? "text-white" : ""}`} style={onDark ? undefined : { color: "var(--fnb-ink)" }}>
+                {plan.code === "TRIAL" ? "Miễn phí" : <>{formatVnd(plan.monthlyPrice)}<span className="text-sm font-medium"> / tháng</span></>}
               </p>
               <ul className="mt-6 flex-1 space-y-2">
                 {limitLines(plan).map((limit) => (
