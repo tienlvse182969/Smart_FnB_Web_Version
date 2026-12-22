@@ -43,6 +43,7 @@ export interface RawPlan {
   /** Có từ BE `dfe8100`; thiếu (BE cũ) thì coi như tắt. */
   brandingEnabled?: boolean;
   multiBranchComparisonEnabled?: boolean;
+  trialEnabled?: boolean;
   isActive: boolean;
 }
 
@@ -164,6 +165,7 @@ export function mapPlan(raw: RawPlan): ServicePlan {
     maxAccountPacks: raw.maxAccountPacks ?? 4,
     brandingEnabled: raw.brandingEnabled ?? false,
     multiBranchComparisonEnabled: raw.multiBranchComparisonEnabled ?? false,
+    trialEnabled: raw.trialEnabled ?? false,
     isActive: raw.isActive,
   };
 }

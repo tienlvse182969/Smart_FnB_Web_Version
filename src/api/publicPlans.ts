@@ -15,6 +15,8 @@ export interface PublicPlan {
   monthlyPrice: number;
   maxBranches: number;
   maxAccounts: number;
+  /** Gói có kèm dùng thử 14 ngày. */
+  trialEnabled: boolean;
   features: Record<FeatureKey, boolean>;
 }
 
@@ -28,6 +30,7 @@ function fromServicePlan(plan: Awaited<ReturnType<typeof adminApi.listPublicPlan
     monthlyPrice: plan.monthlyPrice,
     maxBranches: plan.maxBranches,
     maxAccounts: plan.maxAccounts,
+    trialEnabled: plan.trialEnabled,
     features: {
       branding: plan.brandingEnabled,
       multiBranchCompare: plan.multiBranchComparisonEnabled,
@@ -41,6 +44,7 @@ export function getPublicPlans(): PublicPlan[] {
     return {
       id: `mock-public-plan-${index + 1}`,
       ...p,
+      trialEnabled: p.code === "BASIC",
       features: Object.fromEntries(FEATURE_KEYS.map((k) => [k, flags[k].enabled])) as Record<FeatureKey, boolean>,
     };
   });
@@ -48,12 +52,12 @@ export function getPublicPlans(): PublicPlan[] {
 
 let publicPlansRequest: Promise<PublicPlan[]> | null = null;
 
-/** Đọc các gói đang bán (kể cả gói dùng thử, đứng đầu) từ `GET /public/service-plans`; dùng chung một request cho các khối trên landing. */
+/** Đọc các gói đang bán từ `GET /public/service-plans`; dùng chung một request cho các khối trên landing. */
 export function loadPublicPlans(force = false): Promise<PublicPlan[]> {
   if (force || !publicPlansRequest) {
     publicPlansRequest = adminApi
-      .listPublicPlans({ includeTrial: true })
-      .then((plans) => plans.map(fromServicePlan).sort((a, b) => Number(b.code === "TRIAL") - Number(a.code === "TRIAL")))
+      .listPublicPlans()
+      .then((plans) => plans.map(fromServicePlan))
       .catch((error) => {
         publicPlansRequest = null;
         throw error;

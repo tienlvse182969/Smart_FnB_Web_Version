@@ -75,7 +75,7 @@ const STATUS_COLOR: Record<PlanStatus, string> = {
 export default function MyPlan() {
   const { plan, loading } = usePlan();
 
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
 
   const chainId = useAppStore((state) => state.chainId);
 
@@ -242,6 +242,26 @@ export default function MyPlan() {
 
       setCheckoutPlanId(null);
     }
+  };
+
+  /** Dùng thử gói lớn rồi mua gói nhỏ hơn: BE giữ chi nhánh, tài khoản tạo sớm nhất và tạm ngưng phần vượt, nên phải báo trước khi trả tiền. */
+  const overLimits = (target: { maxBranches: number; maxAccounts: number }) => {
+    const used = (resource: "branches" | "accounts") => plan?.limits.find((item) => item.resource === resource)?.used ?? 0;
+    return [
+      ...(used("branches") > target.maxBranches ? [`${used("branches")} chi nhánh (gói cho ${target.maxBranches})`] : []),
+      ...(used("accounts") > target.maxAccounts ? [`${used("accounts")} tài khoản (gói cho ${target.maxAccounts})`] : []),
+    ];
+  };
+  const buyFromTrial = (target: { id: string; name: string; maxBranches: number; maxAccounts: number }) => {
+    const over = overLimits(target);
+    if (over.length === 0) return void startCheckout(target.id);
+    modal.confirm({
+      title: `Gói ${target.name} nhỏ hơn mức bạn đang dùng`,
+      content: `Bạn đang dùng ${over.join(" và ")}. Khi gói bắt đầu, hệ thống giữ phần tạo sớm nhất và tạm ngưng phần vượt; dữ liệu không bị xoá.`,
+      okText: "Vẫn thanh toán",
+      cancelText: "Chọn gói khác",
+      onOk: () => void startCheckout(target.id),
+    });
   };
 
   if (!plan) {
@@ -533,13 +553,14 @@ export default function MyPlan() {
                     </div>
                     <div style={{ color: palette.textMuted, fontSize: 13, flex: 1, marginBottom: 12 }}>
                       {item.maxBranches} chi nhánh · {item.maxAccounts} tài khoản
+                      {overLimits(item).length > 0 && <div style={{ color: palette.warning.text, marginTop: 4 }}>Nhỏ hơn mức đang dùng: {overLimits(item).join(", ")}</div>}
                     </div>
                     <Button
                       type="primary"
                       block
                       loading={checkoutPlanId === item.id}
                       disabled={checkoutPlanId !== null && checkoutPlanId !== item.id}
-                      onClick={() => void startCheckout(item.id)}
+                      onClick={() => buyFromTrial(item)}
                     >
                       Thanh toán nâng cấp
                     </Button>

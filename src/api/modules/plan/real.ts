@@ -146,7 +146,8 @@ export const planReal: PlanApi = {
 
       // Tên gói thật nếu BE có; không thì tên của cấp.
 
-      planName: realPlan?.name ?? PLAN_TIER_LABEL[tier],
+      // Đang dùng thử thì hiện tên kỳ dùng thử ("Dùng thử · Cơ bản") để biết đang thử gói nào.
+      planName: (realPlan?.code === "TRIAL" ? sub?.effective?.planName : undefined) ?? realPlan?.name ?? PLAN_TIER_LABEL[tier],
 
       status,
 

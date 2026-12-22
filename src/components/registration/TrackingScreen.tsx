@@ -159,7 +159,7 @@ export default function TrackingScreen() {
             />
 
             {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice("")} style={{ marginBottom: 16 }} />}
-            {view.status === "APPROVED" && <Alert type="success" showIcon style={{ marginBottom: 16 }} message="Hồ sơ đã được duyệt" description={`Chúng tôi đã gửi email kèm link kích hoạt. Mở email đó để ${view.requestedPlan?.code === "TRIAL" ? "bắt đầu dùng thử 14 ngày miễn phí" : "trả tháng đầu hoặc dùng thử 14 ngày miễn phí"}. Nếu link đã hết hạn, mở lại link đó và bấm "Gửi liên kết mới".${view.approvalExpiresAt ? ` Hồ sơ cần được kích hoạt trước ${formatDateTime(view.approvalExpiresAt)}.` : ""}`} />}
+            {view.status === "APPROVED" && <Alert type="success" showIcon style={{ marginBottom: 16 }} message="Hồ sơ đã được duyệt" description={`Chúng tôi đã gửi email kèm link kích hoạt. Mở email đó để trả tháng đầu, hoặc dùng thử 14 ngày miễn phí nếu gói có kèm dùng thử. Nếu link đã hết hạn, mở lại link đó và bấm "Gửi liên kết mới".${view.approvalExpiresAt ? ` Hồ sơ cần được kích hoạt trước ${formatDateTime(view.approvalExpiresAt)}.` : ""}`} />}
             {view.status === "PENDING" && <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Hồ sơ đang chờ xét duyệt" description="Nhân viên nền tảng sẽ kiểm tra giấy tờ và báo kết quả qua email." />}
 
             {view.status === "NEEDS_INFO" && view.needsInfo && (

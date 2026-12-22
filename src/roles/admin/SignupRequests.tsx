@@ -603,10 +603,11 @@ function ApproveModal({
   const { message } = App.useApp();
   const [saving, setSaving] = useState(false);
   const [checklist, setChecklist] = useState<ApprovalChecklist>(EMPTY_CHECKLIST);
-  const [planId, setPlanId] = useState<string | undefined>(application.requestedPlan?.id);
+  const requestedPaidId = application.requestedPlan?.code === "TRIAL" ? undefined : application.requestedPlan?.id;
+  const [planId, setPlanId] = useState<string | undefined>(requestedPaidId);
   useEffect(() => {
-    if (open) { setPlanId(application.requestedPlan?.id); setChecklist(EMPTY_CHECKLIST); }
-  }, [open, application.id, application.requestedPlan?.id]);
+    if (open) { setPlanId(requestedPaidId); setChecklist(EMPTY_CHECKLIST); }
+  }, [open, application.id, requestedPaidId]);
 
   const ready = checklistComplete(checklist) && Boolean(planId);
 
@@ -624,13 +625,10 @@ function ApproveModal({
   };
 
   const requested = application.requestedPlan;
-  const asksTrial = requested?.code === "TRIAL";
-  const paidPlan = requested && !asksTrial ? requested : null;
-  // Hồ sơ chọn dùng thử: mặc định duyệt dùng thử; chỉ đổi sang gói trả phí khi BE báo không dùng thử được.
-  const choices = [
-    ...(asksTrial ? [{ value: requested.id, label: `${requested.name} · ${planPriceLabel(requested)}` }] : []),
-    ...plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${planPriceLabel(p)}` })),
-  ];
+  // Hồ sơ cũ từng chọn gói TRIAL riêng: nhân viên chọn gói trả phí.
+  const paidPlan = requested && requested.code !== "TRIAL" ? requested : null;
+  const choices = plans.filter((p) => p.isActive && p.code !== "TRIAL").map((p) => ({ value: p.id, label: `${p.name} · ${planPriceLabel(p)}` }));
+  const offersTrial = plans.find((p) => p.id === planId)?.trialEnabled ?? false;
 
   return (
     <FormModal
@@ -648,12 +646,11 @@ function ApproveModal({
     >
       <p>
         {requested ? `Người đăng ký chọn gói ${requested.name}.` : "Hồ sơ chưa chọn gói: hãy chọn gói trước khi duyệt."}{" "}
-        {asksTrial && planId === requested.id ? "Email duyệt sẽ có link bắt đầu dùng thử, không cần thanh toán." : "Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày miễn phí)."} Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
+        {offersTrial ? "Email duyệt sẽ nêu giá tháng và hai cách kích hoạt (trả tháng đầu hoặc dùng thử 14 ngày miễn phí)." : "Email duyệt sẽ nêu giá tháng và cách trả tháng đầu; gói này không kèm dùng thử."} Doanh nghiệp và quản lý toàn chuỗi được tạo khi kích hoạt.
       </p>
       {paidPlan
         ? <div style={{ fontWeight: 600 }}>{paidPlan.name} · {planPriceLabel(paidPlan)}</div>
         : <Select style={{ width: "100%" }} placeholder="Gói dịch vụ" value={planId} onChange={setPlanId} options={choices} data-testid="approve-plan" />}
-      {asksTrial && <div style={{ marginTop: 6, fontSize: 12.5, color: palette.textMuted }}>Mỗi mã số thuế chỉ dùng thử một lần. Nếu không duyệt dùng thử được, liên hệ người nộp rồi chọn gói trả phí.</div>}
       <div style={{ margin: "16px 0 6px", fontSize: 12.5, fontWeight: 600, color: palette.textMuted }}>Xác nhận đã kiểm tra (bắt buộc đủ 5 mục)</div>
       <div style={{ display: "grid", gap: 10 }}>
         {CHECKLIST_ITEMS.map((item) => (

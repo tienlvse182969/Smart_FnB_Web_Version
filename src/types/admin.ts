@@ -56,6 +56,9 @@ export type ServicePlan = {
 
   multiBranchComparisonEnabled: boolean;
 
+  /** Gói có kèm dùng thử 14 ngày: chọn ở trang kích hoạt, hạn mức và tính năng đúng bằng gói này. */
+  trialEnabled: boolean;
+
   isActive: boolean;
 };
 
@@ -84,6 +87,8 @@ export type ServicePlanInput = {
   brandingEnabled: boolean;
 
   multiBranchComparisonEnabled: boolean;
+
+  trialEnabled?: boolean;
 
   isActive?: boolean;
 };

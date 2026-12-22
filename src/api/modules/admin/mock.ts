@@ -68,10 +68,12 @@ let plans: ServicePlan[] = [
     multiBranchComparisonEnabled: featuresForTier(p.tier).multiBranchCompare
       .enabled,
 
+    trialEnabled: p.code === "BASIC",
+
     isActive: true,
   })),
 
-  // Gói dùng thử là gói riêng: admin sửa hạn mức, tính năng; không chép từ gói nào.
+  // Dòng nội bộ để phân biệt dùng thử với trả phí: không hiện trong Admin hay bảng giá.
   {
     id: "plan-trial",
     code: "TRIAL",
@@ -90,6 +92,7 @@ let plans: ServicePlan[] = [
     maxAccountPacks: 0,
     brandingEnabled: false,
     multiBranchComparisonEnabled: false,
+    trialEnabled: false,
     isActive: true,
   },
 
@@ -111,6 +114,7 @@ let plans: ServicePlan[] = [
     maxAccountPacks: 4,
     brandingEnabled: false,
     multiBranchComparisonEnabled: false,
+    trialEnabled: false,
     isActive: false,
   },
 ];
@@ -506,10 +510,10 @@ export const adminMock: AdminApi = {
     if (app.status !== "PENDING")
       throw new ApiError(409, "Only a pending application can be approved");
 
-    const plan = plans.find((item) => item.code === "TRIAL" && item.isActive);
+    const plan = plans.find((item) => item.code === "TRIAL");
 
     if (!plan)
-      throw new ApiError(409, "Nền tảng đang tạm ngừng dùng thử. Vui lòng chọn thanh toán tháng đầu.");
+      throw new ApiError(409, "Gói đã duyệt không kèm dùng thử. Vui lòng chọn thanh toán tháng đầu.");
 
     if (
       businesses.some((b) =>
@@ -747,15 +751,15 @@ export const adminMock: AdminApi = {
     return { ownerId, expiresAt: new Date(Date.now() + DAY).toISOString() };
   },
 
-  async listPublicPlans(options) {
+  async listPublicPlans() {
     await mockDelay();
-    return plans.filter((p) => p.isActive && (p.code === "TRIAL" ? options?.includeTrial : p.monthlyPrice > 0)).map((p) => ({ ...p }));
+    return plans.filter((p) => p.isActive && p.code !== "TRIAL" && p.monthlyPrice > 0).map((p) => ({ ...p }));
   },
 
   async listPlans() {
     await mockDelay();
 
-    return plans.map((p) => ({ ...p }));
+    return plans.filter((p) => p.code !== "TRIAL").map((p) => ({ ...p }));
   },
 
   async createPlan(input) {
@@ -777,6 +781,7 @@ export const adminMock: AdminApi = {
       extraAccountPackEnabled: input.extraAccountPackEnabled ?? true,
       accountPackSize: input.accountPackSize ?? 5,
       maxAccountPacks: input.maxAccountPacks ?? 4,
+      trialEnabled: input.trialEnabled ?? false,
     };
 
     plans = [...plans, plan];

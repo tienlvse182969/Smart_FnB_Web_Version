@@ -98,13 +98,14 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
   // Bước 3
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
+  const trialPlanNames = plans.filter((plan) => plan.trialEnabled).map((plan) => plan.name).join(", ");
   const [progress, setProgress] = useState(0);
   const [submitError, setSubmitError] = useState("");
   const [done, setDone] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void adminApi.listPublicPlans({ includeTrial: true }).then((items) => { if (active) { setPlans([...items].sort((a, b) => Number(b.code === "TRIAL") - Number(a.code === "TRIAL"))); setPlansError(""); } })
+    void adminApi.listPublicPlans().then((items) => { if (active) { setPlans(items); setPlansError(""); } })
       .catch(() => { if (active) setPlansError("Không tải được các gói dịch vụ. Vui lòng thử lại sau."); });
     void registrationApi.requirements().then((data) => { if (active) { setRequirements(data); setRequirementsError(""); } })
       .catch(() => { if (active) setRequirementsError("Không tải được quy định nộp hồ sơ. Vui lòng tải lại trang."); });
@@ -238,7 +239,7 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
           <span className={`text-xs font-semibold uppercase tracking-widest ${glass ? "text-white/70" : tone.eyebrow}`}>Bắt đầu</span>
           <h2 className={`mt-2 text-2xl font-bold md:text-3xl ${glass ? "text-white" : ""}`} style={glass ? undefined : inkStyle}>Nộp hồ sơ đăng ký</h2>
           <p className={`mt-3 text-sm ${glass ? "text-white/85" : tone.body}`}>
-            Hồ sơ được nhân viên nền tảng xem xét. Sau khi được duyệt, bạn kích hoạt bằng cách trả tháng đầu hoặc dùng thử 14 ngày miễn phí.
+            Hồ sơ được nhân viên nền tảng xem xét. Sau khi được duyệt, bạn kích hoạt bằng cách trả tháng đầu, hoặc dùng thử 14 ngày miễn phí nếu gói có kèm dùng thử.
           </p>
         </div>
 
@@ -263,14 +264,14 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                     {plans.map((plan) => (
                       <label key={plan.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 ${tone.option}`}>
                         <input type="radio" name="planChoice" value={plan.id} checked={values.planId === plan.id} onChange={() => { setValues((prev) => ({ ...prev, planId: plan.id })); setErrors((prev) => ({ ...prev, planId: undefined })); }} />
-                        <strong>{plan.name} · {plan.code === "TRIAL" ? "Miễn phí" : planPriceLabel(plan)}</strong>
+                        <strong>{plan.name} · {planPriceLabel(plan)}</strong>
                       </label>
                     ))}
                   </div>
                   {plansError && <p role="status" className="mt-2 text-sm text-amber-700">{plansError}</p>}
                   {errors.planId && <p role="alert" className="mt-2 text-sm text-red-700">{errors.planId}</p>}
-                  {plans.some((plan) => plan.code === "TRIAL") && (
-                    <p className={`mt-3 text-xs ${tone.note}`}>Mỗi mã số thuế dùng thử một lần. Chọn gói trả phí thì sau khi được duyệt bạn vẫn có thể dùng thử trước.</p>
+                  {trialPlanNames && (
+                    <p className={`mt-3 text-xs ${tone.note}`}>Gói {trialPlanNames} có kèm dùng thử 14 ngày miễn phí, bạn chọn dùng thử sau khi hồ sơ được duyệt. Mỗi mã số thuế dùng thử một lần.</p>
                   )}
                 </fieldset>
               </div>

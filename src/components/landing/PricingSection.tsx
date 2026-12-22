@@ -9,6 +9,7 @@ const HIGHLIGHTED_TIER = "STANDARD";
 
 function limitLines(plan: PublicPlan): string[] {
   return [
+    ...(plan.trialEnabled ? ["Kèm dùng thử 14 ngày miễn phí"] : []),
     `Tối đa ${plan.maxBranches} chi nhánh`,
     `Tối đa ${plan.maxAccounts} tài khoản`,
     "POS thu ngân, màn hình pha chế, báo cáo chi nhánh",
@@ -90,7 +91,7 @@ export default function PricingSection({ onDark = false }: PricingSectionProps) 
                 {plan.name}
               </h3>
               <p className={`mt-2 whitespace-nowrap text-2xl font-bold ${onDark ? "text-white" : ""}`} style={onDark ? undefined : { color: "var(--fnb-ink)" }}>
-                {plan.code === "TRIAL" ? "Miễn phí" : <>{formatVnd(plan.monthlyPrice)}<span className="text-sm font-medium"> / tháng</span></>}
+                {formatVnd(plan.monthlyPrice)}<span className="text-sm font-medium"> / tháng</span>
               </p>
               <ul className="mt-6 flex-1 space-y-2">
                 {limitLines(plan).map((limit) => (

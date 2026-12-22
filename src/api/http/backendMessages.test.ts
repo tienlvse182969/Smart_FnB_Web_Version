@@ -26,8 +26,8 @@ describe("bảng dịch câu lỗi BE", () => {
     expect(describeApiError(new ApiError(500, "Branch not found"))).toBe(SERVER_ERROR_TEXT);
   });
 
-  it("câu tiếng Việt của BE khi sửa sai gói dùng thử được giữ nguyên", () => {
-    const text = "Gói dùng thử luôn miễn phí, giá phải là 0.";
+  it("câu tiếng Việt của BE khi gói không kèm dùng thử được giữ nguyên", () => {
+    const text = "Gói đã duyệt không kèm dùng thử. Vui lòng chọn thanh toán tháng đầu.";
     expect(describeApiError(new ApiError(400, text))).toBe(text);
   });
 });

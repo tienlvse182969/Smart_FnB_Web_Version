@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { App } from "antd";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { planMock } from "../../api/modules/plan/mock";
 import { planReal } from "../../api/modules/plan/real";
 import { mockControl } from "../../api/mock/control";
@@ -7,6 +8,8 @@ import { setScenario } from "../../api/mock/scenario";
 import { resetMockStates } from "../../api/mock/store";
 import { branchMock } from "../../api/modules/branch/mock";
 import { FEATURE_KEYS, FEATURE_REQUIRED_TIER } from "../../plan/tiers";
+import { adminApi } from "../../api";
+import { platformBillingApi } from "../../api/platformBilling";
 import { useAppStore } from "../../store";
 import type { ApiChain, PlanInfo } from "../../types";
 import MyPlan, { FEATURE_LABEL, PLAN_CONTACT_TEXT, STATUS_LABEL } from "./MyPlan";
@@ -64,6 +67,32 @@ describe("màn Gói của tôi (dữ liệu thật, quyết định 52)", () => 
     expect(screen.getByTestId("myplan-feature-branding").getAttribute("data-enabled")).toBe("true");
     expect(screen.getByTestId("myplan-feature-multiBranchCompare").getAttribute("data-enabled")).toBe("false");
     expect(screen.queryByTestId("myplan-contact")).toBeNull();
+  });
+
+  it("dùng thử: hiện gói đang thử và hạn mức của gói đó; mua gói nhỏ hơn mức đang dùng thì hỏi lại trước khi trả tiền", async () => {
+    const plans = [{ id: "p-basic", code: "BASIC", name: "Cơ bản", monthlyPrice: 50000, maxBranches: 3, maxAccounts: 30, isActive: true }, { id: "p-adv", code: "ADVANCED", name: "Nâng cao", monthlyPrice: 450000, maxBranches: 10, maxAccounts: 90, isActive: true }];
+    const list = vi.spyOn(adminApi, "listPublicPlans").mockResolvedValue(plans as never);
+    const checkout = vi.spyOn(platformBillingApi, "createCheckout").mockRejectedValue(new Error("dừng ở đây"));
+    const info = await planReal.getPlan("c1", { chains: [chainOf(subscription({
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      plan: { id: "t", name: "Dùng thử 14 ngày", code: "TRIAL", brandingEnabled: false, multiBranchComparisonEnabled: false },
+      effective: { planCode: "TRIAL", planName: "Dùng thử · Nâng cao", extraBranches: 0, accountPacks: 0, brandingEnabled: true, multiBranchComparisonEnabled: true },
+      quotas: [{ resource: "branches", used: 8, limit: 10, remaining: 2 }, { resource: "accounts", used: 5, limit: 90, remaining: 85 }],
+    }))] });
+    act(() => useAppStore.setState({ plan: info, chainId: "c1", scopeStatus: "ready" }));
+    render(<App><MyPlan /></App>);
+    expect(text("myplan-name")).toBe("Dùng thử · Nâng cao");
+    expect(text("myplan-limit-branches")).toContain("8 / 10");
+    expect(screen.getByTestId("myplan-feature-branding").getAttribute("data-enabled")).toBe("true");
+    const buttons = await screen.findAllByRole("button", { name: "Thanh toán nâng cấp" });
+    fireEvent.click(buttons[0]);
+    expect((await screen.findAllByText(/nhỏ hơn mức bạn đang dùng/)).length).toBeGreaterThan(0);
+    expect(checkout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Vẫn thanh toán" }));
+    await waitFor(() => expect(checkout).toHaveBeenCalledWith("c1", "p-basic"));
+    list.mockRestore();
+    checkout.mockRestore();
+    act(() => useAppStore.setState({ chainId: null }));
   });
 
   it("ngày hết hạn quy về giờ Việt Nam: 2099-12-31T23:59:59.999Z (UTC) hiện 01/01/2100", async () => {

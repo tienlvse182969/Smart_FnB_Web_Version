@@ -65,20 +65,18 @@ describe("SignupForm wizard", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it("gói dùng thử đang bán đứng đầu danh sách và ghi miễn phí; đang tắt thì không hiện", async () => {
+  it("chỉ có gói trả phí, không có dòng mô tả; ghi chú nêu gói nào kèm dùng thử", async () => {
     const [basic] = await api.listPublicPlans();
-    api.listPublicPlans.mockResolvedValue([basic, { ...basic, id: "trial-1", code: "TRIAL", name: "Dùng thử 14 ngày", description: "mô tả cũ", monthlyPrice: 0, maxBranches: 3, maxAccounts: 30 }]);
+    api.listPublicPlans.mockResolvedValue([{ ...basic, trialEnabled: true }, { ...basic, id: "std", code: "STANDARD", name: "Tiêu chuẩn", description: "mô tả cũ", trialEnabled: false }]);
     const view = render(<SignupForm />);
-    const option = (await screen.findByLabelText(/Dùng thử 14 ngày · Miễn phí/)) as HTMLInputElement;
-    expect(api.listPublicPlans).toHaveBeenLastCalledWith({ includeTrial: true });
-    expect((screen.getAllByRole("radio")[0] as HTMLInputElement).value).toBe("trial-1");
+    await screen.findByLabelText(/Tiêu chuẩn · 300.000/);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByText(/^Gói Cơ bản có kèm dùng thử 14 ngày/)).toBeTruthy();
     expect(screen.queryByText(/\d+ (chi nhánh|tài khoản)/)).toBeNull();
     expect(screen.queryByText("mô tả cũ")).toBeNull();
-    fireEvent.click(option);
-    expect(option.checked).toBe(true);
     view.unmount();
 
-    api.listPublicPlans.mockResolvedValue([basic]);
+    api.listPublicPlans.mockResolvedValue([{ ...basic, trialEnabled: false }]);
     render(<SignupForm />);
     await screen.findByLabelText(/Cơ bản · 300.000/);
     expect(screen.queryByText(/dùng thử một lần/)).toBeNull();

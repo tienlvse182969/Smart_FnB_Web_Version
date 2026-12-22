@@ -63,16 +63,10 @@ describe("Platform Staff reviews a registration", () => {
     expect(screen.queryByTestId("phone-duplicate")).toBeNull();
   });
 
-  it("hồ sơ chọn dùng thử: duyệt đúng gói dùng thử, không nhắc giá tháng", async () => {
-    const trial = { ...(plan as object), id: "trial-1", code: "TRIAL", name: "Dùng thử 14 ngày", monthlyPrice: 0 };
-    await open("PENDING", { requestedPlan: trial });
-    const approve = vi.spyOn(platformStaffApi, "approveRegistration").mockResolvedValue(detail("APPROVED"));
+  it("hộp duyệt nói đúng gói có kèm dùng thử hay không", async () => {
+    await open();
     fireEvent.click(screen.getByRole("button", { name: /^Duyệt$/ }));
-    expect(await screen.findByText(/link bắt đầu dùng thử, không cần thanh toán/)).toBeTruthy();
-    screen.getAllByRole("checkbox").forEach((box) => fireEvent.click(box));
-    fireEvent.click(screen.getByRole("button", { name: "Duyệt và gửi link kích hoạt" }));
-    await waitFor(() => expect(approve).toHaveBeenCalledTimes(1));
-    expect(JSON.stringify(approve.mock.calls[0])).toContain("trial-1");
+    expect(await screen.findByText(/cách trả tháng đầu; gói này không kèm dùng thử/)).toBeTruthy();
   });
 
   it("Duyệt chỉ bật khi tick đủ 5 mục, rồi gửi checklist cho BE", async () => {

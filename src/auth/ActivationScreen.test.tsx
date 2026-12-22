@@ -53,26 +53,10 @@ describe("ActivationScreen", () => {
     expect(screen.queryByRole("button", { name: /Dùng thử/ })).toBeNull();
   });
 
-  it("hồ sơ duyệt gói dùng thử: chỉ có nút bắt đầu dùng thử, không đòi trả tiền", async () => {
-    const trial = { approvedPlan: { code: "TRIAL", name: "Dùng thử 14 ngày", monthlyPrice: 0 } };
-    api.request.mockResolvedValue(activation({ ...trial, options: { paid: false, trial: true } }));
-    renderActivation();
-    expect(await screen.findByRole("button", { name: "Bắt đầu dùng thử 14 ngày miễn phí" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Trả tháng đầu/ })).toBeNull();
-    expect(screen.getByText(/Miễn phí 14 ngày/)).toBeTruthy();
-  });
-
-  it("hồ sơ duyệt gói dùng thử nhưng không còn dùng thử được: hướng dẫn liên hệ để đổi gói", async () => {
-    api.request.mockResolvedValue(activation({ approvedPlan: { code: "TRIAL", name: "Dùng thử 14 ngày", monthlyPrice: 0 }, options: { paid: false, trial: false }, trialAvailable: false, trialUnavailableReason: "TAX_CODE_ALREADY_TRIED" }));
-    renderActivation();
-    expect(await screen.findByText(/liên hệ nền tảng để đổi sang gói trả phí/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Trả tháng đầu|dùng thử/i })).toBeNull();
-  });
-
-  it("nền tảng tắt gói dùng thử: không có nút dùng thử, nêu đúng lý do", async () => {
+  it("gói không kèm dùng thử: không có nút dùng thử, nêu đúng lý do", async () => {
     api.request.mockResolvedValue(activation({ options: { paid: true, trial: false }, trialAvailable: false, trialUnavailableReason: "TRIAL_NOT_OFFERED" }));
     renderActivation();
-    expect(await screen.findByText(/tạm ngừng dùng thử/)).toBeTruthy();
+    expect(await screen.findByText(/không kèm dùng thử\. Bạn trả tháng đầu/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Dùng thử/ })).toBeNull();
     expect(screen.queryByText(/mã số thuế/)).toBeNull();
   });

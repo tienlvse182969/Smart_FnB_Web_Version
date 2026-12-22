@@ -72,8 +72,8 @@ export default function TenantsTable({ embedded = false }: { /** Nằm trong kh�
   { title: "Gói", render: (_, r) => dash(r.subscription?.plan.name) },
   { title: "Trạng thái", render: (_, r) => (r.subscription ? <SubscriptionChip state={r.subscription.state} /> : "—") },
   { title: "Hết hạn", render: (_, r) => dateLabel(r.subscription?.expiresAt) },
-  { title: "Chi nhánh", align: "right", render: (_, r) => usageLabel(r.usage.branchCount, r.subscription?.plan.maxBranches) },
-  { title: "Tài khoản", align: "right", render: (_, r) => usageLabel(r.usage.accountCount, r.subscription?.plan.maxAccounts) },
+  { title: "Chi nhánh", align: "right", render: (_, r) => usageLabel(r.usage.branchCount, r.usage.branchLimit ?? r.subscription?.plan.maxBranches) },
+  { title: "Tài khoản", align: "right", render: (_, r) => usageLabel(r.usage.accountCount, r.usage.accountLimit ?? r.subscription?.plan.maxAccounts) },
   { title: "Đơn trong tháng", align: "right", render: (_, r) => formatCount(r.usage.monthlyOrderCount) },
 ];
 
