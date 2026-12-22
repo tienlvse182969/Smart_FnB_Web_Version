@@ -261,9 +261,9 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   <legend className="mb-3 text-sm font-medium" style={inkStyle}>Gói dịch vụ mong muốn</legend>
                   <div className="space-y-2">
                     {plans.map((plan) => (
-                      <label key={plan.id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${tone.option}`}>
-                        <input type="radio" name="planChoice" value={plan.id} checked={values.planId === plan.id} onChange={() => { setValues((prev) => ({ ...prev, planId: plan.id })); setErrors((prev) => ({ ...prev, planId: undefined })); }} className="mt-1" />
-                        <span><strong>{plan.name} · {plan.code === "TRIAL" ? "Miễn phí" : planPriceLabel(plan)}</strong><span className={`mt-1 block text-sm ${tone.optionBody}`}>{plan.code === "TRIAL" ? `Không cần thanh toán · tối đa ${plan.maxBranches} chi nhánh, ${plan.maxAccounts} tài khoản` : plan.description || `${plan.maxBranches} chi nhánh · ${plan.maxAccounts} tài khoản`}</span></span>
+                      <label key={plan.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 ${tone.option}`}>
+                        <input type="radio" name="planChoice" value={plan.id} checked={values.planId === plan.id} onChange={() => { setValues((prev) => ({ ...prev, planId: plan.id })); setErrors((prev) => ({ ...prev, planId: undefined })); }} />
+                        <strong>{plan.name} · {plan.code === "TRIAL" ? "Miễn phí" : planPriceLabel(plan)}</strong>
                       </label>
                     ))}
                   </div>

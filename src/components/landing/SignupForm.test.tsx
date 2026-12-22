@@ -72,7 +72,7 @@ describe("SignupForm wizard", () => {
     const option = (await screen.findByLabelText(/Dùng thử 14 ngày · Miễn phí/)) as HTMLInputElement;
     expect(api.listPublicPlans).toHaveBeenLastCalledWith({ includeTrial: true });
     expect((screen.getAllByRole("radio")[0] as HTMLInputElement).value).toBe("trial-1");
-    expect(screen.getByText(/tối đa 3 chi nhánh, 30 tài khoản/)).toBeTruthy();
+    expect(screen.queryByText(/\d+ (chi nhánh|tài khoản)/)).toBeNull();
     expect(screen.queryByText("mô tả cũ")).toBeNull();
     fireEvent.click(option);
     expect(option.checked).toBe(true);
