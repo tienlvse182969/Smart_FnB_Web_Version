@@ -21,7 +21,6 @@ type FormValues = {
   businessType: RegistrationBusinessType;
   taxCode: string;
   headquartersAddress: string;
-  expectedBranchCount: string;
   planId: string;
   representativeName: string;
   representativeEmail: string;
@@ -34,7 +33,6 @@ const initialValues: FormValues = {
   businessType: "ENTERPRISE",
   taxCode: "",
   headquartersAddress: "",
-  expectedBranchCount: "1",
   planId: "",
   representativeName: "",
   representativeEmail: "",
@@ -114,7 +112,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
   }, []);
 
   const maxBytes = requirements?.documents.maxBytes ?? DEFAULT_MAX_BYTES;
-  const branchRange = requirements?.expectedBranchCount ?? { min: 1, max: 100 };
   const chosenPlan = plans.find((plan) => plan.id === values.planId);
 
   const setText = (field: TextField) => (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -128,10 +125,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
     const taxProblem = taxCodeError(values.taxCode, values.businessType);
     if (taxProblem) next.taxCode = taxProblem;
     if (!values.headquartersAddress.trim()) next.headquartersAddress = "Vui lòng nhập địa chỉ trụ sở";
-    const count = Number(values.expectedBranchCount);
-    if (!/^\d+$/.test(values.expectedBranchCount.trim()) || count < branchRange.min || count > branchRange.max) {
-      next.expectedBranchCount = `Nhập số chi nhánh từ ${branchRange.min} đến ${branchRange.max}`;
-    }
     if (!chosenPlan) next.planId = "Vui lòng chọn gói dịch vụ mong muốn";
     if (!values.representativeName.trim()) next.representativeName = "Vui lòng nhập họ tên người đại diện";
     if (!emailPattern.test(values.representativeEmail.trim())) next.representativeEmail = "Email không hợp lệ";
@@ -166,7 +159,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
           businessType: values.businessType,
           taxCode: normalizeTaxCode(values.taxCode),
           headquartersAddress: values.headquartersAddress,
-          expectedBranchCount: Number(values.expectedBranchCount),
           requestedPlanId: chosenPlan.id,
           representativeName: values.representativeName,
           representativeEmail: values.representativeEmail,
@@ -261,7 +253,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   <Field glass={glass} id="businessName" label="Tên doanh nghiệp" value={values.businessName} onChange={setText("businessName")} error={errors.businessName} />
                   <Field glass={glass} id="taxCode" label="Mã số thuế" value={values.taxCode} onChange={setText("taxCode")} error={errors.taxCode} hint="Có thể nhập cả dấu cách hoặc dấu gạch, hệ thống tự bỏ" />
                   <Field glass={glass} id="headquartersAddress" label="Địa chỉ trụ sở" value={values.headquartersAddress} onChange={setText("headquartersAddress")} error={errors.headquartersAddress} />
-                  <Field glass={glass} id="expectedBranchCount" label="Số chi nhánh dự kiến" type="text" inputMode="numeric" value={values.expectedBranchCount} onChange={setText("expectedBranchCount")} error={errors.expectedBranchCount} hint={`Từ ${branchRange.min} đến ${branchRange.max}`} />
                   <Field glass={glass} id="representativeName" label="Họ tên người đại diện" value={values.representativeName} onChange={setText("representativeName")} error={errors.representativeName} />
                   <Field glass={glass} id="representativeEmail" label="Email người đại diện" type="email" value={values.representativeEmail} onChange={setText("representativeEmail")} error={errors.representativeEmail} hint="Chúng tôi sẽ gửi link theo dõi hồ sơ tới email này" />
                   <Field glass={glass} id="representativePhone" label="Số điện thoại người đại diện" type="tel" value={values.representativePhone} onChange={setText("representativePhone")} error={errors.representativePhone} hint={PHONE_HINT} />
@@ -328,7 +319,6 @@ export default function SignupForm({ glass = false }: SignupFormProps) {
                   ["Tên", values.businessName.trim()],
                   ["Mã số thuế", normalizeTaxCode(values.taxCode)],
                   ["Địa chỉ trụ sở", values.headquartersAddress.trim()],
-                  ["Số chi nhánh dự kiến", values.expectedBranchCount],
                   ["Gói mong muốn", chosenPlan ? `${chosenPlan.name} · ${planPriceLabel(chosenPlan)}` : "—"],
                 ]} />
                 <Summary title="Người đại diện" onEdit={() => setStep(1)} disabled={submitting} rows={[
@@ -401,11 +391,10 @@ type FieldProps = {
   error?: string;
   hint?: string;
   type?: string;
-  inputMode?: "numeric" | "text";
   glass?: boolean;
 };
 
-function Field({ id, label, value, onChange, error, hint, type = "text", inputMode, glass = false }: FieldProps) {
+function Field({ id, label, value, onChange, error, hint, type = "text", glass = false }: FieldProps) {
   const describedBy = [error ? `${id}-error` : "", hint ? `${id}-hint` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div>
@@ -414,7 +403,6 @@ function Field({ id, label, value, onChange, error, hint, type = "text", inputMo
         id={id}
         name={id}
         type={type}
-        inputMode={inputMode}
         value={value}
         onChange={onChange}
         aria-invalid={Boolean(error)}

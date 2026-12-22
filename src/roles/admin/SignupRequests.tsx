@@ -282,7 +282,7 @@ export default function SignupRequests({ embedded = false }: { /** Nằm trong k
               <Field label="Mã hồ sơ">{detail.applicationCode}</Field>
               <Field label="Mã số thuế">{dash(detail.taxCode)}</Field>
               <Field label="Loại hình">{detail.businessType === "HOUSEHOLD" ? "Hộ kinh doanh" : detail.businessType === "ENTERPRISE" ? "Doanh nghiệp" : "—"}</Field>
-              <Field label="Số chi nhánh dự kiến">{dash(detail.expectedBranchCount)}</Field>
+              {detail.expectedBranchCount ? <Field label="Số chi nhánh dự kiến">{detail.expectedBranchCount}</Field> : null}
               <Field label={detail.status === "PENDING" ? "Gói mong muốn" : "Gói đã yêu cầu"}>
                 {detail.requestedPlan ? `${detail.requestedPlan.name} · ${planPriceLabel(detail.requestedPlan)}` : "Chưa chọn"}
               </Field>

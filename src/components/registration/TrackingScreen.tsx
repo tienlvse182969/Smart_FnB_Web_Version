@@ -199,7 +199,7 @@ export default function TrackingScreen() {
               <Row label="Mã số thuế" value={view.taxCode ?? "—"} />
               <Row label="Người đại diện" value={view.representativeName} />
               <Row label="Email" value={view.representativeEmail} />
-              <Row label="Chi nhánh dự kiến" value={view.expectedBranchCount ? String(view.expectedBranchCount) : "—"} />
+              {view.expectedBranchCount ? <Row label="Chi nhánh dự kiến" value={String(view.expectedBranchCount)} /> : null}
               <Row label="Gói mong muốn" value={view.requestedPlan ? `${view.requestedPlan.name} · ${planPriceLabel(view.requestedPlan)}` : "—"} />
               <Row label="Nộp lúc" value={formatDateTime(view.submittedAt)} />
             </dl>

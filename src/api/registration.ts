@@ -27,7 +27,6 @@ export type SubmitFields = {
   businessType: RegistrationBusinessType;
   taxCode: string;
   headquartersAddress: string;
-  expectedBranchCount: number;
   requestedPlanId: string;
   representativeName: string;
   representativeEmail: string;
@@ -62,7 +61,6 @@ export function buildSubmitForm(fields: SubmitFields, files: Record<Registration
   form.set("businessType", fields.businessType);
   form.set("taxCode", fields.taxCode.trim());
   if (fields.headquartersAddress.trim()) form.set("headquartersAddress", fields.headquartersAddress.trim());
-  form.set("expectedBranchCount", String(fields.expectedBranchCount));
   form.set("requestedPlanId", fields.requestedPlanId);
   form.set("representativeName", fields.representativeName.trim());
   form.set("representativeEmail", fields.representativeEmail.trim().toLowerCase());

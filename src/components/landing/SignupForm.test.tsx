@@ -35,7 +35,6 @@ async function fillInfo(taxCode = "0312345678") {
   change("Tên doanh nghiệp", "Công ty An Nhiên");
   change("Mã số thuế", taxCode);
   change("Địa chỉ trụ sở", "1 Nguyễn Huệ");
-  change("Số chi nhánh dự kiến", "3");
   change("Họ tên người đại diện", "Nguyễn Văn An");
   change("Email người đại diện", "an@example.com");
   change("Số điện thoại người đại diện", "0901234567");
@@ -96,12 +95,10 @@ describe("SignupForm wizard", () => {
     await heading("Minh chứng và đồng ý");
   });
 
-  it("chặn số chi nhánh ngoài 1–100", async () => {
+  it("không hỏi số chi nhánh dự kiến", async () => {
     render(<SignupForm />);
-    await fillInfo();
-    change("Số chi nhánh dự kiến", "101");
-    next();
-    expect(await screen.findByText("Nhập số chi nhánh từ 1 đến 100")).toBeTruthy();
+    await screen.findByLabelText(/Cơ bản · 300.000/);
+    expect(screen.queryByLabelText(/Số chi nhánh/)).toBeNull();
   });
 
   it("bắt buộc chọn gói", async () => {
@@ -173,7 +170,7 @@ describe("SignupForm wizard", () => {
     expect(form.get("taxCode")).toBe("0312345678");
     expect(form.get("requestedPlanId")).toBe("basic-1");
     expect(form.get("businessType")).toBe("ENTERPRISE");
-    expect(form.get("expectedBranchCount")).toBe("3");
+    expect(form.has("expectedBranchCount")).toBe(false);
     expect(form.has("emailTicket")).toBe(false);
     expect(form.get("consent")).toBe("true");
     expect(form.get("consentVersion")).toBe("PDPD-2026-12-v1");
