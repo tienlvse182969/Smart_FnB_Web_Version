@@ -329,7 +329,7 @@ export default function Reports() {
               points={points}
               series={series}
               sortTooltip={false}
-              caption={series ? "Các đường trùng nhau thì che lên nhau; rê chuột lên biểu đồ để xem số của từng chi nhánh." : undefined}
+              caption={series ? "Bấm tên chi nhánh để làm nổi đường tương ứng." : undefined}
               format={metric === "orders" ? formatCount : axisMoney}
               formatFull={metric === "orders" ? (v) => `${formatCount(v)} đơn` : formatDong}
             />
@@ -489,6 +489,7 @@ function BranchRanking({
           {
             title: "Chi nhánh",
             key: "name",
+            width: "30%",
             render: (_, row) => (
               <span style={{ display: "inline-flex", alignItems: "baseline", gap: 8 }}>
                 <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, flexShrink: 0, background: colorOf(row.branch.id) }} />
@@ -506,8 +507,8 @@ function BranchRanking({
             width: 90,
             render: (_, row) => `${(total > 0 ? (100 * Math.max(0, revenueOf(row))) / total : 0).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`,
           },
-          { title: "Số đơn đã thanh toán", key: "orders", align: "right", width: 110, render: (_, row) => formatCount(row.orderCount) },
-          { title: "Trung bình mỗi đơn", key: "avg", align: "right", width: 130, render: (_, row) => formatDong(parseAmount(row.averageOrderValue)) },
+          { title: "Đơn đã thanh toán", key: "orders", align: "right", width: 152, render: (_, row) => formatCount(row.orderCount) },
+          { title: "TB mỗi đơn", key: "avg", align: "right", width: 145, render: (_, row) => formatDong(parseAmount(row.averageOrderValue)) },
           {
             title: "Giá riêng",
             key: "custom",

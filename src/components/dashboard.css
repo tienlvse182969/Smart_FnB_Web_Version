@@ -47,9 +47,10 @@
 .dashboard-kpi-comparison {
   margin-top: 7px;
 }
-/* Lưới 12 cột của hai dashboard: từ 1280px trở lên chia cột, hẹp hơn thì xếp một cột; các khối cùng hàng cao bằng nhau. */
+/* Lưới 12 cột của hai dashboard: từ 1280px trở lên chia cột, hẹp hơn thì xếp một cột; các khối cao theo nội dung. */
 .dashboard-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 16px;
@@ -76,40 +77,50 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
-  margin: 12px 0;
+  gap: 16px;
+  margin: 8px 0 16px;
 }
 .dashboard-payment-ring {
-  width: 116px;
-  height: 116px;
+  width: 126px;
+  height: 126px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 .dashboard-payment-ring > div {
-  width: 78px;
-  height: 78px;
+  width: 94px;
+  height: 94px;
   border-radius: 50%;
   display: grid;
   place-content: center;
   text-align: center;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.dashboard-payment-ring b {
+  font-size: 13px;
+  white-space: nowrap;
 }
 .dashboard-payment-legend {
-  flex: 1;
-  min-width: 130px;
+  flex: 0 1 222px;
+  min-width: 136px;
   display: grid;
-  gap: 8px;
+  gap: 5px;
 }
 .dashboard-payment-legend-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  padding: 6px 0;
   gap: 8px;
   align-items: center;
   font-size: 12px;
 }
+.dashboard-payment-legend-row + .dashboard-payment-legend-row {
+  border-top: 1px solid var(--ant-color-border-secondary, #e5e7eb);
+}
 .dashboard-payment-legend-row > b {
-  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 @container (min-width: 860px) {
   .dashboard-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

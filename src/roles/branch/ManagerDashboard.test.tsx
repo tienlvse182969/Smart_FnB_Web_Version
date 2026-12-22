@@ -178,11 +178,11 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     await waitFor(() => expect(txt("report-kpi-orders-formula")).toContain("Đơn đã huỷ sau khi trả tiền không được tính"));
   });
 
-  it("thanh toán: tổng tiền giữa vòng tròn, bảng hiện luôn; giờ đông nhất; trục 'nghìn'", async () => {
+  it("thanh toán: tổng sau hoàn giữa vòng tròn, bảng mở theo yêu cầu; giờ đông nhất; trục 'nghìn'", async () => {
     vi.spyOn(managerReportApi, "getReport").mockResolvedValue(report());
     mount();
     await waitFor(() => expect(screen.getByTestId("report-payments")).toBeTruthy());
-    expect(txt("report-payments-total")).toBe("Tổng1.090.000 đ");
+    expect(txt("report-payments-total")).toBe("Sau hoàn1.090.000 đ");
     // Bảng chi tiết ẩn cho tới khi bấm "Xem chi tiết thanh toán".
     expect(screen.queryByTestId("report-payments-table")).toBeNull();
     expect(txt("report-payments")).not.toMatch(/Trước hoàn/);
@@ -200,7 +200,7 @@ describe("màn Báo cáo chi nhánh (BM-03)", () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Xem chi tiết thanh toán" }));
     await waitFor(() => expect(screen.getByTestId("report-payments-table")).toBeTruthy());
-    fireEvent.click(screen.getAllByRole("button", { name: "Cách tính Thực nhận (sau hoàn)" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Cách tính Thực nhận" })[0]);
     await waitFor(() => expect(txt("report-amount-formula")).toContain("Chênh so với ghi nhận 20.000 đ"));
   });
 
