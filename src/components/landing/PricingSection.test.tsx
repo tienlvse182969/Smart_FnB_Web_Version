@@ -26,6 +26,7 @@ describe("PricingSection", () => {
     expect(list).toHaveBeenCalledWith({ includeTrial: true });
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Dùng thử 14 ngày", "Cơ bản"]);
     expect(screen.getByText("Miễn phí")).toBeTruthy();
+    expect(screen.queryByText(/mỗi mã số thuế/)).toBeNull();
     expect(screen.queryByText(/nâng cấp khi sẵn sàng|để tham khảo/)).toBeNull();
   });
 

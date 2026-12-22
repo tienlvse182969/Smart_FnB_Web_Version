@@ -9,7 +9,6 @@ const HIGHLIGHTED_TIER = "STANDARD";
 
 function limitLines(plan: PublicPlan): string[] {
   return [
-    ...(plan.code === "TRIAL" ? ["Không cần thanh toán, mỗi mã số thuế một lần"] : []),
     `Tối đa ${plan.maxBranches} chi nhánh`,
     `Tối đa ${plan.maxAccounts} tài khoản`,
     "POS thu ngân, màn hình pha chế, báo cáo chi nhánh",
