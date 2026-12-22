@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   branchApi,
   hasNonAscii,
-  isGoogleReviewUrl,
+  isReviewUrl,
   receiptSettingsApi,
   RECEIPT_LIMITS,
   showApiError,
@@ -120,7 +120,7 @@ export default function ReceiptSettings() {
   }
 
   const wifiNameAccent = input.wifiName.trim() && hasNonAscii(input.wifiName);
-  const reviewUrlValid = Boolean(input.reviewUrl.trim()) && isGoogleReviewUrl(input.reviewUrl);
+  const reviewUrlValid = Boolean(input.reviewUrl.trim()) && isReviewUrl(input.reviewUrl);
   const field = (key: keyof ReceiptSettingsInput, help?: string) => ({
     validateStatus: errors[key] ? ("error" as const) : undefined,
     help: errors[key] ?? help,
@@ -175,8 +175,8 @@ export default function ReceiptSettings() {
               <Input
                 value={input.reviewUrl}
                 onChange={set("reviewUrl")}
-                placeholder="https://g.page/r/…/review"
-                aria-label="Link đánh giá trên Google Maps"
+                placeholder="Link Google Maps, Facebook, TikTok… (https://…)"
+                aria-label="Link đánh giá quán"
                 inputMode="url"
                 data-testid="receipt-review-url"
                 // luôn giữ `suffix` (chỉ đổi trạng thái nút) để antd không dựng lại ô nhập và làm mất con trỏ khi đang gõ
@@ -398,7 +398,7 @@ function ReceiptPreview({ input, branch }: { input: ReceiptSettingsInput; branch
   // mã Wi-Fi + mã đánh giá: có cả hai thì đặt cạnh nhau như bill PDF (BE `receipt-pdf.service.ts` → `qrCodes`)
   const codes = [
     ...(wifiQr ? [{ testId: "preview-wifi-qr", value: wifiQr, label: "Quét để vào Wi-Fi" }] : []),
-    ...(reviewUrl && isGoogleReviewUrl(reviewUrl)
+    ...(reviewUrl && isReviewUrl(reviewUrl)
       ? [{ testId: "preview-review-qr", value: reviewUrl, label: "Quét để đánh giá quán" }]
       : []),
   ];

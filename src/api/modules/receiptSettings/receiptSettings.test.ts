@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isGoogleReviewUrl, validateReceiptSettings, wifiQrPayload } from "./rules";
+import { isReviewUrl, validateReceiptSettings, wifiQrPayload } from "./rules";
 import { toBody } from "./real";
 
 const input = (over: Partial<Parameters<typeof validateReceiptSettings>[0]> = {}) => ({
@@ -11,22 +11,27 @@ const input = (over: Partial<Parameters<typeof validateReceiptSettings>[0]> = {}
 });
 
 describe("tuỳ biến hoá đơn (BM-08)", () => {
-  it("nhận link https của Google Maps, từ chối link khác", () => {
-    expect(isGoogleReviewUrl("https://g.page/r/CabcDEF/review")).toBe(true);
-    expect(isGoogleReviewUrl("https://maps.app.goo.gl/AbC123")).toBe(true);
-    expect(isGoogleReviewUrl("https://www.google.com.vn/maps/place/Quan")).toBe(true);
-    expect(isGoogleReviewUrl("http://g.page/r/abc/review")).toBe(false);
-    expect(isGoogleReviewUrl("https://google.com.evil.example/maps")).toBe(false);
-    expect(isGoogleReviewUrl("không phải link")).toBe(false);
+  it("nhận link https công khai của mọi trang, từ chối http, IP/nội bộ và link giả tên miền", () => {
+    expect(isReviewUrl("https://g.page/r/CabcDEF/review")).toBe(true);
+    expect(isReviewUrl("https://maps.app.goo.gl/AbC123")).toBe(true);
+    expect(isReviewUrl("https://www.google.com.vn/maps/place/Quan")).toBe(true);
+    expect(isReviewUrl("https://www.facebook.com/profile.php?id=61597789108426")).toBe(true);
+    expect(isReviewUrl("https://www.tiktok.com/@quan.cafe")).toBe(true);
+    expect(isReviewUrl("https://quancaphe.vn/danh-gia")).toBe(true);
+    expect(isReviewUrl("http://g.page/r/abc/review")).toBe(false);
+    expect(isReviewUrl("https://localhost/review")).toBe(false);
+    expect(isReviewUrl("https://192.168.1.10/review")).toBe(false);
+    expect(isReviewUrl("https://google.com@evil.example/maps")).toBe(false);
+    expect(isReviewUrl("không phải link")).toBe(false);
   });
 
   it("form trống là hợp lệ; lỗi theo từng ô bằng tiếng Việt", () => {
     expect(validateReceiptSettings(input())).toEqual({});
     const errors = validateReceiptSettings(
-      input({ wifiPassword: "mậtkhẩu", reviewUrl: "https://example.com", footerNote: "x".repeat(121) }),
+      input({ wifiPassword: "mậtkhẩu", reviewUrl: "http://example.com", footerNote: "x".repeat(121) }),
     );
     expect(errors.wifiPassword).toMatch(/không dấu/);
-    expect(errors.reviewUrl).toMatch(/Google Maps/);
+    expect(errors.reviewUrl).toMatch(/https/);
     expect(errors.footerNote).toMatch(/120/);
   });
 
